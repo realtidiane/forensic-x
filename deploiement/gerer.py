@@ -68,7 +68,8 @@ def preparer(a: argparse.Namespace) -> None:
     (ICI / ".env").write_text("".join(f"{k}={v}\n" for k, v in reglages.items()))
     print(
         f"Prêt. Copiez {PRIVE} en entier sur un support gardé hors du PC. Sans ce dossier, aucune"
-        " preuve n'est lisible et aucune sauvegarde n'est utilisable.\nLancement : sudo docker compose up -d --build --wait"
+        " preuve n'est lisible et aucune sauvegarde n'est utilisable.\n"
+        "Lancement : sudo docker compose up -d --build --wait"
     )
     if a.scelles is None:
         print("Attention : les scellés sont sur le même disque que le registre. Pour une affaire"
