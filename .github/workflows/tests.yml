@@ -93,6 +93,7 @@ jobs:
       - run: |
           cmp volatility/src/moteur_volatility/echange.py hayabusa/src/moteur_hayabusa/echange.py
           cmp volatility/src/moteur_volatility/echange.py plaso/src/moteur_plaso/echange.py
+          cmp volatility/src/moteur_volatility/echange.py suricata/src/moteur_suricata/echange.py
           cmp volatility/src/moteur_volatility/echange.py zeek/src/moteur_zeek/echange.py
         working-directory: moteurs
       - run: pipx install uv
@@ -110,6 +111,18 @@ jobs:
         working-directory: moteurs/zeek
       - run: ./tests/essai.sh
         working-directory: moteurs/zeek
+  moteur-suricata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmp suricata/src/moteur_suricata/captures.py zeek/src/moteur_zeek/captures.py
+        working-directory: moteurs
+      - run: pipx install uv
+      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+        working-directory: moteurs/suricata
+      - run: ./tests/essai.sh
+        working-directory: moteurs/suricata
   moteur-plaso:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
