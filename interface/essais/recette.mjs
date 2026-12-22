@@ -284,7 +284,7 @@ const abimes = [
   ["aleatoire.evtx", "hayabusa"], ["aleatoire.evtx", "plaso"], ["aleatoire.zip", "hayabusa"], ["aleatoire.zip", "plaso"],
   ["tronque.zip", "hayabusa"], ["tronque.zip", "plaso"], ["sansjournal.zip", "hayabusa"], ["sansjournal.zip", "plaso"],
   ["chiffre.zip", "hayabusa"], ["chiffre.zip", "plaso"], ["chemins.zip", "hayabusa"], ["chemins.zip", "plaso"],
-  ["unjournal.evtx", "hayabusa"], ["unjournal.evtx", "plaso"], ["journaltronque.evtx", "hayabusa"], ["journaltronque.evtx", "plaso"],
+  ["unjournal.evtx", "hayabusa"], ["unjournal.evtx", "plaso"], ["journalcoupe.evtx", "hayabusa"], ["journalcoupe.evtx", "plaso"], ["blocabime.evtx", "hayabusa"], ["blocabime.evtx", "plaso"], ["journaltronque.evtx", "hayabusa"], ["journaltronque.evtx", "plaso"],
   ["aleatoire.pcap", "suricata"], ["aleatoire.pcap", "zeek"], ["tronque.pcap", "suricata"], ["tronque.pcap", "zeek"],
   ["entete.pcap", "suricata"], ["entete.pcap", "zeek"], ["tronque.pcapng", "suricata"], ["tronque.pcapng", "zeek"],
   ["aleatoire.dd", "sleuthkit"], ["tronque.dd", "sleuthkit"], ["zeros.dd", "sleuthkit"], ["faux.E01", "sleuthkit"], ["abime.dd", "sleuthkit"],

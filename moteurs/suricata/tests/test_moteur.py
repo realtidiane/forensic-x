@@ -112,6 +112,11 @@ def test_capture_coupee(analyser, outil):
     assert int((outil / "recu").read_text()) == len(PCAP) - 76
 
 
+def test_capture_vide(analyser):
+    etat, _ = analyser(contenu=PCAP[:24])
+    assert etat["etat"] == "echouee" and "aucun paquet" in etat["message"]
+
+
 def test_aucune_regle_chargee(analyser, outil):
     (outil / "suricata.log").write_text("Warning: no rules were loaded!\n")
     etat, _ = _echec(analyser)
