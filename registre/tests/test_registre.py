@@ -92,6 +92,10 @@ def test_reference_unique(registre, affaire):
         registre.ouvrir_affaire(
             reference="TEST-2026-01", intitule="x", responsable="x", acteur="gardien"
         )
+    with pytest.raises(ErreurRegistre, match="L'affaire TEST-2026-01 existe déjà"):
+        registre.ouvrir_affaire(
+            reference="Test-2026-01", intitule="x", responsable="x", acteur="gardien"
+        )
 
 
 def test_cycle_d_une_copie(registre, conn, tmp_path, affaire, deposer):

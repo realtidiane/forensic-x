@@ -3,11 +3,14 @@
 
 import argparse
 import json
+import lzma
 import os
+import re
 import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
@@ -17,6 +20,11 @@ SECRETS = (
     "base_registre_admin", "base_registre_service", "base_comptes", "comptes_admin", "base_noyau",
     "noyau",
 )  # fmt: skip
+# L'outil de Volatility, qui demande par défaut la table sans chiffrement.
+CONVERTIR = """import runpy
+from volatility3.framework import constants
+constants.SYMBOL_SERVER_URL = "https://msdl.microsoft.com/download/symbols"
+runpy.run_module("volatility3.framework.symbols.windows.pdbconv", run_name="__main__")"""
 ROLES = ("gardien", "analyste", "responsable", "auditeur")
 
 
@@ -40,6 +48,7 @@ def completer(dossiers: dict[str, Path]) -> None:
         for moteur in ("volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit")
         for d in ("demandes", "resultats")
     ]
+    echanges.append(dossiers["FORENSICX_ANALYSES"] / "volatility" / "index")
     for dossier in (PRIVE, *dossiers.values(), *echanges):
         dossier.mkdir(mode=0o700, parents=True, exist_ok=True)
     MOTS_DE_PASSE.mkdir(mode=0o700, exist_ok=True)
@@ -51,11 +60,45 @@ def completer(dossiers: dict[str, Path]) -> None:
         fichier.chmod(0o444)
 
 
-def mettre_a_jour(_: argparse.Namespace) -> None:
+def lire_reglages() -> tuple[str, dict[str, str]]:
     if not (ICI / ".env").exists():
         sys.exit("Rien n'est installé ici : lancez d'abord ./gerer.py preparer.")
     texte = (ICI / ".env").read_text()
-    reglages = dict(ligne.split("=", 1) for ligne in texte.splitlines() if "=" in ligne)
+    return texte, dict(ligne.split("=", 1) for ligne in texte.splitlines() if "=" in ligne)
+
+
+def ajouter_symboles(a: argparse.Namespace) -> None:
+    """Seule commande qui utilise Internet. Le conteneur lancé ici ne voit aucune preuve."""
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.]*", a.nom) or not (
+        table := re.fullmatch(r"([0-9A-F]{32})-([0-9A-F]{1,8})", a.table.upper())
+    ):
+        sys.exit("Recopiez le nom et la table tels que l'analyse les donne.")
+    dossier = Path(lire_reglages()[1]["FORENSICX_SYMBOLES"]).resolve() / "windows" / a.nom
+    fichier = f"{a.table.upper()}.json.xz"
+    if (dossier / fichier).exists():
+        sys.exit("Cette table est déjà installée.")
+    dossier.mkdir(mode=0o700, parents=True, exist_ok=True)
+    image = docker("compose", "config", "--images", "moteur-volatility", capture=True).split()[0]
+    # Hors du dossier que lit le moteur : il ne doit pas voir une table à moitié écrite.
+    with tempfile.TemporaryDirectory(dir=dossier.parents[2]) as attente:
+        docker("run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}", "--read-only",
+               "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "4g",
+               "--tmpfs", "/tmp:size=1g", "-w", "/tmp", "-v", f"{attente}:/sortie", image,  # noqa: S108
+               "python3", "-c", CONVERTIR,
+               "-p", a.nom, "-g", "".join(table.groups()), "-o", f"/sortie/{fichier}")  # fmt: skip
+        obtenue = Path(attente) / fichier
+        if not obtenue.exists() or not obtenue.stat().st_size:
+            sys.exit("Microsoft ne fournit pas cette table, ou Internet est coupé.")
+        with lzma.open(obtenue) as f:
+            pdb = json.load(f)["metadata"]["windows"]["pdb"]
+        if [pdb["GUID"], str(pdb["age"])] != list(table.groups()):
+            sys.exit("La table reçue concerne une autre version de Windows : elle est écartée.")
+        obtenue.rename(dossier / fichier)
+    print(f"Table installée : {dossier / fichier}\nRelancez l'analyse dans FORENSIC-X.")
+
+
+def mettre_a_jour(_: argparse.Namespace) -> None:
+    texte, reglages = lire_reglages()
     donnees = Path(reglages["FORENSICX_COPIES"]).parent
     dossiers = {
         "FORENSICX_ANALYSES": Path(reglages.get("FORENSICX_ANALYSES", donnees / "analyses")),
@@ -183,6 +226,10 @@ def main() -> None:
     c.set_defaults(action=preparer)
     c = s.add_parser("mettre-a-jour", help="après git pull : créer les réglages qui manquent")
     c.set_defaults(action=mettre_a_jour)
+    c = s.add_parser("ajouter-symboles", help="télécharger la table d'une version de Windows")
+    c.add_argument("nom", help="par exemple ntkrnlmp.pdb")
+    c.add_argument("table", help="identifiant donné par l'analyse")
+    c.set_defaults(action=ajouter_symboles)
     c = s.add_parser("creer-compte")
     c.add_argument("identifiant")
     c.add_argument("prenom")

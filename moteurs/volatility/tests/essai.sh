@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 T=${DOSSIER:-$(mktemp -d)}
 NOM=forensicx-essai-moteur-$$
 trap 'docker rm -f $NOM >/dev/null 2>&1 || true; [ -n "${DOSSIER:-}" ] || rm -rf "$T"' EXIT
-mkdir -p "$T"/{copies,demandes,resultats,direct,cache}
+mkdir -p "$T"/{copies,demandes,resultats,direct,cache,index}
 
 echo "== Téléchargement"
 ./tests/image_publique.sh "$T"
@@ -42,7 +42,7 @@ demander "$BRUIT" bruit.raw
 docker run -d --name $NOM --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL \
   --security-opt no-new-privileges --memory 4g --cpus 2 --pids-limit 64 --tmpfs /tmp:size=512m \
   -v "$T/copies:/copies:ro" -v "$T/demandes:/demandes:ro" -v "$T/symboles:/symboles:ro" \
-  -v "$T/resultats:/resultats" forensicx-moteur-volatility >/dev/null
+  -v "$T/index:/index" -v "$T/resultats:/resultats" forensicx-moteur-volatility >/dev/null
 attendre "$MEMOIRE" terminee
 attendre "$BRUIT" echouee
 cat "$T/resultats/$BRUIT/etat.json"

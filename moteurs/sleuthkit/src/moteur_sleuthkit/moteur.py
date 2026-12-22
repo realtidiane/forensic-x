@@ -20,6 +20,8 @@ ATTRIBUT_NOM = "48"
 SANS_FICHIERS = re.compile(r"swap|reserved|bios boot", re.IGNORECASE)
 PARTITION = re.compile(r"^\d+:\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.*)$")
 SECTEUR = re.compile(r"^Units are in (\d+)-byte sectors", re.MULTILINE)
+ETENDUE = re.compile(r"^(?:Total Range|Total Cluster Range|Block Range): \d+ - (\d+)", re.MULTILINE)
+PRESENTE = re.compile(r"^Total Range in Image: \d+ - (\d+)", re.MULTILINE)
 SYSTEME = re.compile(r"^File System Type: *(.+?) *$", re.MULTILINE)
 VOLUME = re.compile(r"^(?:Volume Name|Volume Label \(Root Directory\)): *(.+?) *$", re.MULTILINE)
 SUFFIXE = re.compile(r" \((deleted|deleted-realloc)\)$")
@@ -47,6 +49,7 @@ class Volume:
     systeme: str
     nom: str | None
     complet: bool
+    coupe: bool
 
     @property
     def heure_locale(self) -> bool:
@@ -59,10 +62,28 @@ def lire_partitions(sortie: str, taille: int | None) -> list[tuple[int | None, P
     trouvees = [
         (numero, Partition(int(m[2]), int(m[4]), secteur, m[5].strip()))
         for numero, ligne in enumerate(sortie.splitlines())
-        if (m := PARTITION.match(ligne))
+        # « Meta » : la table elle-même. Des tirets : une zone libre.
+        if (m := PARTITION.match(ligne)) and m[1] != "Meta" and not m[1].startswith("--")
     ]
     secteurs = None if taille is None else taille // 512
     return trouvees or [(None, Partition(0, secteurs, 512, "Image sans table de partitions"))]
+
+
+def table_coupee(sortie: str, taille: int | None) -> bool:
+    """Vrai si la table annonce une partition, même étendue, au-delà de la fin de l'image.
+
+    mmls passe alors sans rien dire les partitions placées dans la partition étendue."""
+    secteur = int(m[1]) if (m := SECTEUR.search(sortie)) else 512
+    zones = (m for ligne in sortie.splitlines() if (m := PARTITION.match(ligne)))
+    return taille is not None and any(
+        (int(m[3]) + 1) * secteur > taille for m in zones if not m[1].startswith("--")
+    )
+
+
+def volume_coupe(fsstat: str) -> bool:
+    """Un secteur d'écart est normal : FAT en compte un de plus que l'image."""
+    etendue, presente = ETENDUE.search(fsstat), PRESENTE.search(fsstat)
+    return bool(etendue and presente) and int(etendue[1]) - int(presente[1]) > 1
 
 
 def taille_du_disque(copie: Path) -> int | None:
@@ -222,14 +243,14 @@ class SleuthKit:
         executions.append(self._lancer(p.nom, "fls", ["-r", "-m", "/", *place, str(copie)], bruts))
         nom = VOLUME.search(texte)
         return executions, Volume(
-            p, systeme[1], nom[1] if nom else None, executions[1]["code"] == 0
+            p, systeme[1], nom[1] if nom else None, executions[1]["code"] == 0, volume_coupe(texte)
         )
 
     def analyser(self, copie: Path, bruts: Path) -> Bilan:
-        # -aM : seulement les partitions, sans les zones libres ni les tables elles-mêmes.
-        executions = [self._lancer("partitions", "mmls", ["-aM", str(copie)], bruts)]
+        executions = [self._lancer("partitions", "mmls", [str(copie)], bruts)]
         sortie = (bruts / "partitions.txt").read_text(encoding="utf-8", errors="replace")
-        partitions = lire_partitions(sortie, taille_du_disque(copie))
+        taille = taille_du_disque(copie)
+        partitions = lire_partitions(sortie, taille)
         volumes: list[Volume] = []
         inconnues, constats = [], []
         for numero, p in partitions[:PARTITIONS_MAX]:
@@ -243,7 +264,8 @@ class SleuthKit:
         if not volumes:
             raise Echec(
                 "Aucun système de fichiers reconnu. Il faut une image de disque brute ou E01."
-                " Un disque chiffré, ou une image E01 en plusieurs morceaux, ne se lit pas ici."
+                " Un disque chiffré, une image coupée ou une image E01 en plusieurs morceaux ne se"
+                " lit pas ici."
             )
         nombre = sum(1 for v in volumes for _ in lire_fichiers(bruts, v))
         effaces = sum(c["donnees"]["efface"] for v in volumes for c in lire_fichiers(bruts, v))
@@ -252,15 +274,16 @@ class SleuthKit:
             chain.from_iterable(lire_fichiers(bruts, v) for v in volumes),
             chain.from_iterable(lire_modifications(bruts, v) for v in volumes),
         )
+        coupee = table_coupee(sortie, taille) or any(v.coupe for v in volumes)
         entier = (
-            not inconnues
+            not (inconnues or coupee)
             and all(v.complet for v in volumes)
             and len(partitions) <= PARTITIONS_MAX
             and nombre <= CONSTATS_MAX
         )
         return Bilan(
             "terminee" if entier else "partielle",
-            _message(nombre, effaces, volumes, inconnues, len(partitions)),
+            _message(nombre, effaces, volumes, inconnues, len(partitions), coupee),
             islice(suite, CONSTATS_MAX),
             {
                 "outil": "The Sleuth Kit", "version": self._version(),
@@ -271,9 +294,15 @@ class SleuthKit:
 
 
 def _message(
-    nombre: int, effaces: int, volumes: list[Volume], inconnues: list[Partition], partitions: int
-) -> str:
+    nombre: int, effaces: int, volumes: list[Volume], inconnues: list[Partition], partitions: int,
+    coupee: bool,
+) -> str:  # fmt: skip
     phrases = [f"Volumes lus : {len(volumes)}. Éléments : {nombre}, dont {effaces} effacés."]
+    if coupee:
+        phrases.append(
+            "L'image s'arrête avant la fin du disque : des partitions ou des fichiers peuvent"
+            " manquer."
+        )
     if inconnues:
         noms = ", ".join(p.description for p in inconnues[:5])
         phrases.append(f"Partitions illisibles, peut-être chiffrées : {len(inconnues)} ({noms}).")

@@ -41,7 +41,16 @@ pas : le moteur n'a pas Internet. Téléchargez une fois le lot publié par la V
 curl -fL -o donnees/symboles/windows.zip https://downloads.volatilityfoundation.org/volatility3/symbols/windows.zip
 ```
 
-Une version de Windows plus récente que ce lot demande sa propre table. L'analyse le signale.
+Une version de Windows plus récente que ce lot demande sa propre table. L'analyse échoue alors en la
+nommant, avec la commande à lancer sur le serveur. Seule cette commande utilise Internet, et elle ne
+voit aucune preuve :
+
+```bash
+./gerer.py ajouter-symboles ntkrnlmp.pdb 167FE94B5641C005AC3036212A01F8DC-1
+```
+
+Au premier démarrage, le moteur prépare l'index du lot : comptez six minutes environ. Les demandes
+faites pendant ce temps attendent. L'index est gardé pour les démarrages suivants.
 
 ## Analyse des journaux Windows
 

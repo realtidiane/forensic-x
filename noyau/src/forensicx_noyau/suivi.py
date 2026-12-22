@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import threading
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -16,6 +17,12 @@ from . import resultats
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide
 
+# Un moteur regarde ses demandes toutes les deux secondes.
+DELAI_PRISE = 60
+SANS_REPONSE = (
+    "Le moteur n'a pas encore pris la demande : il se prépare ou il est arrêté. Elle reste en"
+    " attente et les autres analyses passent devant. Si cela dure, prévenez l'administrateur."
+)
 FINAUX = ("terminee", "partielle", "echouee")
 journal_technique = logging.getLogger("forensicx.noyau")
 
@@ -38,7 +45,7 @@ class Suivi:
             # Une seule analyse à la fois, tous moteurs confondus : la mémoire du serveur l'impose.
             a = curseur.execute(
                 "SELECT * FROM noyau.analyse WHERE finie_le IS NULL"
-                " ORDER BY demandee_le, id LIMIT 1"
+                " ORDER BY coalesce(reportee_le, demandee_le), id LIMIT 1"
             ).fetchone()
             if a:
                 self._suivre(conn, a)
@@ -52,21 +59,30 @@ class Suivi:
         try:
             etat = resultats.lire_etat(racine / "resultats", str(a["id"]))
             if etat is None:
-                self._transmettre(racine / "demandes", a)
+                self._transmettre(conn, racine / "demandes", a)
             elif etat.etat in FINAUX:
                 self._importer(conn, a, etat)
             elif a["etat"] != etat.etat:
                 conn.execute(
-                    "UPDATE noyau.analyse SET etat = %s WHERE id = %s", (etat.etat, a["id"])
+                    "UPDATE noyau.analyse SET etat = %s, message = %s WHERE id = %s",
+                    (etat.etat, etat.message, a["id"]),
                 )
         except ResultatInvalide as e:
             journal_technique.error("Analyse %s refusée : %s", a["id"], e)
             message = f"Le résultat du moteur a été refusé : {e}"
             self._finir(conn, a, "echouee", message, "", None)
 
-    def _transmettre(self, dossier: Path, a: dict) -> None:
+    def _transmettre(self, conn: psycopg.Connection, dossier: Path, a: dict) -> None:
         demande = dossier / f"{a['id']}.json"
         if demande.exists():
+            if time.time() - demande.stat().st_mtime > DELAI_PRISE:
+                # Retirée avant de laisser passer les autres : deux moteurs ne doivent pas
+                # travailler en même temps.
+                demande.unlink()
+                conn.execute(
+                    "UPDATE noyau.analyse SET reportee_le = now(), message = %s WHERE id = %s",
+                    (SANS_REPONSE, a["id"]),
+                )
             return
         partiel = demande.with_suffix(".partiel")
         with partiel.open("w", encoding="utf-8") as f:

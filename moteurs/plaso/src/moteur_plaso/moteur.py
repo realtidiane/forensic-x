@@ -13,6 +13,7 @@ from itertools import chain, islice
 from pathlib import Path
 
 from .echange import Bilan, Echec, lancer, servir
+from .journaux import douteux
 
 ANALYSEURS = "winevtx,winevt"
 SORTIE = "chronologie.jsonl"
@@ -96,6 +97,11 @@ class Conversion:
 
 def _nombre(texte: str | None) -> int | None:
     return int(texte) if texte and re.fullmatch(r"\d{1,18}", texte) else None
+
+
+def _nommer(journaux: list[str]) -> str:
+    suite = f" et {len(journaux) - 3} autres" if len(journaux) > 3 else ""
+    return ", ".join(n[-150:] for n in journaux[:3]) + suite
 
 
 def _dates(cree: str | None, ecrit: str | None) -> list[tuple[str | None, str | None]]:
@@ -210,16 +216,20 @@ class Plaso:
             # Le dernier maillon de chaque chemin est le journal lui-même.
             chemins = compteurs.get("warnings_by_path_spec") or {}
             noms = [c.strip().rpartition("location: ")[2].lstrip("/") for c in chemins]
-            suite = f" et {len(noms) - 3} autres" if len(noms) > 3 else ""
             phrases.append(
                 f"{manquants} enregistrements illisibles : il peut manquer des événements."
-                f" Journaux touchés : {', '.join(n[-150:] for n in noms[:3])}{suite}."
+                f" Journaux touchés : {_nommer(noms)}."
+            )
+        if abimes := douteux(copie):
+            phrases.append(
+                f"Illisible ou coupé : {_nommer(abimes)}. Il manque sans doute des événements."
             )
         if evenements + ajoutes > self.limite:
             phrases.append(f"La chronologie s'arrête au plus à {self.limite} événements.")
         ajouts = chain.from_iterable(lire_complements(bruts / COMPLEMENTS) if ajoutes else ())
+        complet = not (manquants or abimes) and evenements + ajoutes <= self.limite
         return Bilan(
-            "partielle" if manquants or evenements + ajoutes > self.limite else "terminee",
+            "terminee" if complet else "partielle",
             " ".join(phrases),
             islice(chain(ajouts, Conversion(bruts / SORTIE, self.limite)), self.limite),
             {

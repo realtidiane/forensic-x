@@ -94,6 +94,9 @@ class Suricata:
 
     def analyser(self, copie: Path, bruts: Path) -> Bilan:
         capture = examiner(copie)
+        if not capture.paquets:
+            # Sans premier paquet, Suricata attend une minute puis s'arrête en erreur.
+            raise Echec("Cette capture ne contient aucun paquet lisible.")
         lisible = preparer(copie, capture, bruts.parent / "travail")
         toutes = self.regles / "toutes.rules"
         # Deux machines d'un même réseau peuvent s'attaquer : toute adresse compte comme extérieure.

@@ -50,7 +50,11 @@ FILTRES_ALERTES = (
     " AND (%(regle)s::text IS NULL OR donnees->>'regle' = %(regle)s)"
 )
 MACHINES_MAX = 1000
-Motif = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+# PostgreSQL refuse le caractère nul.
+Motif = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=2000, pattern=r"^[^\x00]*$"),
+]
 Recherche = Annotated[str, StringConstraints(max_length=200)]
 Filtre = Annotated[str, StringConstraints(max_length=2000)] | None
 Outil = Literal["volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit"]

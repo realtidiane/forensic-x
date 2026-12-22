@@ -24,9 +24,12 @@ Offset Sector: 0
 Units are in 512-byte sectors
 
       Slot      Start        End          Length       Description
+000:  Meta      0000000000   0000000000   0000000001   Primary Table (#0)
+001:  -------   0000000000   0000000062   0000000063   Unallocated
 002:  000:000   0000000063   0000052415   0000052353   DOS FAT16 (0x04)
 003:  000:001   0000052416   0000104831   0000052416   NTFS / exFAT (0x07)
 """
+DISQUE = bytes(104832 * 512)
 NTFS = "File System Type: NTFS\nVolume Name: SYSTEME\n"
 FAT = "File System Type: FAT16\nVolume Label (Root Directory): CLE  \n"
 
@@ -79,18 +82,39 @@ def test_partitions_et_volumes(analyser):
     etat, constats = analyser({
         "mmls-0": TABLE, "fsstat-63": FAT, "fls-63": ligne("/a.txt"),
         "fsstat-52416": NTFS, "fls-52416": ligne("/b.txt") + ligne("/c.txt (deleted)"),
-    })  # fmt: skip
+    }, DISQUE)  # fmt: skip
     assert etat["etat"] == "terminee"
     assert "Volumes lus : 2. Éléments : 3, dont 1 effacés." in etat["message"]
     assert "fuseau" in etat["message"]
     cle, disque = [c for c in constats if c["type"] == "partition"]
     assert cle["donnees"]["systeme"] == "FAT16" and cle["donnees"]["nom"] == "CLE"
-    assert cle["donnees"]["octets"] == 52353 * 512 and cle["sources"][0]["ligne"] == 5
+    assert cle["donnees"]["octets"] == 52353 * 512 and cle["sources"][0]["ligne"] == 7
     assert disque["donnees"]["debut"] == 52416
     a, b, c = [c for c in constats if c["type"] == "fichier_disque"]
     assert a["sources"] == [{"fichier": "bruts/fichiers-63.body", "ligne": 0}]
     assert a["donnees"]["heure_locale"] and not b["donnees"]["heure_locale"]
     assert c["donnees"]["chemin"] == "/c.txt" and c["donnees"]["efface"]
+
+
+@pytest.mark.parametrize(
+    ("sorties", "contenu"),
+    [
+        ({"mmls-0": TABLE + "004:  Meta  104832  312479  207648  DOS Extended (0x05)\n",
+          "fsstat-63": FAT, "fls-63": ligne("/a"), "fsstat-52416": NTFS, "fls-52416": ""}, DISQUE),
+        ({"fsstat-0": NTFS + "Total Cluster Range: 0 - 6015\nTotal Range in Image: 0 - 5858\n",
+          "fls-0": ligne("/a")}, b"x" * 1024),
+    ],
+)  # fmt: skip
+def test_image_coupee(analyser, sorties, contenu):
+    """The Sleuth Kit liste ce qu'il voit, sans dire qu'il manque la fin du disque."""
+    etat, _ = analyser(sorties, contenu)
+    assert etat["etat"] == "partielle" and "s'arrête avant la fin" in etat["message"]
+
+
+def test_un_secteur_de_moins_est_normal(analyser):
+    etendue = "Total Range: 0 - 12032\nTotal Range in Image: 0 - 12031\n"
+    etat, _ = analyser({"fsstat-0": FAT + etendue, "fls-0": ligne("/a")})
+    assert etat["etat"] == "terminee"
 
 
 def test_dates(analyser):
@@ -163,7 +187,7 @@ def test_partition_illisible(analyser):
 
 def test_partition_sans_fichiers_attendus(analyser):
     table = TABLE.replace("NTFS / exFAT (0x07)", "Linux Swap / Solaris x86 (0x82)")
-    etat, _ = analyser({"mmls-0": table, "fsstat-63": FAT, "fls-63": ligne("/a")})
+    etat, _ = analyser({"mmls-0": table, "fsstat-63": FAT, "fls-63": ligne("/a")}, DISQUE)
     assert etat["etat"] == "terminee"
 
 

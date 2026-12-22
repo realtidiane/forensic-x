@@ -126,6 +126,7 @@ services:
       - ${FORENSICX_COPIES}:/copies:ro
       - ${FORENSICX_SYMBOLES}:/symboles:ro
       - ${FORENSICX_ANALYSES}/volatility/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/volatility/index:/index
       - ${FORENSICX_ANALYSES}/volatility/resultats:/resultats
 
   moteur-hayabusa:

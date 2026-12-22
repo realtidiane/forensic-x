@@ -15,6 +15,7 @@ est un jour fourni à des tiers. Il se modifie dans FORENSIC-X, `moteurs/volatil
 | `/copies` | lecture | Copies de travail |
 | `/demandes` | lecture | Demandes |
 | `/symboles` | lecture | Tables de symboles, dont `windows/` |
+| `/index` | écriture | Index des tables de symboles, à garder d'un démarrage à l'autre |
 | `/resultats` | écriture | Résultats |
 
 Essai avec l'image publique du projet Volatility (700 Mo à télécharger) : `tests/essai.sh`.

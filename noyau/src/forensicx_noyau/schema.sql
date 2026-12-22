@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS noyau.constat (
 CREATE INDEX IF NOT EXISTS constat_date ON noyau.constat (analyse_id, date, numero)
     WHERE date IS NOT NULL;
 
+-- Une demande que son moteur ne prend pas repasse après les autres.
+ALTER TABLE noyau.analyse ADD COLUMN IF NOT EXISTS reportee_le timestamptz;
+
 -- Nombre de constats par type : les compter à chaque affichage serait trop long.
 ALTER TABLE noyau.analyse ADD COLUMN IF NOT EXISTS constats jsonb;
 UPDATE noyau.analyse a SET constats = (
