@@ -2,8 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 import pytest
-from conftest import modifier
-from conftest import codes
+from conftest import codes, modifier
 
 from forensicx_registre import cles, journal, scelles
 from forensicx_registre.erreurs import ErreurIntegrite, ErreurRegistre
