@@ -1,18 +1,24 @@
 """Moteur de chronologie : lance Plaso et rend les événements datés au format commun."""
 
 import json
+import re
 import sys
+import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from importlib.metadata import version
+from itertools import chain, islice
 from pathlib import Path
 
 from .echange import Bilan, Echec, lancer, servir
 
 ANALYSEURS = "winevtx,winevt"
 SORTIE = "chronologie.jsonl"
+COMPLEMENTS = "complements.jsonl"
+HORS_PLASO = "hors Plaso"
+ESPACE = "{http://schemas.microsoft.com/win/2004/08/events/event}"
 CONSTATS_MAX = 1_000_000
 TEXTE_MAX = 1_000
 UNE_SECONDE = 1_000_000
@@ -88,6 +94,68 @@ class Conversion:
         }  # fmt: skip
 
 
+def _nombre(texte: str | None) -> int | None:
+    return int(texte) if texte and re.fullmatch(r"\d{1,18}", texte) else None
+
+
+def _dates(cree: str | None, ecrit: str | None) -> list[tuple[str | None, str | None]]:
+    """Les deux dates de Windows, ou une seule si elles sont à moins d'une seconde."""
+    dates = []
+    for genre, texte in (("creation", cree), ("ecriture", ecrit)):
+        try:
+            # Windows écrit sept décimales, Python en lit six.
+            lue = datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", texte or ""))
+        except ValueError:
+            continue
+        lue = lue if lue.tzinfo else lue.replace(tzinfo=UTC)
+        if lue.year > 1601 and all(abs(lue - d) >= timedelta(seconds=1) for d, _ in dates):
+            dates.append((lue, genre))
+    return [(d.isoformat(), genre) for d, genre in dates] or [(None, None)]
+
+
+def convertir_complement(numero: int, ligne: dict) -> list[dict]:
+    """Constats d'un enregistrement lu sans Plaso. Aucun si son XML est absent ou illisible."""
+    try:
+        evenement = ET.fromstring(ligne["xml"] or "")  # noqa: S314 : ni réseau ni entité externe.
+    except (ET.ParseError, ValueError):
+        return []
+    systeme = evenement.find(f"{ESPACE}System")
+    if systeme is None:
+        return []
+
+    def valeur(nom: str, attribut: str | None = None) -> str | None:
+        element = systeme.find(ESPACE + nom)
+        if element is None:
+            return None
+        return element.get(attribut) if attribut else element.text
+
+    textes = (
+        e.text.strip()
+        for partie in evenement if partie is not systeme
+        for e in partie.iter() if e.text and e.text.strip()
+    )  # fmt: skip
+    donnees = {
+        "source": valeur("Provider", "Name"), "evenement": _nombre(valeur("EventID")),
+        "enregistrement": _nombre(valeur("EventRecordID")), "ordinateur": valeur("Computer"),
+        "utilisateur": valeur("Security", "UserID"), "journal": ligne["journal"], "resume": "",
+        "valeurs": _couper("\n".join(textes)), "recupere": False,
+        "lecture": HORS_PLASO,
+    }  # fmt: skip
+    return [
+        {
+            "type": "evenement", "date": date, "type_date": genre,
+            "sources": [{"fichier": f"bruts/{COMPLEMENTS}", "ligne": numero}], "donnees": donnees,
+        }
+        for date, genre in _dates(valeur("TimeCreated", "SystemTime"), ligne["ecrit_le"])
+    ]  # fmt: skip
+
+
+def lire_complements(chemin: Path) -> Iterator[list[dict]]:
+    with chemin.open(encoding="utf-8") as f:
+        for numero, ligne in enumerate(f):
+            yield convertir_complement(numero, json.loads(ligne))
+
+
 @dataclass(frozen=True)
 class Plaso:
     programmes: Path = Path(sys.executable).parent
@@ -127,23 +195,51 @@ class Plaso:
             bruts,
         )  # fmt: skip
         self._verifier(tri, "psort")
+        commandes = [extraction, bilan, tri]
         phrases = [f"{evenements} dates relevées par Plaso."]
+        ajoutes = 0
         if illisibles:
+            commandes.append(self._completer(copie, bruts))
+            ajoutes = sum(1 for constats in lire_complements(bruts / COMPLEMENTS) if constats)
+        if ajoutes:
             phrases.append(
-                f"{illisibles} enregistrements illisibles : il peut manquer des événements."
+                f"{ajoutes} enregistrements que Plaso ne sait pas lire ont été lus à part et"
+                f" ajoutés : cherchez « {HORS_PLASO} »."
             )
-        if evenements > self.limite:
+        if manquants := max(illisibles - ajoutes, 0):
+            # Le dernier maillon de chaque chemin est le journal lui-même.
+            chemins = compteurs.get("warnings_by_path_spec") or {}
+            noms = [c.strip().rpartition("location: ")[2].lstrip("/") for c in chemins]
+            suite = f" et {len(noms) - 3} autres" if len(noms) > 3 else ""
+            phrases.append(
+                f"{manquants} enregistrements illisibles : il peut manquer des événements."
+                f" Journaux touchés : {', '.join(n[-150:] for n in noms[:3])}{suite}."
+            )
+        if evenements + ajoutes > self.limite:
             phrases.append(f"La chronologie s'arrête au plus à {self.limite} événements.")
+        ajouts = chain.from_iterable(lire_complements(bruts / COMPLEMENTS) if ajoutes else ())
         return Bilan(
-            "partielle" if illisibles or evenements > self.limite else "terminee",
+            "partielle" if manquants or evenements + ajoutes > self.limite else "terminee",
             " ".join(phrases),
-            Conversion(bruts / SORTIE, self.limite),
+            islice(chain(ajouts, Conversion(bruts / SORTIE, self.limite)), self.limite),
             {
                 "outil": "Plaso", "version": version("plaso"), "moteur": version("moteur-plaso"),
-                "commandes": [extraction, bilan, tri], "analyseurs": ANALYSEURS,
-                "compteurs": compteurs,
+                "commandes": commandes, "analyseurs": ANALYSEURS,
+                "compteurs": compteurs, "enregistrements_lus_hors_plaso": ajoutes,
             },
         )  # fmt: skip
+
+    def _completer(self, copie: Path, bruts: Path) -> dict:
+        """Un échec ici ne perd rien : les enregistrements restent annoncés comme illisibles."""
+        execution = lancer(
+            "complements", self.programmes / "python",
+            ["-m", "moteur_plaso.complements", str(copie), "chronologie.plaso"], bruts,
+        )  # fmt: skip
+        lignes = (bruts / "complements.json").read_bytes()
+        # Un arrêt brutal peut laisser une dernière ligne coupée.
+        (bruts / COMPLEMENTS).write_bytes(lignes[: lignes.rfind(b"\n") + 1])
+        (bruts / "complements.json").unlink()
+        return execution
 
     def _verifier(self, execution: dict, nom: str) -> None:
         if execution["code"] != 0:

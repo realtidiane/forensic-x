@@ -241,7 +241,7 @@ try {
     const dates = fatou.getByRole("listitem").filter({ hasText: "Plaso" });
     await dates.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 600_000 });
     etape("événements datés");
-    await fatou.getByRole("button", { name: "Événements (57015)" }).waitFor();
+    await fatou.getByRole("button", { name: "Événements (60340)" }).waitFor();
     await fatou.getByRole("tab", { name: "Chronologie" }).click();
     await fatou.getByLabel("Du").fill("11/09/2020 12:10");
     await fatou.getByLabel("au", { exact: true }).fill("11/09/2020 12:10");
