@@ -1,7 +1,10 @@
 import hashlib
+import io
 import json
+import struct
 import sys
 import uuid
+import zipfile
 
 import pytest
 
@@ -16,6 +19,22 @@ FAUX = {
     "python": 'case "$2" in *psort) cp "$ici/reponse" chronologie.jsonl ;;'
     ' *) cat "$ici/complements" ;; esac',
 }
+
+
+def journal(presents=2, bloc=b"ElfChnk\0") -> bytes:
+    """Un journal qui annonce deux blocs."""
+    entete = bytearray(4096)
+    entete[:8] = b"ElfFile\0"
+    struct.pack_into("<H", entete, 42, 2)
+    return bytes(entete) + bloc.ljust(65536, b"\0") * presents
+
+
+def archive(**journaux: bytes) -> bytes:
+    sortie = io.BytesIO()
+    with zipfile.ZipFile(sortie, "w") as z:
+        for nom, contenu in journaux.items():
+            z.writestr(f"Logs/{nom}.evtx", contenu)
+    return sortie.getvalue()
 
 
 def evenement(secondes=1_000_000_000, type_date="Creation Time", numero=7, **champs):
@@ -40,7 +59,7 @@ def analyser(tmp_path):
     for dossier in vars(d).values():
         dossier.mkdir()
 
-    def _analyser(*evenements, illisibles=0, complements=(), code=0, limite=100):
+    def _analyser(*evenements, illisibles=0, complements=(), code=0, limite=100, copie=None):
         (outils / "complements").write_text("".join(json.dumps(c) + "\n" for c in complements))
         (outils / "code").write_text(str(code))
         (outils / "reponse").write_text("".join(json.dumps(e) + "\n" for e in evenements))
@@ -51,9 +70,10 @@ def analyser(tmp_path):
                 "type: OS, location: /copies/logs.zip\ntype: ZIP, location: /Logs/RDP.evtx\n": 3
             }
         (outils / "compteurs").write_text(json.dumps({"storage_counters": compteurs}))
-        (d.copies / "logs.zip").write_bytes(b"x")
+        contenu = journal() if copie is None else copie
+        (d.copies / "logs.zip").write_bytes(contenu)
         demande = {
-            "version": 1, "fichier": "logs.zip", "sha256": hashlib.sha256(b"x").hexdigest(),
+            "version": 1, "fichier": "logs.zip", "sha256": hashlib.sha256(contenu).hexdigest(),
         }  # fmt: skip
         (d.demandes / f"{IDENTIFIANT}.json").write_text(json.dumps(demande))
         parcourir(d, Plaso(outils, limite).analyser)
@@ -108,6 +128,23 @@ def test_incomplet(analyser):
     assert len(constats) == 1
 
     assert "Logs/RDP.evtx" in etat["message"]
+
+
+@pytest.mark.parametrize(
+    ("copie", "abimes"),
+    [
+        (journal(presents=1), "logs.zip"),
+        (journal(bloc=b"abime"), "logs.zip"),
+        (archive(bon=journal(), coupe=journal(presents=1), autre=b"x"),
+         "Logs/coupe.evtx, Logs/autre.evtx"),
+        (archive(bon=journal()), None),
+    ],
+)  # fmt: skip
+def test_journal_coupe(analyser, copie, abimes):
+    """Plaso rend ce qu'il a pu lire, sans dire qu'il en manque."""
+    etat, constats = analyser(evenement(), copie=copie)
+    assert etat["etat"] == ("partielle" if abimes else "terminee") and len(constats) == 1
+    assert f"Illisible ou coupé : {abimes}." in etat["message"] or not abimes
 
 
 XML = """<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System>
