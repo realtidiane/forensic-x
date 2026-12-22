@@ -1,46 +1,23 @@
+# Dépôt privé : GitHub offre 2 000 minutes par mois, et chaque tâche compte au moins une minute.
+# Les essais courts suivent chaque envoi. Les essais longs attendent l'étiquette « avant-fusion » :
+# pour les rejouer après un nouvel envoi, retirez-la et remettez-la.
+# Tout peut aussi se jouer sans GitHub : outils/verification/verifier.sh.
 name: tests
 on:
   pull_request:
-  push:
-    branches: [main]
+    types: [opened, reopened, synchronize, labeled]
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.ref }}-${{ github.event.action == 'labeled' }}
+  cancel-in-progress: true
 jobs:
-  registre:
+  courts:
+    if: github.event.action != 'labeled'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: test
-        ports: ["5432:5432"]
-        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
-    env:
-      FORENSICX_TEST_BASE: postgresql://postgres:test@localhost:5432/postgres
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - run: python3 outils/controle_depot.py HEAD
-      - run: pipx install uv
-      - run: uv sync --locked
-        working-directory: registre
-      - run: uv run ruff check . ../deploiement && uv run ruff format --check . ../deploiement
-        working-directory: registre
-      - run: uv run pytest -q
-        working-directory: registre
-  registre-ubuntu-26-04:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: docker build -f Dockerfile.tests -t forensicx-registre-tests .
-        working-directory: registre
-      - run: docker run --rm --network none forensicx-registre-tests
-  noyau:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
     services:
       postgres:
         image: postgres:18
@@ -52,25 +29,59 @@ jobs:
       FORENSICX_TEST_BASE: postgresql://postgres:test@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 outils/controle_depot.py HEAD
+      - run: |
+          for m in hayabusa plaso sleuthkit suricata zeek; do
+            cmp volatility/src/moteur_volatility/echange.py $m/src/moteur_$m/echange.py
+          done
+          cmp suricata/src/moteur_suricata/captures.py zeek/src/moteur_zeek/captures.py
+        working-directory: moteurs
       - run: pipx install uv
-      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
-        working-directory: noyau
-  installation-complete:
+      - run: |
+          for d in registre noyau moteurs/*; do
+            echo "== $d"
+            (cd $d && uv sync -q --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q)
+          done
+          cd registre && uv run ruff check ../deploiement && uv run ruff format --check ../deploiement
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: interface
+  longs:
+    if: github.event.label.name == 'avant-fusion' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 90
     env:
       IMAGE_PUBLIQUE: /tmp/image-publique
     steps:
       # Les images et la capture ne tiennent pas à côté des outils livrés avec la machine de GitHub.
       - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc && df -h /
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: sudo apt-get update -q && sudo apt-get install -qy ewf-tools ntfs-3g && pipx install uv
+      - run: docker build -q -f Dockerfile.tests -t forensicx-registre-tests . && docker run --rm --network none forensicx-registre-tests
+        working-directory: registre
+      - name: Moteurs modifiés
+        run: |
+          for m in moteurs/*; do
+            if [ -n "$BASE" ] && git diff --quiet "origin/$BASE...HEAD" -- "$m"; then continue; fi
+            echo "== $m"; "$m/tests/essai.sh"
+          done
+        env:
+          BASE: ${{ github.base_ref }}
       - run: npm ci && npm run build && npm install --no-save playwright@1.66.1 && npx playwright install --with-deps chromium
         working-directory: interface
-      - run: mkdir "$IMAGE_PUBLIQUE" && moteurs/volatility/tests/image_publique.sh "$IMAGE_PUBLIQUE" && moteurs/hayabusa/tests/journaux_publics.sh "$IMAGE_PUBLIQUE" && moteurs/zeek/tests/captures_publiques.sh "$IMAGE_PUBLIQUE" && moteurs/sleuthkit/tests/images_publiques.sh "$IMAGE_PUBLIQUE"
-      - run: sudo apt-get update -q && sudo apt-get install -qy ntfs-3g && moteurs/sleuthkit/tests/disque_windows.sh "$IMAGE_PUBLIQUE"
+      - run: |
+          mkdir "$IMAGE_PUBLIQUE"
+          moteurs/volatility/tests/image_publique.sh "$IMAGE_PUBLIQUE"
+          moteurs/hayabusa/tests/journaux_publics.sh "$IMAGE_PUBLIQUE"
+          moteurs/zeek/tests/captures_publiques.sh "$IMAGE_PUBLIQUE"
+          moteurs/sleuthkit/tests/images_publiques.sh "$IMAGE_PUBLIQUE"
+          moteurs/sleuthkit/tests/disque_windows.sh "$IMAGE_PUBLIQUE"
       - run: ./deploiement/essai.sh
         env:
           FORENSICX_ESSAI_IMAGES: ${{ runner.temp }}/images
@@ -78,73 +89,3 @@ jobs:
       - if: failure()
         run: docker compose logs --tail 80
         working-directory: deploiement
-  moteur-volatility:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: pipx install uv
-      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
-        working-directory: moteurs/volatility
-      - run: ./tests/essai.sh
-        working-directory: moteurs/volatility
-  moteur-hayabusa:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          cmp volatility/src/moteur_volatility/echange.py hayabusa/src/moteur_hayabusa/echange.py
-          cmp volatility/src/moteur_volatility/echange.py plaso/src/moteur_plaso/echange.py
-          cmp volatility/src/moteur_volatility/echange.py sleuthkit/src/moteur_sleuthkit/echange.py
-          cmp volatility/src/moteur_volatility/echange.py suricata/src/moteur_suricata/echange.py
-          cmp volatility/src/moteur_volatility/echange.py zeek/src/moteur_zeek/echange.py
-        working-directory: moteurs
-      - run: pipx install uv
-      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
-        working-directory: moteurs/hayabusa
-      - run: ./tests/essai.sh
-        working-directory: moteurs/hayabusa
-  moteur-zeek:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: pipx install uv
-      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
-        working-directory: moteurs/zeek
-      - run: ./tests/essai.sh
-        working-directory: moteurs/zeek
-  moteur-sleuthkit:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - run: pipx install uv
-      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
-        working-directory: moteurs/sleuthkit
-      - run: sudo apt-get update -q && sudo apt-get install -qy ewf-tools ntfs-3g
-      - run: ./tests/essai.sh
-        working-directory: moteurs/sleuthkit
-  moteur-suricata:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - run: cmp suricata/src/moteur_suricata/captures.py zeek/src/moteur_zeek/captures.py
-        working-directory: moteurs
-      - run: pipx install uv
-      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
-        working-directory: moteurs/suricata
-      - run: ./tests/essai.sh
-        working-directory: moteurs/suricata
-  moteur-plaso:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - run: pipx install uv
-      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
-        working-directory: moteurs/plaso
-      - run: ./tests/essai.sh
-        working-directory: moteurs/plaso

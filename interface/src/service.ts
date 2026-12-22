@@ -93,6 +93,9 @@ export type TypeConstat =
   | "zone_executable"
   | "journal_windows"
   | "changement_fichier"
+  | "tache_planifiee"
+  | "visite_web"
+  | "telechargement_web"
   | TypeReseau;
 
 export interface Analyse {

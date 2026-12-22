@@ -112,4 +112,6 @@ signale : c'est voulu, des entrées manquent.
 ## Essai complet
 
 `./essai.sh` installe tout sur une machine où rien n'est encore préparé, crée trois comptes
-fictifs et joue un dossier entier dans un navigateur. La CI le lance à chaque pull request.
+fictifs et joue un dossier entier dans un navigateur. La CI le lance avant chaque fusion.
+Sur une machine où la plateforme est installée, passez par `../outils/verification/verifier.sh
+installation`, qui travaille dans un conteneur à part.

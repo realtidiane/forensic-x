@@ -15,7 +15,8 @@ Plateforme d'investigation numérique à usage interne. Code propriétaire.
 | `moteurs/plaso/` | [Moteur de chronologie](moteurs/plaso/README.md) | Phase 2, lot 4 |
 | `moteurs/zeek/` | [Moteur réseau](moteurs/zeek/README.md) | Phase 3, lot 1 |
 | `moteurs/suricata/` | [Moteur des alertes réseau](moteurs/suricata/README.md) | Phase 3, lot 2 |
-| `outils/` | Contrôle du dépôt avant envoi | Phase 1, lot 1 |
+| `moteurs/sleuthkit/` | [Moteur disque](moteurs/sleuthkit/README.md) | Phase 3, lot 3 |
+| `outils/` | Contrôle du dépôt avant envoi, vérifications sans GitHub | Phase 1, lot 1 |
 | `docs/plans/` | Plans de développement | |
 
 ## Avant le premier envoi
@@ -23,3 +24,10 @@ Plateforme d'investigation numérique à usage interne. Code propriétaire.
     git config core.hooksPath .githooks
 
 Ce réglage lance `outils/controle_depot.py`, qui refuse les fichiers interdits.
+
+## Vérifier
+
+    outils/verification/verifier.sh               # tout, sans GitHub : plus d'une heure
+    outils/verification/verifier.sh plaso noyau   # une partie
+
+Sur GitHub, les essais courts suivent chaque envoi. Les longs attendent l'étiquette `avant-fusion`.

@@ -139,6 +139,7 @@ td.texte { min-width: 12rem; white-space: normal; overflow-wrap: anywhere; }
 td code { display: block; max-height: 7rem; overflow: auto; min-width: 14rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--encre-douce); font-size: 0.875rem; }
 main > :has(table) { max-width: 90rem; }
 td small { display: block; white-space: normal; overflow-wrap: anywhere; color: var(--encre-douce); }
+.lignes { display: block; min-width: 14rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .gravite { font-weight: 600; }
 .gravite.critical, .gravite.high { color: var(--incident); }
 .signal { display: block; color: var(--encre); font-weight: 600; }

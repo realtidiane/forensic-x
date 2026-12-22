@@ -3,7 +3,8 @@ name = "moteur-sleuthkit"
 version = "0.1.0"
 description = "Moteur disque de FORENSIC-X : lance The Sleuth Kit et convertit ses listes"
 requires-python = ">=3.12"
-dependencies = []
+# Même bibliothèque que Plaso, pour l'historique d'Internet Explorer et de l'Explorateur.
+dependencies = ["libesedb-python==20260704"]
 
 [project.scripts]
 moteur-sleuthkit = "moteur_sleuthkit.moteur:principal"

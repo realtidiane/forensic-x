@@ -75,6 +75,31 @@ assert lus == [
 ], lus
 print("Journal des changements lu : un fichier créé, renommé, effacé.")
 FIN
+python3 -I - "$poste/constats.jsonl" <<'FIN'
+import json, sys
+lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+lus = {c["type"]: (c["date"], c["donnees"]) for c in lus}
+_, tache = lus["tache_planifiee"]
+assert (tache["nom"], tache["arguments"]) == ("Copie du soir", "-tout"), tache
+date, visite = lus["visite_web"]
+assert (date[:19], visite["utilisateur"]) == ("2020-09-19T02:33:44", "Awa"), (date, visite)
+assert lus["telechargement_web"][1]["adresse"] == "https://exemple.test/copie.exe"
+print("Tâche planifiée et historique d'Edge lus.")
+FIN
+# La base d'Internet Explorer que le projet Plaso publie pour ses propres essais.
+curl -fsSL --retry 3 -o "$T/WebCacheV01.dat" \
+  https://raw.githubusercontent.com/log2timeline/plaso/20261027/test_data/WebCacheV01.dat
+echo "2713e7ff413c69659442c5dcb0f23f41230fa76bf760b8aeac0ffd430d10c83e  $T/WebCacheV01.dat" |
+  sha256sum --quiet -c -
+docker run --rm --network none -v "$T/WebCacheV01.dat:/base:ro" forensicx-moteur-sleuthkit python3 -c '
+from pathlib import Path
+from moteur_sleuthkit.traces import lire_windows
+lues = list(lire_windows(Path("/base")))
+premiere = ("2014-05-12T07:31:06.125292+00:00", "http://code.google.com/p/libyal/wiki/Overview")
+assert len(lues) == 88 and (lues[0][1], lues[0][2]["adresse"]) == premiere, lues
+# Deux adresses très longues sont rangées à part dans la base.
+assert all(":" in v["adresse"] for _, _, v in lues), lues
+print("Base d Internet Explorer lue : 88 visites.")'
 [ "$(sha256sum "$T"/copies/*)" = "$avant" ]
 echo "Images inchangées."
 [ "$(docker exec $NOM ls /sys/class/net)" = lo ]
