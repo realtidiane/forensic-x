@@ -412,10 +412,24 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Fichier", (c) => <FichierDisque donnees={c.donnees} />],
   ],
   machine: [
-    ["Adresse", (c) => texte(c.donnees.adresse)],
-    ["Nom", (c) => texte(c.donnees.nom)],
-    ["Domaine", (c) => texte(c.donnees.domaine)],
-    ["Adresse MAC", (c) => texte(c.donnees.mac)],
+    [
+      "Machine",
+      (c) => (
+        <>
+          {texte(c.donnees.nom) || "Sans nom"}
+          <small>{texte(c.donnees.domaine)}</small>
+        </>
+      ),
+    ],
+    [
+      "Adresse",
+      (c) => (
+        <>
+          {texte(c.donnees.adresse)}
+          {texte(c.donnees.mac) && <small>MAC {texte(c.donnees.mac)}</small>}
+        </>
+      ),
+    ],
     [
       "Comptes",
       (c) => (
@@ -633,7 +647,7 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
   return (
     <>
       <p className="aide">
-        Heures en UTC.
+        {type !== "machine" && type !== "zone_executable" && "Heures en UTC."}
         {type === "processus" &&
           " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
         {type === "fichier_disque" &&
