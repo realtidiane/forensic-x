@@ -50,6 +50,11 @@ Une `alerte` de Suricata a les mêmes champs communs (`gravite`, `regle`, `id_re
 `auteurs_de_la_regle`, `techniques`, `details`), avec `categorie`, `protocole`, `paquet` (numéro
 dans la capture) et les adresses du réseau, à la place des champs propres à Windows.
 
+Le moteur mémoire réunit en un constat les lignes de Volatility qui décrivent le même processus ou la
+même connexion, et place d'abord les connexions vers Internet. Une `zone_executable` est de la
+mémoire à la fois modifiable et exécutable : `pid`, `processus`, `adresse`, `octets`, `protection`,
+`contenu` (premiers octets), `instructions`, et `programme`, vrai si elle commence comme un `.exe`.
+
 Le moteur Zeek rend un constat par ligne des journaux de Zeek : `flux` (une connexion),
 `nom_demande` (DNS), `echange_web`, `session_tls`, `certificat`, `fichier`, et `echange` pour les
 autres protocoles. Leur `type_date` vaut `capture`. `origine`, `port_origine`, `destination`,

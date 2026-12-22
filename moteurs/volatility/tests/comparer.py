@@ -18,16 +18,18 @@ def lire(commande):
 
 
 def processus_directs(commande):
+    # Une capture peut contenir deux fois la même page : le moteur réunit les lignes identiques.
     return Counter(
-        (p["PID"], p["PPID"], p["ImageFileName"], p["CreateTime"], p["ExitTime"],
-         hex(p["Offset(V)"]))
-        for p in lire(commande)
-    )  # fmt: skip
+        {
+            (p["PID"], p["PPID"], p["ImageFileName"], p["CreateTime"], p["ExitTime"])
+            for p in lire(commande)
+        }
+    )
 
 
 def processus_constates(fichier):
     return Counter(
-        (d["pid"], d["pid_parent"], d["nom"], c["date"], d["fin"], d["adresse"])
+        (d["pid"], d["pid_parent"], d["nom"], c["date"], d["fin"])
         for c in par_type["processus"]
         for d in [c["donnees"]]
         if any(s["fichier"] == f"bruts/{fichier}.json" for s in c["sources"])
@@ -47,11 +49,11 @@ attendus = {
         ),
     ),
     "windows.netscan": (
-        Counter(
+        Counter({
             (c["Proto"], c["LocalAddr"], c["LocalPort"], c["ForeignAddr"], c["ForeignPort"],
              c["State"], c["PID"], c["Owner"], c["Created"])
             for c in lire("windows.netscan")
-        ),
+        }),
         Counter(
             (d["protocole"], d["adresse_locale"], d["port_local"], d["adresse_distante"],
              d["port_distant"], d["etat"], d["pid"], d["processus"], c["date"])

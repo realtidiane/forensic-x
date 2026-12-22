@@ -86,6 +86,7 @@ export type TypeConstat =
   | "modification_fichier"
   | "machine"
   | "adresse_externe"
+  | "zone_executable"
   | TypeReseau;
 
 export interface Analyse {

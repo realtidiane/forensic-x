@@ -115,6 +115,7 @@ const vues: [TypeConstat, string][] = [
   ["evenement", "Événements"],
   ["processus", "Processus"],
   ["connexion", "Connexions"],
+  ["zone_executable", "Code en mémoire"],
   ["systeme", "Système"],
   ["fichier_disque", "Fichiers du disque"],
   ["modification_fichier", "Modifications"],
@@ -321,6 +322,21 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["État", (c) => texte(c.donnees.etat)],
     ["Processus", (c) => `${texte(c.donnees.processus)} (${texte(c.donnees.pid)})`],
     ["Créée", (c) => instant(c.date)],
+  ],
+  zone_executable: [
+    ["Processus", (c) => `${texte(c.donnees.processus)} (${texte(c.donnees.pid)})`],
+    [
+      "Zone",
+      (c) => (
+        <>
+          {texte(c.donnees.adresse)}
+          <small>{octets(c.donnees.octets)}</small>
+          {c.donnees.programme === true && <small className="signal">Contient un programme</small>}
+        </>
+      ),
+    ],
+    ["Début du contenu", (c) => <code>{texte(c.donnees.contenu)}</code>],
+    ["Lu comme instructions", (c) => <code>{texte(c.donnees.instructions)}</code>],
   ],
   alerte: [
     [
@@ -622,6 +638,8 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
           " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
         {type === "fichier_disque" &&
           " Un fichier effacé reste visible tant que sa place n'a pas resservi."}
+        {type === "zone_executable" &&
+          " De la mémoire à la fois modifiable et exécutable, hors de tout fichier. Un code injecté y ressemble, mais des programmes légitimes en créent aussi : c'est un indice à vérifier."}
         {type === "machine" &&
           " Ce que la capture dit de chaque machine : adresses attribuées et sessions ouvertes."}
         {type === "adresse_externe" &&
