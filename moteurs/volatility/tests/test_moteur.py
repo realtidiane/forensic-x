@@ -1,5 +1,6 @@
 import hashlib
 import json
+import struct
 import uuid
 
 import pytest
@@ -95,6 +96,15 @@ def test_table_de_symboles_manquante(d, faux_vol):
     faux_vol["windows.info"] = (1, "", f"unable to access {adresse}\nkernel.symbol_table_name")
     message = demander(d)["message"]
     assert f"ajouter-symboles ntkrnlmp.pdb {'A1' * 16}-1 " in message
+
+
+@pytest.mark.parametrize(("annonce", "etat"), [(5000, "partielle"), (4096, "terminee")])
+def test_capture_coupee(d, faux_vol, annonce, etat):
+    contenu = bytearray(b"PAGEDU64".ljust(4096, b"\0"))
+    struct.pack_into("<Q", contenu, 0xFA0, annonce)
+    (d.copies / "c1" / "m.raw").write_bytes(contenu)
+    vu = demander(d, contenu=bytes(contenu))
+    assert vu["etat"] == etat and ("il manque 904 octets" in vu["message"]) == (etat != "terminee")
 
 
 def test_etat_final_definitif(d, faux_vol):

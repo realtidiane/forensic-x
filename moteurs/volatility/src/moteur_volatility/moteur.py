@@ -3,6 +3,7 @@
 import json
 import logging
 import re
+import struct
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -16,11 +17,21 @@ from .echange import Bilan, empreinte, lancer, servir
 COMMANDES = (
     "windows.info", "windows.pslist", "windows.psscan", "windows.cmdline", "windows.netscan",
 )  # fmt: skip
-
-
 # Sans la table, Volatility la demande à Microsoft. Hors ligne, il nomme l'adresse et renonce.
 TABLE_MANQUANTE = re.compile(r"/symbols/([A-Za-z0-9_.]{1,100})/([0-9A-F]{32})([0-9A-Fa-f]{1,8})/")
 journal = logging.getLogger("moteur")
+
+
+def octets_manquants(copie: Path) -> int:
+    """Ce qui manque à une capture au format de Windows (.dmp), qui annonce sa taille.
+
+    Volatility rend sans rien signaler les processus qu'il trouve dans une capture coupée. Un format
+    brut n'annonce rien : la coupure ne s'y voit pas."""
+    with copie.open("rb") as f:
+        entete = f.read(0xFA8)
+    if len(entete) < 0xFA8 or entete[:8] not in (b"PAGEDU64", b"PAGEDUMP"):
+        return 0
+    return max(struct.unpack_from("<Q", entete, 0xFA0)[0] - copie.stat().st_size, 0)
 
 
 def lire_sortie(execution: dict, bruts: Path) -> list[dict] | None:
@@ -81,10 +92,17 @@ class Volatility:
                 # Sans système reconnu, les autres commandes échoueraient de la même façon.
                 break
         echouees = [e["nom"] for e in executions if e["nom"] not in lues]
-        etat = "terminee" if not echouees else "partielle" if lues else "echouee"
+        manque = octets_manquants(copie)
+        phrases = [expliquer(echouees, bruts)] if echouees else []
+        if manque:
+            phrases.append(
+                f"La capture est coupée : il manque {manque} octets. Des processus et des"
+                " connexions peuvent manquer."
+            )
+        etat = "terminee" if not phrases else "partielle" if lues else "echouee"
         return Bilan(
             etat,
-            expliquer(echouees, bruts) if echouees else "",
+            " ".join(phrases),
             convertir(lues),
             {
                 "outil": "Volatility 3", "version": version("volatility3"),
