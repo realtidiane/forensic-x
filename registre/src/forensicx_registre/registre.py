@@ -107,6 +107,14 @@ class Registre:
                 affaire_id=affaire_id,
             )  # fmt: skip
 
+    def inscrire_export(self, affaire_id: UUID, *, acteur: str, motif: str, sha256: str) -> None:
+        """L'empreinte de l'archive permet de prouver plus tard qu'elle n'a pas changé."""
+        with self._conn.transaction():
+            journal.ajouter(
+                self._conn, acteur=acteur, action="affaire_exportee", motif=motif,
+                affaire_id=affaire_id, details={"sha256": sha256},
+            )  # fmt: skip
+
     def deposer(
         self,
         affaire_id: UUID,

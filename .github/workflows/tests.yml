@@ -57,7 +57,7 @@ jobs:
         working-directory: noyau
   installation-complete:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       IMAGE_PUBLIQUE: /tmp/image-publique
     steps:
@@ -71,6 +71,7 @@ jobs:
       - run: ./deploiement/essai.sh
         env:
           FORENSICX_ESSAI_IMAGES: ${{ runner.temp }}/images
+          HORS_LIGNE: oui
       - if: failure()
         run: docker compose logs --tail 80
         working-directory: deploiement

@@ -86,10 +86,17 @@ class DemandeAnalyse(Motif):
     outil: Texte
 
 
+Sha256 = Annotated[str, StringConstraints(pattern="^[0-9a-f]{64}$")]
+
+
+class NouvelExport(Motif):
+    sha256: Sha256
+
+
 class FinAnalyse(BaseModel):
     etat: Literal["terminee", "partielle", "echouee"]
     version: Annotated[str, StringConstraints(max_length=200)]
-    sha256_manifeste: Annotated[str, StringConstraints(pattern="^[0-9a-f]{64}$")] | None
+    sha256_manifeste: Sha256 | None
 
 
 porteur = HTTPBearer(auto_error=False)
@@ -146,6 +153,7 @@ Connecte = Annotated[Personne, Depends(personne)]
 Gardien = Annotated[Personne, Depends(avec_role(Role.GARDIEN))]
 Analyste = Annotated[Personne, Depends(avec_role(Role.ANALYSTE))]
 Responsable = Annotated[Personne, Depends(avec_role(Role.RESPONSABLE))]
+Exportateur = Annotated[Personne, Depends(avec_role(Role.ANALYSTE, Role.RESPONSABLE))]
 Controleur = Annotated[Personne, Depends(avec_role(Role.AUDITEUR, Role.GARDIEN))]
 
 
@@ -251,6 +259,16 @@ def retirer_membre(affaire_id: UUID, sujet: str, conn: Conn, p: Responsable) -> 
 def cloturer(affaire_id: UUID, corps: Motif, ctx: Ctx, conn: Conn, r: Reg, p: Responsable) -> dict:
     exiger_membre(conn, affaire_id, p)
     r.cloturer_affaire(affaire_id, acteur=p.acteur, motif=corps.motif)
+    return {"avertissement": _sceller(ctx, conn)}
+
+
+@api.post("/affaires/{affaire_id}/exports", status_code=201)
+def inscrire_export(
+    affaire_id: UUID, corps: NouvelExport, ctx: Ctx, conn: Conn, r: Reg, p: Exportateur
+) -> dict:
+    """Appelée par le noyau avec le jeton de la personne, avant de lui remettre l'archive."""
+    exiger_membre(conn, affaire_id, p)
+    r.inscrire_export(affaire_id, acteur=p.acteur, motif=corps.motif, sha256=corps.sha256)
     return {"avertissement": _sceller(ctx, conn)}
 
 

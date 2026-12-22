@@ -4,7 +4,7 @@
 // et fatou (analyste).
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { createReadStream, mkdirSync } from "node:fs";
+import { createReadStream, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -58,6 +58,11 @@ async function connecter(nom) {
   page.setDefaultTimeout(GROS ? 1_800_000 : 20_000);
   page.erreurs = [];
   page.on("pageerror", (e) => page.erreurs.push(e.message));
+  // Sans Internet, une seule ressource extérieure bloquerait la page.
+  page.on("request", (r) => {
+    if (/^https?:/.test(r.url()) && new URL(r.url()).host !== new URL(URL_SITE).host)
+      page.erreurs.push(`Requête vers l'extérieur : ${r.url()}`);
+  });
   await page.goto(URL_SITE);
   await page.fill("#username", nom);
   await page.fill("#password", PROVISOIRES[nom] ?? MOT_DE_PASSE);
@@ -234,6 +239,19 @@ try {
     await tableau.getByText("Mimikatz Kirbi File Creation").waitFor();
     await tableau.getByText("Microsoft-Windows-Sysmon, événement 11").first().waitFor();
     await photo(fatou, "chronologie", false);
+
+    await fatou.getByRole("button", { name: "Exporter l'affaire" }).click();
+    const attente = fatou.waitForEvent("download", { timeout: 180_000 });
+    await motif(fatou, "Créer l'archive", "Remise au magistrat");
+    const archive = readFileSync(await (await attente).path());
+    etape("affaire exportée");
+    await fatou.getByRole("tab", { name: "Journal" }).click();
+    await fatou.getByText("Affaire exportée").waitFor();
+    // Le journal affiche l'empreinte par groupes de caractères.
+    const empreinte = createHash("sha256").update(archive).digest("hex");
+    const journal = await fatou.getByRole("article").innerText();
+    assert(journal.replace(/\s/g, "").includes(empreinte), "Empreinte de l'export absente du journal");
+    await photo(fatou, "export", false);
   }
 
   await moussa.getByRole("link", { name: "Contrôler le registre" }).click();

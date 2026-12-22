@@ -1,6 +1,9 @@
+import csv
 import hashlib
+import io
 import json
 import os
+import zipfile
 
 import pytest
 from conftest import AFFAIRE, COPIE, SHA, constat
@@ -54,6 +57,7 @@ def test_acces(client, analyse, repondre, suivi):
         ("GET", f"/api/analyses/{analyse}/constats?type=processus", {}),
         ("GET", f"/api/chronologie?affaire={AFFAIRE}", {}),
         ("POST", "/api/analyses", {"json": corps}),
+        ("POST", "/api/exports", {"json": {"affaire_id": str(AFFAIRE), "motif": "x"}}),
     ]:
         for jeton, code in (("Bearer moussa", 404), ("", 401)):
             r = client.request(methode, chemin, headers={"Authorization": jeton}, **options)
@@ -193,3 +197,49 @@ def test_dossier_remplace_par_un_lien(client, suivi, analyse, repondre, tmp_path
     dossier.symlink_to(tmp_path / "ailleurs")
     suivi.avancer()
     assert fiche(client)["etat"] == "echouee"
+
+
+def exporter(client):
+    return client.post("/api/exports", json={"affaire_id": str(AFFAIRE), "motif": "Juge"})
+
+
+def test_export(client, suivi, analyse, repondre, registre, analyses):
+    repondre(constat(nom="=cmd()"), constat(nom="svchost.exe", ppid=2), constat("connexion"))
+    suivi.avancer()
+    r = exporter(client)
+    assert r.status_code == 200, r.text
+    assert 'filename="2026-12-t-' in r.headers["content-disposition"]
+    assert registre.exports == [{"sha256": hashlib.sha256(r.content).hexdigest(), "motif": "Juge"}]
+    archive = zipfile.ZipFile(io.BytesIO(r.content))
+    racine = "analyses/001-volatility-m.raw"
+    assert set(archive.namelist()) == {
+        "LISEZ-MOI.txt", "affaire.json", "journal.json", "journal.csv", "analyses.json",
+        f"{racine}/manifeste.json", f"{racine}/processus.csv", f"{racine}/connexion.csv",
+        "EMPREINTES.sha256",
+    }  # fmt: skip
+    for ligne in archive.read("EMPREINTES.sha256").decode().splitlines():
+        sha256, nom = ligne.split("  ", 1)
+        assert hashlib.sha256(archive.read(nom)).hexdigest() == sha256
+
+    def tableau(nom):
+        return list(csv.DictReader(io.StringIO(archive.read(nom).decode("utf-8-sig"))))
+
+    lignes = tableau(f"{racine}/processus.csv")
+    assert [x["donnee nom"] for x in lignes] == ["'=cmd()", "svchost.exe"]
+    assert [x["donnee ppid"] for x in lignes] == ["", "2"]
+    assert lignes[0]["sources"] == "bruts/windows.pslist.json:0"
+    assert tableau("journal.csv")[0]["motif"] == "'=1+1"
+    assert sorted(p.name for p in analyses.iterdir()) == ["hayabusa", "plaso", "volatility"]
+
+
+def test_export_refuse(client, suivi, analyse, repondre, registre):
+    registre.code_export = 403
+    assert exporter(client).status_code == 403
+
+    dossier = repondre(constat())
+    suivi.avancer()
+    registre.code_export, registre.exports = 201, []
+    (dossier / "manifeste.json").write_text("{}")
+    r = exporter(client)
+    assert r.status_code == 409 and "changé" in r.json()["detail"]
+    assert registre.exports == []

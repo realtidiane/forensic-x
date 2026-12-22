@@ -27,6 +27,7 @@ export function formaterTaille(octets: number): string {
 
 const actions: Record<string, string> = {
   affaire_ouverte: "Affaire ouverte",
+  affaire_exportee: "Affaire exportée",
   affaire_cloturee: "Affaire clôturée",
   membre_ajoute: "Accès donné",
   membre_retire: "Accès retiré",

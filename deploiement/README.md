@@ -52,6 +52,12 @@ elles se mettent à jour avec la plateforme.
 « Dater les événements » lance Plaso, qui relève aussi les événements anodins. Prévoyez sur le disque
 cinq fois la taille des journaux.
 
+## Export d'une affaire
+
+« Exporter l'affaire » remet une archive `.zip` : fiche, journal, empreintes, analyses et constats,
+sans les preuves. L'empreinte de l'archive est inscrite au journal. Pour vérifier une copie :
+`sha256sum archive.zip`, puis comparer avec l'entrée « Affaire exportée ».
+
 ## Mise à jour
 
 ```bash

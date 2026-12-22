@@ -32,6 +32,16 @@ export FORENSICX_ESSAI_PROVISOIRES="${provisoires%,}}"
 export FORENSICX_ESSAI_MOT_DE_PASSE="essai-$(head -c 9 /dev/urandom | base64 | tr +/ -_)"
 export FORENSICX_URL=https://localhost:8443
 
+# HORS_LIGNE=oui : les conteneurs n'ont plus aucun chemin vers Internet pendant le parcours.
+sortie=$(ip route show default | awk '{print $5; exit}')
+if [ "${HORS_LIGNE:-}" = oui ]; then
+    sudo iptables -I DOCKER-USER -o "$sortie" -j DROP
+    trap 'sudo iptables -D DOCKER-USER -o "$sortie" -j DROP 2>/dev/null || true' EXIT
+fi
+mesures=$(mktemp)
+(while sleep 2; do $docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' && echo fin; done >"$mesures" 2>/dev/null) &
+mesureur=$!
+
 if [ -n "${PLAYWRIGHT_IMAGE:-}" ]; then
     version=${PLAYWRIGHT_IMAGE##*:v}; version=${version%%-*}
     $docker run --rm --network host --ipc host -v "$PWD/../interface/essais:/essais:ro" \
@@ -40,6 +50,28 @@ if [ -n "${PLAYWRIGHT_IMAGE:-}" ]; then
         "$PLAYWRIGHT_IMAGE" bash -c "mkdir /tmp/e && cd /tmp/e && cp /essais/* . && npm i --silent playwright@$version && node parcours.mjs"
 else
     node ../interface/essais/parcours.mjs
+fi
+
+kill "$mesureur"
+python3 -I - "$mesures" <<'FIN'
+import re, sys
+unites = {"B": 1, "KiB": 2**10, "MiB": 2**20, "GiB": 2**30}
+maximums, instant, total = {}, {}, 0
+for ligne in open(sys.argv[1]):
+    if ligne.strip() == "fin":
+        total, instant = max(total, sum(instant.values())), {}
+    elif m := re.match(r"(forensicx-\S+) ([\d.]+)([KMG]?i?B) /", ligne):
+        instant[m[1]] = float(m[2]) * unites[m[3]]
+        maximums[m[1]] = max(maximums.get(m[1], 0), instant[m[1]])
+print("Mémoire au plus haut, relevée toutes les deux secondes environ :")
+for nom, valeur in sorted(maximums.items(), key=lambda x: -x[1]):
+    print(f"  {valeur / 2**20:6.0f} Mio  {nom}")
+print(f"  {total / 2**20:6.0f} Mio  ensemble au même instant")
+FIN
+if [ "${HORS_LIGNE:-}" = oui ]; then
+    sudo iptables -D DOCKER-USER -o "$sortie" -j DROP
+    trap - EXIT
+    echo "Parcours réussi sans Internet."
 fi
 
 # Ce qui ne doit pas être joignable depuis la passerelle.

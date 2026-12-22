@@ -157,6 +157,7 @@ td small { display: block; white-space: normal; overflow-wrap: anywhere; color: 
   .affaires { border-right: 0; border-bottom: 1px solid var(--trait); }
   .barre { flex-wrap: wrap; gap: 0.5rem 1rem; }
   main { padding: 1.25rem; }
+  .titre { flex-wrap: wrap; }
   .analyses li { flex-direction: column; gap: 0.75rem; }
   .analyses .suite { justify-items: start; }
   .copies li { flex-direction: column; align-items: start; }

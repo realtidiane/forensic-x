@@ -19,6 +19,7 @@ import {
   type Moi,
   type Personne,
   type Preuve,
+  telecharger,
 } from "./service";
 
 const analysesPossibles = {
@@ -59,6 +60,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
   const [onglet, setOnglet] = useState<Onglet>("preuves");
   const [depot, setDepot] = useState(false);
   const [demande, setDemande] = useState<DemandeMotif>();
+  const [enExport, setExport] = useState(false);
   const suivi = useAnalyses(id);
 
   const charger = useCallback(async () => {
@@ -102,6 +104,23 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
         void agir(() => appeler("POST", `/affaires/${id}/cloture`, { motif }), "Affaire clôturée."),
     });
 
+  const exporter = () =>
+    setDemande({
+      question: "Exporter l'affaire ?",
+      consequence:
+        "L'archive contient la fiche, le journal, les empreintes et les constats, mais pas les preuves. Elle quitte la plateforme : gardez-la sur un support protégé. L'export est inscrit au journal.",
+      bouton: "Créer l'archive",
+      suite: (motif) =>
+        void (async () => {
+          setExport(true);
+          await agir(
+            () => telecharger("/exports", { affaire_id: id, motif }),
+            "Archive téléchargée. Son empreinte est inscrite au journal.",
+          );
+          setExport(false);
+        })(),
+    });
+
   return (
     <article>
       {demande && <DialogueMotif demande={demande} fermer={() => setDemande(undefined)} />}
@@ -114,11 +133,18 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
             {!ouverte && <strong>. Affaire clôturée.</strong>}
           </p>
         </div>
-        {peut("responsable") && (
-          <button className="discret" onClick={cloturer}>
-            Clôturer l'affaire
-          </button>
-        )}
+        <div className="boutons">
+          {membre && (moi.roles.includes("analyste") || moi.roles.includes("responsable")) && (
+            <button className="discret" disabled={enExport} onClick={exporter}>
+              {enExport ? "Création de l'archive…" : "Exporter l'affaire"}
+            </button>
+          )}
+          {peut("responsable") && (
+            <button className="discret" onClick={cloturer}>
+              Clôturer l'affaire
+            </button>
+          )}
+        </div>
       </header>
 
       <div className="onglets" role="tablist">
@@ -450,6 +476,7 @@ function Journal({ affaire }: { affaire: Affaire }) {
                   {nommerEtat(String(e.details.etat))}
                 </p>
               )}
+              {e.action === "affaire_exportee" && <Empreinte sha256={String(e.details.sha256)} />}
               {e.action === "analyse_finie" && !!e.details.sha256_manifeste && (
                 <Empreinte sha256={String(e.details.sha256_manifeste)} />
               )}

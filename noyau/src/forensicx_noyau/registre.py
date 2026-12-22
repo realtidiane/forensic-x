@@ -31,6 +31,19 @@ class Registre:
             detail = None
         raise Refus(r.status_code, detail if isinstance(detail, str) else "Demande refusée.")
 
+    def lire_affaire(self, affaire_id: UUID, autorisation: str) -> tuple[dict, list[dict]]:
+        entetes = {"Authorization": autorisation}
+        return (
+            self._appeler("GET", f"/api/affaires/{affaire_id}", entetes),
+            self._appeler("GET", f"/api/affaires/{affaire_id}/historique", entetes),
+        )
+
+    def inscrire_export(self, affaire_id: UUID, sha256: str, motif: str, autorisation: str) -> None:
+        self._appeler(
+            "POST", f"/api/affaires/{affaire_id}/exports", {"Authorization": autorisation},
+            {"sha256": sha256, "motif": motif},
+        )  # fmt: skip
+
     def verifier_acces(self, affaire_id: UUID, autorisation: str) -> None:
         self._appeler("GET", f"/api/affaires/{affaire_id}", {"Authorization": autorisation})
 
