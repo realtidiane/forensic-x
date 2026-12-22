@@ -96,6 +96,13 @@ export type TypeConstat =
   | "tache_planifiee"
   | "visite_web"
   | "telechargement_web"
+  | "execution_programme"
+  | "demarrage_automatique"
+  | "service_windows"
+  | "compte_windows"
+  | "peripherique_usb"
+  | "saisie_windows"
+  | "reglage_windows"
   | TypeReseau;
 
 export interface Analyse {

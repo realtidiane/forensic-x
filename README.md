@@ -28,6 +28,7 @@ Ce réglage lance `outils/controle_depot.py`, qui refuse les fichiers interdits.
 ## Vérifier
 
     outils/verification/verifier.sh               # tout, sans GitHub : plus d'une heure
+    outils/verification/verifier.sh changes       # ce que la branche peut casser, et l'installation complète
     outils/verification/verifier.sh plaso noyau   # une partie
 
 Sur GitHub, les essais courts suivent chaque envoi. Les longs attendent l'étiquette `avant-fusion`.

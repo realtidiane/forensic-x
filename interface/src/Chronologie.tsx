@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, ChangementFichier, Echange, Evenement, FichierDisque, gravite, instant, Navigateur, nommerOutil, outils, Pages, TachePlanifiee, TelechargementWeb, texte, VisiteWeb } from "./Analyses";
+import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, gravite, instant, Navigateur, nommerOutil, outils, Pages, Programme, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
 import { Erreur } from "./composants";
 import { formaterAvance, lireInstant } from "./format";
 import { appeler, type ConstatDate, type Preuve } from "./service";
@@ -234,6 +234,50 @@ function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
           <Navigateur donnees={d} />
         </>
       );
+    case "execution_programme":
+      return (
+        <>
+          {type_date === "execution"
+            ? "Dernier lancement connu"
+            : type_date === "modification"
+              ? "Programme modifié, connu de Windows"
+              : "Programme noté à l'inventaire de Windows"}{" "}
+          <Programme donnees={d} />
+          <Trace donnees={d} />
+        </>
+      );
+    case "demarrage_automatique":
+      return (
+        <>
+          Démarrage automatique ajouté ou changé : <Demarrage donnees={d} />
+        </>
+      );
+    case "service_windows":
+      return (
+        <>
+          Service ajouté ou changé : <Service donnees={d} />
+        </>
+      );
+    case "compte_windows":
+      return (
+        <>
+          Compte Windows créé ou renommé : <CompteWindows donnees={d} />
+        </>
+      );
+    case "peripherique_usb":
+      return (
+        <>
+          Clé USB branchée : <ClefUsb donnees={d} />
+        </>
+      );
+    case "saisie_windows":
+      return (
+        <>
+          Dernière saisie de {texte(d.utilisateur)} : <Saisie donnees={d} />
+        </>
+      );
+    case "reglage_windows":
+      return texte(d.nom);
     case "echange_web":
     case "nom_demande":
     case "session_tls":

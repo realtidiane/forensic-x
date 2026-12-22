@@ -397,6 +397,15 @@ try {
     await fatou.getByRole("button", { name: "Téléchargements (1)" }).click();
     await fatou.getByText("Depuis https://exemple.test/copie.exe").waitFor();
     await photo(fatou, "poste-telechargements", false);
+    // Un registre fictif : chaque sorte de fait a son tableau.
+    for (const [vue, lu] of [["Programmes (1)", "UserAssist, compte Awa, 3 fois"],
+      ["Démarrages (1)", "copie.exe"], ["Services (1)", "automatique"],
+      ["Comptes (1)", "Administrateur"], ["Clés USB (1)", "Clé d'essai"],
+      ["Saisies (1)", "10.0.0.5"], ["Réglages (1)", "Windows fictif"]]) {
+      await fatou.getByRole("button", { name: vue }).click();
+      await fatou.getByRole("region", { name: "Tableau des résultats" }).getByText(lu).first().waitFor();
+      await photo(fatou, `poste-registre-${vue.split(" ")[0].toLowerCase()}`, false);
+    }
     await fatou.getByRole("button", { name: "Analyser les journaux Windows" }).click();
     await motif(fatou, "Déposer et analyser", "Connexions au poste");
     await fatou.getByText("Leurs deux analyses sont demandées.").waitFor();

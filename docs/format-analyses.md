@@ -69,7 +69,7 @@ que cette machine a demandés au domaine). Une `adresse_externe` porte `adresse`
 `octets_envoyes` se lit toujours depuis la machine du réseau surveillé. Leurs `sources` donnent au
 plus 50 lignes.
 
-Le moteur The Sleuth Kit rend huit types. Une `partition` porte `debut` (en secteurs), `octets`,
+Le moteur The Sleuth Kit rend quinze types. Une `partition` porte `debut` (en secteurs), `octets`,
 `description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`
 porte `chemin`, `nature`, `efface`, `entree_reutilisee`, `octets`, `cree_le`, `modifie_le`, `lu_le`,
 `change_le`, `partition` et `entree`, et sous NTFS les dates du nom, `nom_cree_le` et
@@ -90,6 +90,28 @@ en texte), `cree_le` et `modifie_le` ; plusieurs actions ou déclencheurs tienne
 lignes. Une `visite_web` porte `adresse`, `titre`, `visites`, `utilisateur`, `navigateur` et
 `profil`. Un `telechargement_web` porte `adresse`, `cible`, `octets`, `complet`, `page` et les mêmes
 trois derniers champs.
+
+Sept types viennent du registre de Windows. Leurs `sources` donnent des lignes de
+`bruts/registre.txt`, où chaque clé lue est transcrite : `ruche`, `cle`, `ecrite_le` et `valeurs`, en
+hexadécimal si ce n'est ni un texte ni un nombre. Les ruches elles-mêmes ne sont pas gardées, et les
+empreintes de mots de passe ne sont pas recopiées. Ils portent `chemin`, `partition`, `entree` et
+`sha256` de la ruche, telle qu'elle est sur le disque.
+
+- `execution_programme` : `programme`, `preuve`, `utilisateur`, `nombre`, `sha1`, `octets`, `editeur`.
+  Pour `UserAssist` et `BAM`, `type_date` vaut `execution`. Pour `ShimCache`, il vaut `modification` :
+  c'est la date du fichier. Pour `Amcache`, il vaut `inventaire`.
+- `demarrage_automatique` : `nom`, `commande`, `emplacement`, `utilisateur`.
+- `service_windows` : `nom`, `nom_affiche`, `commande`, `bibliotheque`, `demarrage`, `compte`,
+  `pilote`.
+- `compte_windows` : `nom`, `numero`, `administrateur`, `desactive`, `connexions`,
+  `derniere_connexion`, `dernier_echec`, `mot_de_passe_change_le`. Sa date est celle de la clé de son
+  nom, écrite à la création ou au renommage.
+- `peripherique_usb` : `nom`, `numero_de_serie`, `numero_fiable`, `premiere_connexion`,
+  `derniere_connexion`, `dernier_retrait`.
+- `saisie_windows` : `genre`, `valeur`, `utilisateur`. Seule la dernière saisie d'une liste a une date.
+- `reglage_windows` : `nom` et `valeur`.
+
+Pour un démarrage ou un service, la date est celle de la clé, commune à toutes ses valeurs.
 
 Une analyse rend au plus un million de constats, 1 Mo par ligne.
 

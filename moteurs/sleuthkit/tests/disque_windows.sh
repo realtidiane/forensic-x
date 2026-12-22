@@ -2,15 +2,16 @@
 # Fabrique dans DOSSIER poste-windows.dd : un petit volume NTFS qui range deux journaux publics là
 # où Windows les garde. Il faut ntfs-3g, sudo et DOSSIER/journaux.zip, téléchargé par
 # moteurs/hayabusa/tests/journaux_publics.sh. Le volume reçoit aussi un journal des changements fictif :
-# un fichier Secret.zip créé, renommé puis effacé. Une tâche planifiée et un historique d'Edge, fictifs
-# eux aussi, complètent le tout.
+# un fichier Secret.zip créé, renommé puis effacé. Une tâche planifiée, un historique d'Edge et un
+# registre, fictifs eux aussi, complètent le tout.
 set -euo pipefail
 dossier=${1:?Usage : disque_windows.sh DOSSIER}
 [ ! -f "$dossier/poste-windows.dd" ] || exit 0
 admin=; [ "$(id -u)" = 0 ] || admin=sudo
 t=$(mktemp -d)
 trap '$admin umount "$t/volume" 2>/dev/null || true; rm -rf "$t"' EXIT
-mkdir "$t/volume" "$t/journaux"
+mkdir "$t/volume" "$t/journaux" "$t/ruches"
+python3 -I "$(dirname "$0")/ruches.py" "$t/ruches"
 unzip -jq "$dossier/journaux.zip" '*/DE_RDP_Tunneling_4624.evtx' \
   '*/DE_1102_security_log_cleared.evtx' -d "$t/journaux"
 truncate -s 24M "$t/disque"
@@ -48,6 +49,10 @@ c.close()
 FIN
 $admin cp "$t/tache" "$taches/Copie du soir"
 $admin cp "$t/historique" "$edge/History"
+config=$t/volume/Windows/System32/config
+$admin mkdir -p "$config"
+$admin cp "$t"/ruches/S* "$config/"
+$admin cp "$t/ruches/NTUSER.DAT" "$t/volume/Users/Awa/"
 echo "Exemple" | $admin tee "$t/volume/Users/Awa/Documents/lettre.txt" >/dev/null
 numero=$(stat -c %i "$t/volume/Users/Awa/Documents")
 $admin umount "$t/volume"
