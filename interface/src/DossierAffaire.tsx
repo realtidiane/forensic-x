@@ -209,7 +209,18 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
           />
         ) : (
           <>
-            {peut("gardien") && <button onClick={() => setDepot(true)}>Déposer une preuve</button>}
+            {peut("gardien") && (
+              <button
+                onClick={() => {
+                  setDepot(true);
+                  // Le succès du dépôt précédent ferait croire celui-ci terminé.
+                  setErreur(undefined);
+                  setSucces(undefined);
+                }}
+              >
+                Déposer une preuve
+              </button>
+            )}
             {affaire.preuves.length === 0 && (
               <p className="vide">
                 Aucune preuve dans cette affaire.
