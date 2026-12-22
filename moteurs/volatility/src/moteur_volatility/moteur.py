@@ -22,15 +22,15 @@ TABLE_MANQUANTE = re.compile(r"/symbols/([A-Za-z0-9_.]{1,100})/([0-9A-F]{32})([0
 journal = logging.getLogger("moteur")
 
 
-def octets_manquants(copie: Path) -> int:
+def octets_manquants(copie: Path) -> int | None:
     """Ce qui manque à une capture au format de Windows (.dmp), qui annonce sa taille.
 
     Volatility rend sans rien signaler les processus qu'il trouve dans une capture coupée. Un format
-    brut n'annonce rien : la coupure ne s'y voit pas."""
+    brut n'annonce rien : la réponse est alors None."""
     with copie.open("rb") as f:
         entete = f.read(0xFA8)
     if len(entete) < 0xFA8 or entete[:8] not in (b"PAGEDU64", b"PAGEDUMP"):
-        return 0
+        return None
     return max(struct.unpack_from("<Q", entete, 0xFA0)[0] - copie.stat().st_size, 0)
 
 
@@ -100,6 +100,11 @@ class Volatility:
                 " connexions peuvent manquer."
             )
         etat = "terminee" if not phrases else "partielle" if lues else "echouee"
+        if manque is None and lues:
+            phrases.append(
+                "Ce format n'indique pas la taille de la mémoire : une capture coupée ne se verrait"
+                " pas ici. Comparez la taille du fichier à la mémoire de la machine saisie."
+            )
         return Bilan(
             etat,
             " ".join(phrases),

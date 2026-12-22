@@ -36,6 +36,7 @@ const actions: Record<string, string> = {
   copie_creee: "Copie créée",
   copie_detruite: "Copie détruite",
   analyse_demandee: "Analyse demandée",
+  annulation_demandee: "Annulation demandée",
   analyse_finie: "Analyse finie",
   incident_empreinte: "Incident : empreinte différente",
   incident_integrite: "Incident : original altéré",

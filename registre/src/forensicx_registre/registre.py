@@ -289,6 +289,28 @@ class Registre:
             "fichier": f"{copie_id}/{Path(emplacement).name}",
         }  # fmt: skip
 
+    def affaire_d_analyse(self, analyse_id: UUID) -> UUID | None:
+        demande = self._analyse(analyse_id, "analyse_demandee")
+        return demande and demande[0]
+
+    def annuler_analyse(self, analyse_id: UUID, *, acteur: str, motif: str) -> None:
+        """Inscrit la demande d'annulation ; la fin suit. Une répétition est sans effet."""
+        with self._conn.transaction():
+            journal.verrouiller(self._conn)
+            demande = self._analyse(analyse_id, "analyse_demandee")
+            if demande is None:
+                raise ErreurRegistre("Aucune demande inscrite pour cette analyse.")
+            if self._analyse(analyse_id, "analyse_finie"):
+                raise ErreurRegistre("Cette analyse est déjà finie.")
+            if self._analyse(analyse_id, "annulation_demandee"):
+                return
+            affaire_id, preuve_id, details = demande
+            journal.ajouter(
+                self._conn, acteur=acteur, action="annulation_demandee", motif=motif,
+                affaire_id=affaire_id, preuve_id=preuve_id,
+                details={"analyse_id": str(analyse_id), "outil": details["outil"]},
+            )  # fmt: skip
+
     def conclure_analyse(
         self, analyse_id: UUID, *, acteur: str, etat: str, version: str, sha256: str | None
     ) -> None:

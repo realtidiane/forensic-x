@@ -1,5 +1,6 @@
 // Recette : ce que le parcours normal ne montre pas. Droits, fichiers abîmés, saisies fausses.
 // Chaque cas est noté et la recette continue : un défaut n'en cache pas un autre.
+// Comptes : rita (responsable), gael (gardien), ana, binta et exter (analystes), aude (auditeur).
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -128,7 +129,7 @@ const dire = (r) => `${r.code} ${typeof r.detail === "string" ? r.detail : JSON.
 const resume = (x) => `${x.etat} | ${x.message} | ${JSON.stringify(x.constats ?? null)}`;
 const lire = (f) => readFileSync(`${FICHIERS}/${f}`);
 
-for (const nom of ["rita", "gael", "ana", "aude", "exter"]) await connecter(nom);
+for (const nom of ["rita", "gael", "ana", "binta", "aude", "exter"]) await connecter(nom);
 const marque = randomBytes(3).toString("hex");
 const ouvrir = async (suffixe) =>
   (await api("rita", "POST", "/affaires", { reference: `RECETTE-${marque}-${suffixe}`, intitule: `Recette ${suffixe}` })).json.id;
@@ -371,5 +372,61 @@ await cas("C journal affiché", async () => {
   await photo(page, "journal");
   return (await page.locator(".chaine strong").allInnerTexts()).join(" / ");
 });
+// --- Deux analystes en même temps, sur la même affaire
+const ensemble = (methode, chemin, corps) =>
+  Promise.all(["ana", "binta"].map((n) => api(n, methode, chemin, corps).then((r) => ({ n, ...r }))));
+const issues = (r) => r.map((x) => `${x.n} ${x.code < 300 ? x.code : dire(x)}`).join(" ; ");
+let m, pm;
+const copieDe = async (qui) => (await api(qui, "POST", `/preuves/${pm}/copies`, { motif: "x" })).json.id;
+const uneAnalyse = async (id) =>
+  (await api("ana", "GET", `/analyses?affaire=${m}`)).json.find((l) => l.id === id);
+await cas("M ouverture", async () => {
+  m = await ouvrir("M");
+  for (const n of ["gael", "ana", "binta"]) await api("rita", "POST", `/affaires/${m}/membres`, { sujet: sujet(n) });
+  pm = (await deposer(m, "journaux.zip", lire("journaux.zip"))).json.id;
+  return m;
+});
+await cas("M vingt copies créées ensemble", async () => {
+  const r = (await Promise.all(Array.from({ length: 10 }, () => ensemble("POST", `/preuves/${pm}/copies`, { motif: "x" })))).flat();
+  const detruites = await Promise.all(r.map((x) => api(x.n, "POST", `/copies/${x.json.id}/destruction`, { motif: "x" })));
+  return `créées ${r.filter((x) => x.code === 201).length}, détruites ${detruites.filter((x) => x.code < 300).length}`;
+});
+await cas("M même analyse demandée ensemble", async () => {
+  const c = await copieDe("ana");
+  const r = await ensemble("POST", "/analyses", { copie_id: c, outil: "plaso", motif: "x" });
+  const id = r.find((x) => x.code === 201).json.id;
+  while ((await uneAnalyse(id)).etat !== "en_cours") await attendre(500);
+  const a = await ensemble("POST", `/analyses/${id}/annulation`, { motif: "x" });
+  while (!(await uneAnalyse(id)).finie_le) await attendre(500);
+  const d = await ensemble("POST", `/copies/${c}/destruction`, { motif: "x" });
+  return `\n   demande : ${issues(r)}\n   arrêt : ${issues(a)}\n   état : ${resume(await uneAnalyse(id))}\n   destruction : ${issues(d)}`;
+});
+await cas("M arrêt dans la file, l'autre analyse continue", async () => {
+  const demander = async (qui, outil) =>
+    (await api(qui, "POST", "/analyses", { copie_id: await copieDe(qui), outil, motif: "x" })).json.id;
+  const premiere = await demander("ana", "hayabusa");
+  const seconde = await demander("binta", "plaso");
+  const arret = await api("binta", "POST", `/analyses/${seconde}/annulation`, { motif: "x" });
+  while (!(await uneAnalyse(premiere)).finie_le) await attendre(1000);
+  return `arrêt ${arret.code} ; attente : ${resume(await uneAnalyse(seconde))} ; en cours : ${resume(await uneAnalyse(premiere))}`;
+});
+await cas("M arrêt d'une analyse finie, puis par une personne sans accès", async () => {
+  const finie = (await api("ana", "GET", `/analyses?affaire=${m}`)).json.find((l) => l.etat === "terminee");
+  const r = [await api("ana", "POST", `/analyses/${finie.id}/annulation`, { motif: "x" })];
+  for (const qui of ["exter", "gael", "aude"]) r.push(await api(qui, "POST", `/analyses/${finie.id}/annulation`, { motif: "x" }));
+  return r.map(dire).join(" ; ");
+});
+await cas("M chaque écran suit l'autre analyste", async () => {
+  for (const n of ["ana", "binta"]) {
+    await gens[n].page.goto(`${URL_SITE}/#${m}`);
+    await gens[n].page.reload();
+    await gens[n].page.getByRole("tab", { name: "Journal" }).click();
+    await gens[n].page.locator(".chaine li").first().waitFor();
+  }
+  const compter = (n) => gens[n].page.locator(".chaine li").count();
+  return `entrées vues : ana ${await compter("ana")}, binta ${await compter("binta")}`;
+});
+await cas("M registre intact (attendu : aucune anomalie)", async () => dire(await api("aude", "POST", "/controle?complet=true")));
+
 await cas("Z erreurs du navigateur", async () => Object.values(gens).map((g) => `${g.nom} : ${[...new Set(g.erreurs)].join(" ; ") || "aucune"}`).join("\n   "));
 await navigateur.close();

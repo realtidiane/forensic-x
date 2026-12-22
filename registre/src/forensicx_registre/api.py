@@ -98,7 +98,7 @@ class NouvelExport(Motif):
 
 
 class FinAnalyse(BaseModel):
-    etat: Literal["terminee", "partielle", "echouee"]
+    etat: Literal["terminee", "partielle", "echouee", "annulee"]
     version: Annotated[str, StringConstraints(max_length=200)]
     sha256_manifeste: Sha256 | None
 
@@ -372,6 +372,12 @@ def demander_analyse(
     return r.demander_analyse(
         copie_id, corps.analyse_id, outil=corps.outil, acteur=p.acteur, motif=corps.motif
     )
+
+
+@api.post("/analyses/{analyse_id}/annulation", status_code=204)
+def annuler_analyse(analyse_id: UUID, corps: Motif, conn: Conn, p: Analyste, r: Reg) -> None:
+    exiger_membre(conn, r.affaire_d_analyse(analyse_id), p)
+    r.annuler_analyse(analyse_id, acteur=p.acteur, motif=corps.motif)
 
 
 @api.post("/controle")

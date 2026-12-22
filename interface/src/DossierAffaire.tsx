@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Analyses, nommerEtat, nommerOutil, useAnalyses } from "./Analyses";
+import { Analyses, nommerEtat, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
 import { Chronologie } from "./Chronologie";
 import {
   Champ,
@@ -12,6 +12,7 @@ import {
 import { formaterDate, formaterJour, formaterTaille, nommerAction } from "./format";
 import {
   type Affaire,
+  type Analyse,
   appeler,
   type Copie,
   type Entree,
@@ -120,6 +121,20 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
       bouton: "Clôturer l'affaire",
       suite: (motif) =>
         void agir(() => appeler("POST", `/affaires/${id}/cloture`, { motif }), "Affaire clôturée."),
+    });
+
+  const annuler = (analyse: Analyse) =>
+    setDemande({
+      question: `Arrêter l'analyse ${nommerOutil(analyse.outil)} ?`,
+      consequence:
+        "Le moteur s'arrête et ses résultats inachevés sont effacés. La preuve et sa copie ne changent pas. L'annulation est inscrite au journal.",
+      bouton: "Arrêter l'analyse",
+      refus: "Laisser continuer",
+      suite: (motif) =>
+        void agir(
+          () => appeler("POST", `/analyses/${analyse.id}/annulation`, { motif }),
+          "Annulation demandée et inscrite au journal.",
+        ),
     });
 
   const exporter = () =>
@@ -246,7 +261,12 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
           </>
         ))}
       {onglet === "analyses" && (
-        <Analyses analyses={suivi.analyses} preuves={affaire.preuves} erreur={suivi.erreur} />
+        <Analyses
+          analyses={suivi.analyses}
+          preuves={affaire.preuves}
+          erreur={suivi.erreur}
+          annuler={peut("analyste") ? annuler : undefined}
+        />
       )}
       {onglet === "chronologie" && <Chronologie affaire={id} preuves={affaire.preuves} />}
       {onglet === "journal" && <Journal affaire={affaire} />}
@@ -514,7 +534,7 @@ function Journal({ affaire }: { affaire: Affaire }) {
               <p>{e.motif}</p>
               {e.action === "analyse_finie" && (
                 <p>
-                  {nommerOutil(String(e.details.outil))} {String(e.details.version)}, état :{" "}
+                  {nommerVersion(String(e.details.outil), e.details.version)}, état :{" "}
                   {nommerEtat(String(e.details.etat))}
                 </p>
               )}

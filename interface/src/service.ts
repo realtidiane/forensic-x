@@ -93,9 +93,10 @@ export interface Analyse {
   outil: string;
   motif: string;
   demandee_le: string;
-  etat: "en_attente" | "en_cours" | "terminee" | "partielle" | "echouee";
+  etat: "en_attente" | "en_cours" | "terminee" | "partielle" | "echouee" | "annulee";
   message: string;
   finie_le: string | null;
+  annulee_le: string | null;
   version: string;
   sha256_manifeste: string | null;
   constats: Partial<Record<TypeConstat, number>> | null;

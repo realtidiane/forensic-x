@@ -1,11 +1,13 @@
 import hashlib
 import json
 import struct
+import time
 import uuid
+from pathlib import Path
 
 import pytest
 
-from moteur_volatility import moteur
+from moteur_volatility import echange, moteur
 from moteur_volatility.conversion import convertir
 from moteur_volatility.echange import Dossiers, parcourir
 
@@ -47,7 +49,9 @@ def faux_vol(monkeypatch):
 
 
 def test_analyse_terminee(d, faux_vol):
-    assert demander(d) == {"etat": "terminee", "message": "", "essais": 1}
+    etat = demander(d)
+    assert (etat["etat"], etat["essais"]) == ("terminee", 1)
+    assert "une capture coupée ne se verrait pas" in etat["message"]
     resultat = d.resultats / IDENTIFIANT
     manifeste = json.loads((resultat / "manifeste.json").read_text())
     assert "constats.jsonl" in manifeste["sha256_sorties"]
@@ -104,7 +108,38 @@ def test_capture_coupee(d, faux_vol, annonce, etat):
     struct.pack_into("<Q", contenu, 0xFA0, annonce)
     (d.copies / "c1" / "m.raw").write_bytes(contenu)
     vu = demander(d, contenu=bytes(contenu))
+    assert "ne se verrait pas" not in vu["message"]
     assert vu["etat"] == etat and ("il manque 904 octets" in vu["message"]) == (etat != "terminee")
+
+
+def test_annulation(d, monkeypatch):
+    """L'outil est arrêté et ses sorties inachevées sont effacées."""
+
+    def analyser(copie, bruts):
+        (d.demandes / f"{IDENTIFIANT}.annulation").touch()
+        echange.lancer("lent", Path("/bin/sleep"), ["60"], bruts)
+
+    monkeypatch.setattr(moteur.Volatility, "analyser", lambda self, *a: analyser(*a))
+    debut = time.monotonic()
+    assert demander(d)["etat"] == "annulee" and time.monotonic() - debut < 10
+    assert not (d.resultats / IDENTIFIANT / "bruts").exists()
+    assert not (d.resultats / IDENTIFIANT / "manifeste.json").exists()
+
+
+def test_annulation_pendant_la_conversion(d, monkeypatch):
+    """L'outil a fini, mais écrire ses constats peut durer plusieurs minutes."""
+
+    def constats():
+        for numero in range(5_000):
+            if numero == 2_500:
+                (d.demandes / f"{IDENTIFIANT}.annulation").touch()
+            assert numero <= 3_001
+            yield {"numero": numero}
+
+    bilan = echange.Bilan("terminee", "", constats())
+    monkeypatch.setattr(moteur.Volatility, "analyser", lambda *_: bilan)
+    assert demander(d)["etat"] == "annulee"
+    assert [p.name for p in (d.resultats / IDENTIFIANT).iterdir()] == ["etat.json"]
 
 
 def test_etat_final_definitif(d, faux_vol):
@@ -120,7 +155,8 @@ def test_reprise_apres_un_arret_puis_abandon(d, faux_vol):
     (resultat / "bruts" / "reste.json").write_text("[")
     etat = resultat / "etat.json"
     etat.write_text(json.dumps({"etat": "en_cours", "message": "", "essais": 1}))
-    assert demander(d) == {"etat": "terminee", "message": "", "essais": 2}
+    vu = demander(d)
+    assert (vu["etat"], vu["essais"]) == ("terminee", 2)
     assert not (resultat / "bruts" / "reste.json").exists()
 
     etat.write_text(json.dumps({"etat": "en_cours", "message": "", "essais": 2}))

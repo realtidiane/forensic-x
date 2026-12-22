@@ -30,7 +30,7 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 PAR_PAGE = 200
 COLONNES = (
     "id, preuve_id, copie_id, outil, motif, demandee_le, etat, message, finie_le, version,"
-    " sha256_manifeste, constats"
+    " sha256_manifeste, constats, annulee_le"
 )
 
 
@@ -145,6 +145,28 @@ def demander(corps: NouvelleAnalyse, acces: Jeton, ctx: Ctx, conn: Conn) -> dict
              e["fichier"], e["sha256"], corps.motif),
         )  # fmt: skip
     return {"id": identifiant}
+
+
+class Annulation(BaseModel):
+    motif: Motif
+
+
+@api.post("/analyses/{analyse_id}/annulation", status_code=204)
+def annuler(analyse_id: UUID, corps: Annulation, acces: Jeton, ctx: Ctx, conn: Conn) -> None:
+    _verifier_analyse(analyse_id, acces, ctx, conn)
+    with conn.transaction():
+        # Le suivi attend ici pour conclure : l'analyse ne peut pas finir entre les deux.
+        finie, annulee = conn.execute(
+            "SELECT finie_le, annulee_le FROM noyau.analyse WHERE id = %s FOR UPDATE",
+            (analyse_id,),
+        ).fetchone()
+        if finie:
+            raise HTTPException(409, "Cette analyse est déjà finie.")
+        if annulee:
+            raise HTTPException(409, "L'annulation est déjà demandée.")
+        # Le registre vérifie le rôle et inscrit la demande avant tout arrêt.
+        ctx.registre.annuler(analyse_id, corps.motif, acces)
+        conn.execute("UPDATE noyau.analyse SET annulee_le = now() WHERE id = %s", (analyse_id,))
 
 
 def _verifier_analyse(analyse_id: UUID, acces: str, ctx: Contexte, conn) -> None:

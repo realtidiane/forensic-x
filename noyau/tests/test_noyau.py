@@ -59,6 +59,7 @@ def test_acces(client, analyse, repondre, suivi):
         ("GET", f"/api/analyses/{analyse}/alertes", {}),
         ("GET", f"/api/chronologie?affaire={AFFAIRE}", {}),
         ("POST", "/api/analyses", {"json": corps}),
+        ("POST", f"/api/analyses/{analyse}/annulation", {"json": {"motif": "x"}}),
         ("POST", "/api/exports", {"json": {"affaire_id": str(AFFAIRE), "motif": "x"}}),
     ]:
         for jeton, code in (("Bearer moussa", 404), ("", 401)):
@@ -107,6 +108,59 @@ def test_moteur_arrete(client, suivi, analyses, analyse, repondre):
     suivi.avancer()
     vues = {a["id"]: a for a in client.get(f"/api/analyses?affaire={AFFAIRE}").json()}
     assert (vues[analyse]["etat"], vues[analyse]["message"]) == ("terminee", "")
+
+
+def annuler(client, analyse, code=204):
+    r = client.post(f"/api/analyses/{analyse}/annulation", json={"motif": "mauvais fichier"})
+    assert r.status_code == code, r.text
+
+
+def test_annuler_pendant_l_analyse(client, suivi, analyses, analyse, repondre, registre):
+    corps = {"copie_id": str(COPIE), "outil": "hayabusa", "motif": "x"}
+    seconde = client.post("/api/analyses", json=corps).json()["id"]
+    suivi.avancer()
+    dossier = repondre(etat="en_cours")
+    suivi.avancer()
+    annuler(client, analyse)
+    annuler(client, analyse, 409)
+    suivi.avancer()
+    # Le moteur est prévenu, et les autres attendent qu'il s'arrête.
+    signal = analyses / "volatility" / "demandes" / f"{analyse}.annulation"
+    assert signal.exists() and not signal.with_suffix(".json").exists()
+    assert not list((analyses / "hayabusa" / "demandes").iterdir())
+    assert registre.annulations == ["mauvais fichier"] and registre.fins == []
+
+    # Un résultat arrivé juste avant l'arrêt n'est pas importé.
+    repondre(constat())
+    suivi.avancer()
+    assert dossier.exists() and not signal.exists()
+    vue = next(a for a in client.get(f"/api/analyses?affaire={AFFAIRE}").json()
+               if a["id"] == analyse)  # fmt: skip
+    assert vue["etat"] == "annulee" and vue["constats"] is None
+    fin = {"etat": "annulee", "version": "", "sha256_manifeste": None}
+    assert registre.fins == [(analyse, fin)]
+    assert (analyses / "hayabusa" / "demandes" / f"{seconde}.json").exists()
+    annuler(client, analyse, 409)
+
+
+def test_annuler_avant_l_envoi(client, suivi, analyses, analyse):
+    annuler(client, analyse)
+    suivi.avancer()
+    assert fiche(client)["etat"] == "annulee"
+    assert not list((analyses / "volatility" / "demandes").iterdir())
+
+
+def test_annuler_quand_le_moteur_est_arrete(client, contexte, suivi, analyse, repondre):
+    suivi.avancer()
+    repondre(etat="en_cours")
+    suivi.avancer()
+    annuler(client, analyse)
+    suivi.avancer()
+    assert fiche(client)["etat"] == "en_cours"
+    with contexte.pool.connection() as conn:
+        conn.execute("UPDATE noyau.analyse SET annulee_le = now() - interval '1 minute'")
+    suivi.avancer()
+    assert fiche(client)["etat"] == "annulee"
 
 
 def test_caractere_nul(client):

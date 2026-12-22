@@ -53,6 +53,11 @@ JOURNAUX = {
     }),
 }  # fmt: skip
 
+NOMS = {
+    "conn": "connexions réseau", "dns": "noms demandés", "files": "fichiers",
+    "http": "pages web", "ssl": "sessions chiffrées", "x509": "certificats",
+}  # fmt: skip
+
 
 def _borner(valeur: object) -> object:
     if isinstance(valeur, list):
@@ -90,8 +95,9 @@ def compter(bruts: Path) -> dict[str, int]:
         if chemin.stem not in INTERNES:
             with chemin.open("rb") as f:
                 nombres[chemin.stem] = sum(1 for _ in f)
-    # Les connexions, les plus nombreuses, passent en dernier si le maximum est atteint.
-    return dict(sorted(nombres.items(), key=lambda n: (n[0] == "conn", n[0])))
+    # Si le maximum est atteint, seuls les journaux les plus longs sont coupés : un nom demandé
+    # deux millions de fois ne doit pas cacher les trois pages web de la capture.
+    return dict(sorted(nombres.items(), key=lambda n: (n[1], n[0])))
 
 
 def lire(bruts: Path, nombres: dict[str, int]) -> Iterator[dict]:
@@ -142,8 +148,16 @@ def _message(capture: Capture, nombres: dict[str, int], reussi: bool) -> str:
         )
     if not reussi:
         phrases.append("Zeek s'est arrêté avant la fin : des connexions peuvent manquer.")
-    if (total := sum(nombres.values())) > CONSTATS_MAX:
-        phrases.append(f"Seuls {CONSTATS_MAX} constats sur {total} sont ici.")
+    reste, coupes = CONSTATS_MAX, []
+    for nom, nombre in nombres.items():
+        if nombre > reste:
+            coupes.append(f"{NOMS.get(nom, nom)}, {reste} sur {nombre}")
+        reste = max(0, reste - nombre)
+    if coupes:
+        phrases.append(
+            f"Trop de constats pour tout montrer : {' ; '.join(coupes)}. Le reste est dans les"
+            " sorties brutes."
+        )
     return " ".join(phrases)
 
 

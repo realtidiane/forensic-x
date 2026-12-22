@@ -22,11 +22,18 @@ from pathlib import Path
 NOM_DEMANDE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 ESSAIS_MAX = 2
 DELAI_COMMANDE = 2 * 60 * 60
+BLOC = 8 * 1024**2
 journal = logging.getLogger("moteur")
+# Le signal d'annulation de l'analyse en cours. Un moteur n'en fait qu'une à la fois.
+_annulation: Path | None = None
 
 
 class Echec(Exception):
     """Le message est destiné à l'analyste."""
+
+
+class Annulee(Exception):
+    """L'analyste a annulé sa demande."""
 
 
 @dataclass(frozen=True)
@@ -53,9 +60,26 @@ def maintenant() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def _verifier_annulation() -> None:
+    if _annulation and _annulation.exists():
+        raise Annulee
+
+
 def empreinte(chemin: Path) -> str:
+    calcul = hashlib.sha256()
     with chemin.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+        while bloc := f.read(BLOC):
+            _verifier_annulation()
+            calcul.update(bloc)
+    return calcul.hexdigest()
+
+
+def _lignes(constats: Iterable[dict]) -> Iterable[str]:
+    """Une grosse capture rend un million de constats : l'annulation agit aussi pendant ce temps."""
+    for numero, constat in enumerate(constats):
+        if numero % 1000 == 0:
+            _verifier_annulation()
+        yield json.dumps(constat) + "\n"
 
 
 def _ecrire(chemin: Path, morceaux: Iterable[str]) -> None:
@@ -71,6 +95,16 @@ def ecrire_json(chemin: Path, contenu: dict) -> None:
     _ecrire(chemin, [json.dumps(contenu, ensure_ascii=False, indent=2)])
 
 
+def _attendre(processus: subprocess.Popen) -> int | None:
+    """Code de retour, ou None si l'outil dépasse le délai. Une annulation l'interrompt."""
+    limite = time.monotonic() + DELAI_COMMANDE
+    while time.monotonic() < limite:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            return processus.wait(min(1, DELAI_COMMANDE))
+        _verifier_annulation()
+    return None
+
+
 def lancer(nom: str, programme: Path, arguments: list[str], bruts: Path) -> dict:
     """Lance l'outil dans le dossier des sorties brutes et garde ce qu'il affiche."""
     debut = time.monotonic()
@@ -80,13 +114,12 @@ def lancer(nom: str, programme: Path, arguments: list[str], bruts: Path) -> dict
             start_new_session=True,
         )  # fmt: skip
         try:
-            code = processus.wait(DELAI_COMMANDE)
-        except subprocess.TimeoutExpired:
-            code = None
-        # Un outil interrompu peut laisser des processus derrière lui.
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(processus.pid, signal.SIGKILL)
-        processus.wait()
+            code = _attendre(processus)
+        finally:
+            # Un outil interrompu peut laisser des processus derrière lui.
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(processus.pid, signal.SIGKILL)
+            processus.wait()
     return {
         "nom": nom, "arguments": [programme.name, *arguments], "code": code,
         "duree_s": round(time.monotonic() - debut, 1),
@@ -115,7 +148,7 @@ def _analyser(demande: Path, resultat: Path, d: Dossiers, analyser: Analyse) -> 
     bruts.mkdir()
     debut = maintenant()
     bilan = analyser(copie, bruts)
-    _ecrire(resultat / "constats.jsonl", (json.dumps(c) + "\n" for c in bilan.constats))
+    _ecrire(resultat / "constats.jsonl", _lignes(bilan.constats))
     sorties = [p for p in sorted(bruts.rglob("*")) if p.is_file()]
     ecrire_json(
         resultat / "manifeste.json",
@@ -133,6 +166,8 @@ def _analyser(demande: Path, resultat: Path, d: Dossiers, analyser: Analyse) -> 
 
 def traiter(demande: Path, d: Dossiers, analyser: Analyse) -> None:
     """Une demande a un seul état final. Un arrêt brutal la fait reprendre une fois."""
+    global _annulation
+    _annulation = demande.with_suffix(".annulation")
     resultat = d.resultats / demande.stem
     fichier_etat = resultat / "etat.json"
     essais = 0
@@ -155,6 +190,12 @@ def traiter(demande: Path, d: Dossiers, analyser: Analyse) -> None:
     journal.info("Analyse %s : début", demande.stem)
     try:
         etat, message = _analyser(demande, resultat, d, analyser)
+    except Annulee:
+        etat, message = "annulee", ""
+        # Sans manifeste, rien n'atteste ces sorties inachevées.
+        shutil.rmtree(resultat / "bruts", ignore_errors=True)
+        for nom in ("constats.jsonl", "constats.jsonl.partiel"):
+            (resultat / nom).unlink(missing_ok=True)
     except Echec as e:
         etat, message = "echouee", str(e)
     except Exception:

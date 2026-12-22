@@ -55,6 +55,8 @@ export interface DemandeMotif {
   question: string;
   consequence: string;
   bouton: string;
+  /** « Annuler » par défaut, à remplacer quand l'action est elle-même une annulation. */
+  refus?: string;
   suite: (motif: string) => void;
 }
 
@@ -79,7 +81,7 @@ export function DialogueMotif({ demande, fermer }: { demande: DemandeMotif; ferm
         <div className="boutons">
           <button>{demande.bouton}</button>
           <button type="button" className="discret" onClick={() => boite.current?.close()}>
-            Annuler
+            {demande.refus ?? "Annuler"}
           </button>
         </div>
       </form>
