@@ -210,6 +210,7 @@ def test_reception_refusee(comptes, dossier):
 
     refuser(422, lieu="a\0b")
     assert "déjà passée" in refuser(400, conserver_jusqu_au="2020-01-01")["detail"]
+    assert "SHA-256" in refuser(400, sha256="abc")["detail"]
 
 
 def test_reception_a_usage_unique_et_personnelle(comptes, dossier):

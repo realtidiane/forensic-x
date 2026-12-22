@@ -62,6 +62,13 @@ def _attestation(fiche: dict) -> dict[str, str | int]:
     return {champ: texte(fiche[champ]) for champ in _CHAMPS_ATTESTES}
 
 
+def lire_empreinte(saisie: str) -> str:
+    empreinte = saisie.strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", empreinte):
+        raise ErreurRegistre("L'empreinte fournie n'est pas un SHA-256.")
+    return empreinte
+
+
 class Registre:
     def __init__(self, conn: psycopg.Connection, coffre: Coffre):
         self._conn = conn
@@ -133,9 +140,7 @@ class Registre:
     ) -> UUID:
         """Dépose un original. En cas d'erreur, aucune fiche de preuve n'est créée."""
         if sha256_attendu is not None:
-            sha256_attendu = sha256_attendu.strip().lower()
-            if not re.fullmatch(r"[0-9a-f]{64}", sha256_attendu):
-                raise ErreurRegistre("L'empreinte fournie n'est pas un SHA-256.")
+            sha256_attendu = lire_empreinte(sha256_attendu)
         if not acteur.strip():
             raise ErreurRegistre("L'acteur est obligatoire.")
         with self._conn.transaction():

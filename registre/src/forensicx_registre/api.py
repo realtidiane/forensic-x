@@ -27,7 +27,7 @@ from . import cles, membres, scelles
 from .coffre import Coffre, CoffreFichiers
 from .erreurs import ErreurIntegrite, ErreurRegistre
 from .identite import JetonInvalide, Personne, Role, Verificateur
-from .registre import Reception, Registre
+from .registre import Reception, Registre, lire_empreinte
 
 DELAI_RECEPTION = 15 * 60
 journal_technique = logging.getLogger("forensicx.registre")
@@ -284,6 +284,9 @@ def preparer_reception(
     exiger_membre(conn, affaire_id, p)
     if corps.conserver_jusqu_au < date.today():
         raise ErreurRegistre("La date de fin de conservation est déjà passée.")
+    if corps.sha256 is not None:
+        # Vérifiée ici aussi : le contenu, parfois énorme, ne doit pas partir pour rien.
+        lire_empreinte(corps.sha256)
     champs = corps.model_dump(exclude={"sha256"})
     attente = ReceptionEnAttente(
         affaire_id, p.sujet, Reception(**champs), corps.sha256, time.monotonic() + DELAI_RECEPTION

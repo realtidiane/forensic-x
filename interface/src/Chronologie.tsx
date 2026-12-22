@@ -24,7 +24,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   const fausses = (["debut", "fin"] as const).filter(
     (champ) => filtres[champ].trim() && !{ debut, fin }[champ],
   );
-  const inversees = !!debut && !!fin && debut > fin;
+  const inversees = !!debut && !!fin && debut >= fin;
   const invalide = fausses.length > 0 || inversees;
   const actifs = Object.values(filtres).some(Boolean);
 
