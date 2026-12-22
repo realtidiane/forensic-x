@@ -34,9 +34,12 @@ class Suivi:
 
     def avancer(self) -> None:
         with self._pool.connection() as conn, conn.cursor(row_factory=dict_row) as curseur:
-            for a in curseur.execute(
-                "SELECT * FROM noyau.analyse WHERE finie_le IS NULL ORDER BY demandee_le"
-            ).fetchall():
+            # Une seule analyse à la fois, tous moteurs confondus : la mémoire du serveur l'impose.
+            a = curseur.execute(
+                "SELECT * FROM noyau.analyse WHERE finie_le IS NULL"
+                " ORDER BY demandee_le, id LIMIT 1"
+            ).fetchone()
+            if a:
                 self._suivre(conn, a)
             for a in curseur.execute(
                 "SELECT * FROM noyau.analyse WHERE finie_le IS NOT NULL AND fin_inscrite_le IS NULL"

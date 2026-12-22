@@ -208,16 +208,18 @@ function FichePreuve(props: {
           "Copie de travail créée et vérifiée.",
         ),
     });
+  const journaux = /\.(evtx|zip)$/i.test(p.nom);
   const analyser = (copie: Copie) =>
     props.demander({
-      question: "Analyser la mémoire ?",
-      consequence:
-        "Volatility 3 lit la copie et relève les processus et les connexions. Il faut une capture de mémoire Windows.",
+      question: journaux ? "Analyser les journaux Windows ?" : "Analyser la mémoire ?",
+      consequence: journaux
+        ? "Hayabusa cherche des traces d'attaque dans un journal .evtx, ou dans une archive .zip qui en contient."
+        : "Volatility 3 lit la copie et relève les processus et les connexions. Il faut une capture de mémoire Windows.",
       bouton: "Lancer l'analyse",
       suite: (motif) =>
         void lancer(
           "Demande de l'analyse…",
-          () => appeler("POST", "/analyses", { copie_id: copie.id, outil: "volatility", motif }),
+          () => appeler("POST", "/analyses", { copie_id: copie.id, outil: journaux ? "hayabusa" : "volatility", motif }),
           "Analyse demandée. Son avancement est dans l'onglet Analyses.",
         ),
     });
@@ -267,7 +269,7 @@ function FichePreuve(props: {
                 props.copiable && (
                   <span className="boutons">
                     <button className="discret" disabled={!!enCours} onClick={() => analyser(c)}>
-                      Analyser la mémoire
+                      {journaux ? "Analyser les journaux" : "Analyser la mémoire"}
                     </button>
                     <button className="discret" disabled={!!enCours} onClick={() => detruire(c)}>
                       Détruire la copie

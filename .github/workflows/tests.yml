@@ -67,7 +67,7 @@ jobs:
           node-version: 24
       - run: npm ci && npm run build && npm install --no-save playwright@1.66.1 && npx playwright install --with-deps chromium
         working-directory: interface
-      - run: mkdir "$IMAGE_PUBLIQUE" && moteurs/volatility/tests/image_publique.sh "$IMAGE_PUBLIQUE"
+      - run: mkdir "$IMAGE_PUBLIQUE" && moteurs/volatility/tests/image_publique.sh "$IMAGE_PUBLIQUE" && moteurs/hayabusa/tests/journaux_publics.sh "$IMAGE_PUBLIQUE"
       - run: ./deploiement/essai.sh
         env:
           FORENSICX_ESSAI_IMAGES: ${{ runner.temp }}/images
@@ -84,3 +84,15 @@ jobs:
         working-directory: moteurs/volatility
       - run: ./tests/essai.sh
         working-directory: moteurs/volatility
+  moteur-hayabusa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmp volatility/src/moteur_volatility/echange.py hayabusa/src/moteur_hayabusa/echange.py
+        working-directory: moteurs
+      - run: pipx install uv
+      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+        working-directory: moteurs/hayabusa
+      - run: ./tests/essai.sh
+        working-directory: moteurs/hayabusa

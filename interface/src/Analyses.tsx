@@ -12,7 +12,8 @@ const etats: Record<Analyse["etat"], string> = {
 };
 export const nommerEtat = (code: string) =>
   (etats[code as Analyse["etat"]] ?? code).toLowerCase();
-export const nommerOutil = (code: string) => (code === "volatility" ? "Volatility 3" : code);
+const outils: Record<string, string> = { volatility: "Volatility 3", hayabusa: "Hayabusa" };
+export const nommerOutil = (code: string) => outils[code] ?? code;
 
 /** Suit les analyses d'une affaire. Le reste du dossier reste utilisable si le noyau est arrêté. */
 export function useAnalyses(affaire: string) {
@@ -86,13 +87,16 @@ export function Analyses(props: { analyses: Analyse[]; preuves: Preuve[]; erreur
 }
 
 const vues: [TypeConstat, string][] = [
+  ["alerte", "Alertes"],
   ["processus", "Processus"],
   ["connexion", "Connexions"],
   ["systeme", "Système"],
 ];
 
 function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fermer: () => void }) {
-  const [type, setType] = useState<TypeConstat>("processus");
+  const [type, setType] = useState<TypeConstat>(
+    analyse.outil === "hayabusa" ? "alerte" : "processus",
+  );
   const [recherche, setRecherche] = useState("");
   const [page, setPage] = useState(0);
   const [resultat, setResultat] = useState<{
@@ -134,7 +138,7 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
       </p>
       <div className="filtres">
         <div role="group" aria-label="Type de résultat" className="boutons">
-          {vues.map(([code, libelle]) => (
+          {vues.filter(([code]) => analyse.constats?.[code]).map(([code, libelle]) => (
             <button
               key={code}
               className={code === type ? undefined : "discret"}
@@ -204,6 +208,14 @@ const adresse = (hote: unknown, port: unknown) => {
   return nom && `${nom.includes(":") ? `[${nom}]` : nom}:${texte(port)}`;
 };
 
+const gravites: Record<string, string> = {
+  critical: "Critique",
+  high: "Élevée",
+  medium: "Moyenne",
+  low: "Faible",
+};
+const gravite = (code: unknown) => gravites[texte(code)] ?? texte(code);
+
 const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
   processus: [
     ["PID", (c) => texte(c.donnees.pid)],
@@ -231,6 +243,36 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Processus", (c) => `${texte(c.donnees.processus)} (${texte(c.donnees.pid)})`],
     ["Créée", (c) => instant(c.date)],
   ],
+  alerte: [
+    [
+      "Gravité",
+      (c) => <span className={`gravite ${texte(c.donnees.gravite)}`}>{gravite(c.donnees.gravite)}</span>,
+    ],
+    ["Date", (c) => instant(c.date)],
+    [
+      "Alerte",
+      (c) => (
+        <>
+          {texte(c.donnees.regle)}
+          <code>{texte(c.donnees.details)}</code>
+          {texte(c.donnees.techniques) && <small>ATT&CK : {texte(c.donnees.techniques)}</small>}
+          <small>Auteurs de la règle : {texte(c.donnees.auteurs_de_la_regle)}</small>
+        </>
+      ),
+    ],
+    [
+      "Origine",
+      (c) => (
+        <>
+          {texte(c.donnees.ordinateur)}
+          <small>
+            {texte(c.donnees.canal)}, événement {texte(c.donnees.evenement)}
+          </small>
+          <small>{texte(c.donnees.journal)}</small>
+        </>
+      ),
+    ],
+  ],
   systeme: [],
 };
 
@@ -256,6 +298,8 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
         Heures en UTC.
         {type === "processus" &&
           " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
+        {type === "alerte" &&
+          " Une alerte est un indice à vérifier. Les plus graves sont en tête."}
       </p>
       <div className="defilement" tabIndex={0} role="region" aria-label="Tableau des résultats">
         <table>

@@ -39,7 +39,7 @@ class Contexte:
 
 class NouvelleAnalyse(BaseModel):
     copie_id: UUID
-    outil: Literal["volatility"]
+    outil: Literal["volatility", "hayabusa"]
     motif: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
@@ -111,8 +111,9 @@ def demander(corps: NouvelleAnalyse, acces: Jeton, ctx: Ctx, conn: Conn) -> dict
 
 @api.get("/analyses/{analyse_id}/constats")
 def constats(
-    analyse_id: UUID, type: Literal["processus", "connexion", "systeme"], acces: Jeton, ctx: Ctx,
-    conn: Conn, recherche: Annotated[str, StringConstraints(max_length=200)] = "", page: int = 0,
+    analyse_id: UUID, type: Literal["processus", "connexion", "systeme", "alerte"],
+    acces: Jeton, ctx: Ctx, conn: Conn,
+    recherche: Annotated[str, StringConstraints(max_length=200)] = "", page: int = 0,
 ) -> dict:  # fmt: skip
     ligne = conn.execute(
         "SELECT affaire_id FROM noyau.analyse WHERE id = %s", (analyse_id,)

@@ -42,7 +42,7 @@ class Source(BaseModel):
 
 
 class Constat(BaseModel):
-    type: Literal["processus", "connexion", "systeme"]
+    type: Literal["processus", "connexion", "systeme", "alerte"]
     date: AwareDatetime | None
     type_date: Court | None
     sources: Annotated[list[Source], Field(min_length=1, max_length=100)]

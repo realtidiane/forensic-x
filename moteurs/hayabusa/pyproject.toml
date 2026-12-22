@@ -1,0 +1,25 @@
+[project]
+name = "moteur-hayabusa"
+version = "0.1.0"
+description = "Moteur des journaux Windows de FORENSIC-X : lance Hayabusa et convertit ses sorties"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+moteur-hayabusa = "moteur_hayabusa.moteur:principal"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

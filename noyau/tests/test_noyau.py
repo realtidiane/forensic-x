@@ -65,6 +65,18 @@ def test_double_demande(client, analyse, registre):
     assert len(registre.demandes) == 1
 
 
+def test_une_analyse_a_la_fois(client, suivi, analyses, analyse, repondre):
+    corps = {"copie_id": str(COPIE), "outil": "hayabusa", "motif": "x"}
+    seconde = client.post("/api/analyses", json=corps).json()["id"]
+    demande = analyses / "hayabusa" / "demandes" / f"{seconde}.json"
+    suivi.avancer()
+    assert not demande.exists()
+    repondre(constat("alerte"))
+    suivi.avancer()
+    suivi.avancer()
+    assert demande.exists()
+
+
 def test_registre_arrete(client, suivi, analyse, repondre, registre):
     registre.panne = True
     assert client.get(f"/api/analyses?affaire={AFFAIRE}").status_code == 503
