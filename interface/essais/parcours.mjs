@@ -32,6 +32,8 @@ const fichier = GROS ?? {
 // Avec une vraie capture publique, l'analyse doit réussir ; un fichier au hasard doit être refusé.
 const MEMOIRE = process.env.FORENSICX_ESSAI_MEMOIRE === "oui";
 const JOURNAUX = process.env.FORENSICX_ESSAI_JOURNAUX;
+// Capture d'une injection SQL, publiée par le projet Zeek pour ses tests.
+const RESEAU = process.env.FORENSICX_ESSAI_RESEAU;
 const debut = Date.now();
 const etape = (nom) => console.log(`${((Date.now() - debut) / 1000).toFixed(1)} s : ${nom}`);
 
@@ -252,6 +254,52 @@ try {
     const journal = await fatou.getByRole("article").innerText();
     assert(journal.replace(/\s/g, "").includes(empreinte), "Empreinte de l'export absente du journal");
     await photo(fatou, "export", false);
+  }
+
+  if (RESEAU) {
+    if (JOURNAUX) {
+      await moussa.getByRole("link", { name: reference }).click();
+    }
+    await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
+    await remplir("", RESEAU);
+    await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
+    await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
+    await fatou.setViewportSize({ width: 1280, height: 900 });
+    await fatou.reload();
+    const preuve = fatou.getByRole("region", { name: "cooper-grill-dvwa.pcapng" });
+    await preuve.getByRole("button", { name: "Créer une copie de travail" }).click();
+    await motif(fatou, "Créer la copie", "Analyse du réseau");
+    await preuve.getByRole("button", { name: "Chercher des attaques" }).click();
+    await motif(fatou, "Lancer l'analyse", "Traces d'attaque");
+    await fatou.getByText("Analyse demandée.").waitFor();
+    await preuve.getByRole("button", { name: "Décrire les échanges" }).click();
+    await motif(fatou, "Lancer l'analyse", "Échanges avec le serveur web");
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    const resultats = (outil) =>
+      fatou.getByRole("listitem").filter({ hasText: outil })
+        .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
+    await resultats("Zeek");
+    await fatou.getByRole("button", { name: "Pages web (3)" }).waitFor();
+    await fatou.getByText("UNION+SELECT").first().waitFor();
+    await photo(fatou, "reseau-web", false);
+    await fatou.getByRole("button", { name: "Fichiers (3)" }).click();
+    await fatou.getByText("text/html").first().waitFor();
+    await fatou.getByRole("button", { name: "Connexions réseau (4)" }).click();
+    await fatou.getByText("192.168.111.154:80").first().waitFor();
+    await photo(fatou, "reseau-connexions", false);
+    await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
+    await resultats("Suricata");
+    etape("réseau analysé");
+    await fatou.getByRole("button", { name: /^Alertes/ }).waitFor();
+    await fatou.getByText("SQL").first().waitFor();
+    await photo(fatou, "reseau-alertes", false);
+    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    await fatou.getByLabel("Du").fill("2024-10-28T19:50");
+    await fatou.getByLabel("au", { exact: true }).fill("2024-10-28T19:52");
+    const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
+    await tableau.getByText("UNION+SELECT").first().waitFor();
+    await tableau.getByText(/^Alerte/).first().waitFor();
+    await photo(fatou, "reseau-chronologie", false);
   }
 
   await moussa.getByRole("link", { name: "Contrôler le registre" }).click();

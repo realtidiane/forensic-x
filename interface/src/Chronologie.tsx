@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, Evenement, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
+import { adresse, Echange, Evenement, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
 import { Erreur } from "./composants";
 import { appeler, type ConstatDate, type Preuve } from "./service";
 
@@ -83,7 +83,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
         <p className="vide">
           {actifs
             ? "Aucun résultat avec ces filtres."
-            : "Rien à dater pour l'instant. Analysez une capture de mémoire ou des journaux depuis l'onglet Preuves."}
+            : "Rien à dater pour l'instant. Analysez une capture de mémoire, des journaux ou une capture réseau depuis l'onglet Preuves."}
         </p>
       )}
       {vue && vue.total > 0 && (
@@ -124,6 +124,12 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   );
 }
 
+const Trajet = ({ donnees: d }: { donnees: ConstatDate["donnees"] }) => (
+  <small>
+    {adresse(d.origine, d.port_origine)} vers {adresse(d.destination, d.port_destination)}
+  </small>
+);
+
 function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
   switch (type) {
     case "alerte":
@@ -131,9 +137,13 @@ function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
         <>
           <span className={`gravite ${texte(d.gravite)}`}>Alerte {gravite(d.gravite).toLowerCase()}</span>{" "}
           {texte(d.regle)}
-          <small>
-            {texte(d.ordinateur)}, {texte(d.canal)}, événement {texte(d.evenement)}
-          </small>
+          {d.origine ? (
+            <Trajet donnees={d} />
+          ) : (
+            <small>
+              {texte(d.ordinateur)}, {texte(d.canal)}, événement {texte(d.evenement)}
+            </small>
+          )}
         </>
       );
     case "processus":
@@ -161,6 +171,19 @@ function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
             {texte(d.ordinateur)}
             {type_date === "ecriture" && ". Date d'écriture, différente de la date de l'événement"}
           </small>
+        </>
+      );
+    case "echange_web":
+    case "nom_demande":
+    case "session_tls":
+    case "certificat":
+    case "fichier":
+    case "echange":
+    case "flux":
+      return (
+        <>
+          <Echange type={type} donnees={d} />
+          {type !== "certificat" && <Trajet donnees={d} />}
         </>
       );
     default:

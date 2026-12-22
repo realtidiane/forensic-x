@@ -67,7 +67,21 @@ export interface Entree {
   empreinte: string;
 }
 
-export type TypeConstat = "processus" | "connexion" | "systeme" | "alerte" | "evenement";
+export type TypeReseau =
+  | "echange_web"
+  | "nom_demande"
+  | "session_tls"
+  | "certificat"
+  | "fichier"
+  | "echange"
+  | "flux";
+export type TypeConstat =
+  | "processus"
+  | "connexion"
+  | "systeme"
+  | "alerte"
+  | "evenement"
+  | TypeReseau;
 
 export interface Analyse {
   id: string;

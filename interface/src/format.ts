@@ -15,7 +15,7 @@ export const formaterInstant = (iso: string) => {
 export const formaterJour = (iso: string) => jour.format(new Date(iso));
 
 export function formaterTaille(octets: number): string {
-  const unites = ["octets", "Ko", "Mo", "Go", "To"];
+  const unites = [octets < 2 ? "octet" : "octets", "Ko", "Mo", "Go", "To"];
   let valeur = octets;
   let rang = 0;
   while (valeur >= 1000 && rang < unites.length - 1) {

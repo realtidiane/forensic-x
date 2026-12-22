@@ -23,6 +23,12 @@ Court = Annotated[str, StringConstraints(max_length=500)]
 Valeur = Annotated[str, StringConstraints(max_length=40_000)] | int | float | bool | None
 
 
+TypeConstat = Literal[
+    "processus", "connexion", "systeme", "alerte", "evenement",
+    "echange_web", "nom_demande", "session_tls", "certificat", "fichier", "echange", "flux",
+]  # fmt: skip
+
+
 class ResultatInvalide(Exception):
     pass
 
@@ -44,7 +50,7 @@ class Source(BaseModel):
 
 
 class Constat(BaseModel):
-    type: Literal["processus", "connexion", "systeme", "alerte", "evenement"]
+    type: TypeConstat
     date: AwareDatetime | None
     type_date: Court | None
     sources: Annotated[list[Source], Field(min_length=1, max_length=100)]

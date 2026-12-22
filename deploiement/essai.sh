@@ -2,7 +2,7 @@
 # Installe tout sur une machine neuve, crée trois comptes fictifs et joue le parcours complet
 # dans un navigateur. Playwright doit être disponible, ou PLAYWRIGHT_IMAGE nommer son image.
 # IMAGE_PUBLIQUE : dossier rempli par moteurs/volatility/tests/image_publique.sh et
-# moteurs/hayabusa/tests/journaux_publics.sh, pour analyser une vraie capture mémoire et de vrais
+# moteurs/hayabusa/tests/journaux_publics.sh et moteurs/zeek/tests/captures_publiques.sh, pour analyser une vraie capture mémoire et de vrais
 # journaux. Sinon, une fausse capture doit être refusée avec une explication.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -18,7 +18,8 @@ donnees=${1:-donnees}
 if [ -n "${IMAGE_PUBLIQUE:-}" ]; then
     cp -r "$IMAGE_PUBLIQUE/symboles/." "$donnees/symboles/"
     export FORENSICX_ESSAI_FICHIER="$IMAGE_PUBLIQUE/memoire.dmp" FORENSICX_ESSAI_MEMOIRE=oui \
-        FORENSICX_ESSAI_JOURNAUX="$IMAGE_PUBLIQUE/journaux.zip"
+        FORENSICX_ESSAI_JOURNAUX="$IMAGE_PUBLIQUE/journaux.zip" \
+        FORENSICX_ESSAI_RESEAU="$IMAGE_PUBLIQUE/cooper-grill-dvwa.pcapng"
 fi
 $docker compose up -d --build --wait --quiet-pull
 
@@ -85,7 +86,7 @@ if $docker compose exec -T registre python3 -c \
     "import socket; socket.create_connection(('1.1.1.1', 443), 4)" 2>/dev/null; then
     echo "Le registre peut joindre Internet." >&2; exit 1
 fi
-for moteur in volatility hayabusa plaso; do
+for moteur in volatility hayabusa plaso zeek suricata; do
     if [ "$($docker compose exec -T moteur-$moteur ls /sys/class/net)" != lo ]; then
         echo "Le moteur $moteur a un accès réseau." >&2; exit 1
     fi
