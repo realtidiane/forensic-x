@@ -28,7 +28,7 @@ Version 1. Toutes les dates sont en UTC, au format ISO 8601.
 
 | Champ | Contenu |
 | --- | --- |
-| `type` | `processus`, `connexion`, `systeme`, `alerte` ou `evenement` |
+| `type` | `processus`, `connexion`, `systeme`, `alerte`, `evenement`, ou un type réseau (voir plus bas) |
 | `date`, `type_date` | Date principale et sa signification, ou `null` |
 | `sources` | Fichier brut et numéro de ligne de chaque valeur, à partir de 0 |
 | `donnees` | Valeurs de l'outil, sans interprétation |
@@ -41,6 +41,12 @@ Une `alerte` porte dans `donnees` : `gravite` (`critical`, `high`, `medium` ou `
 Un `evenement` porte dans `donnees` : `source`, `evenement`, `enregistrement`, `ordinateur`,
 `utilisateur` (SID), `journal`, `resume`, `valeurs` et `recupere`. `type_date` vaut `creation` ou
 `ecriture`.
+
+Le moteur réseau rend un constat par ligne des journaux de Zeek : `flux` (une connexion),
+`nom_demande` (DNS), `echange_web`, `session_tls`, `certificat`, `fichier`, et `echange` pour les
+autres protocoles. Leur `type_date` vaut `capture`. `origine`, `port_origine`, `destination`,
+`port_destination` et `connexion` relient les constats d'une même connexion. Un `echange` porte le
+nom du `journal` et ses valeurs en texte dans `details`.
 
 Une analyse rend au plus un million de constats, 1 Mo par ligne.
 
