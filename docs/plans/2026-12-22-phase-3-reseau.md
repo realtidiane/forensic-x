@@ -3,7 +3,7 @@
 **But** : analyser une capture réseau (`.pcap`, `.pcapng`) depuis l'interface, hors ligne, avec les
 mêmes résultats que Zeek et Suricata lancés seuls.
 
-Les images disque suivent. Elles attendent le SSD de 1 To, préalable fixé par le dossier.
+Les images disque suivent, dans la VM et avec de petites images publiques.
 
 ## Lots
 

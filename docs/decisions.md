@@ -34,3 +34,5 @@
 | 2026-12-22 | La chronologie ne montre que la dernière analyse de chaque preuve par outil | Une analyse refaite doublerait les événements |
 | 2026-12-22 | L'empreinte d'un export est au journal avant sa remise | Une archive modifiée ou inventée se voit. Une remise sans trace est impossible |
 | 2026-12-22 | L'export est refusé si un manifeste diffère de l'empreinte inscrite au journal | Un résultat changé après coup ne doit pas sortir sans alerte |
+| 2026-12-22 | L'adaptateur Volatility 3 est recopié dans son propre dépôt privé, `forensic-x-volatility` ; ce dépôt garde l'original | Un tiers peut recevoir l'adaptateur sans le reste. Le retirer d'ici demanderait une clé de plus à la VM et à la CI, sans gain en usage interne. À retirer avant de fournir FORENSIC-X à des tiers |
+| 2026-12-22 | L'analyse des disques se développe dans la VM, avec de petites images publiques, sans attendre le SSD | Demande du responsable. Le SSD et les supports externes concernent les vraies affaires |
