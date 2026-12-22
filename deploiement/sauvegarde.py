@@ -107,7 +107,11 @@ def creer(a: argparse.Namespace) -> int:
     nom = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     partiel = support / "etats" / f"{nom}.partiel"
     partiel.mkdir(mode=0o700)
-    # La base d'abord : tout original qu'elle cite est déjà dans le coffre.
+    # Les scellés avant la base : un scellé plus récent qu'elle passerait pour un recul.
+    for source in Path(e["FORENSICX_SCELLES"]).glob("scelle-*.json"):
+        if not (support / "scelles" / source.name).exists():
+            copier(source, support / "scelles" / source.name)
+    # La base avant les originaux : tout original qu'elle cite est déjà dans le coffre.
     for base in BASES:
         exporter_base(base, partiel / f"{base}.dump")
 
@@ -125,9 +129,6 @@ def creer(a: argparse.Namespace) -> int:
         else:
             originaux[source.name] = copier(source, cible)
             ajoutes += 1
-    for source in Path(e["FORENSICX_SCELLES"]).glob("scelle-*.json"):
-        if not (support / "scelles" / source.name).exists():
-            copier(source, support / "scelles" / source.name)
 
     manifeste = {
         "cree_le": datetime.now(UTC).isoformat(timespec="seconds"),
