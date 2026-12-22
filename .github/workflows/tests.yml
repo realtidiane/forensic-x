@@ -61,6 +61,8 @@ jobs:
     env:
       IMAGE_PUBLIQUE: /tmp/image-publique
     steps:
+      # Les images et la capture ne tiennent pas à côté des outils livrés avec la machine de GitHub.
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc && df -h /
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
