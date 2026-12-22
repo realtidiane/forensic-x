@@ -94,7 +94,8 @@ services:
       KC_DB_USERNAME: comptes
       KC_BOOTSTRAP_ADMIN_USERNAME: administration
       KC_HOSTNAME: ${FORENSICX_URL}
-      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "false"
+      # Sans cela, gerer.py serait renvoyé vers l'adresse publique, fermée depuis le conteneur.
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
       KC_CACHE: local

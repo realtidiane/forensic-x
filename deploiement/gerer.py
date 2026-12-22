@@ -77,8 +77,8 @@ def keycloak(*args: str, corps: dict | None = None) -> str:
     """Le mot de passe d'administration est lu dans le conteneur, jamais passé en argument."""
     script = (
         'KC_CLI_PASSWORD="$(cat /run/secrets/comptes_admin)" $K config credentials --config $C'
-        " --server http://localhost:8080 --realm master --user administration >/dev/null 2>&1"
-        ' || { echo "Connexion à Keycloak refusée" >&2; exit 1; }; $K "$@" --config $C -r forensicx'
+        " --server http://localhost:8080 --realm master --user administration >/tmp/kcadm.log 2>&1"
+        ' || { cat /tmp/kcadm.log >&2; exit 1; }; $K "$@" --config $C -r forensicx'
     )
     return docker("compose", "exec", "-T", "-e", "K=/opt/keycloak/bin/kcadm.sh",
                   "-e", "C=/tmp/kcadm.config", "comptes", "bash", "-c", script, "--", *args,
