@@ -124,6 +124,9 @@ const vues: [TypeConstat, string][] = [
   ["fichier_disque", "Fichiers du disque"],
   ["modification_fichier", "Modifications"],
   ["changement_fichier", "Changements notés"],
+  ["tache_planifiee", "Tâches planifiées"],
+  ["visite_web", "Pages visitées"],
+  ["telechargement_web", "Téléchargements"],
   ["partition", "Partitions"],
   ["journal_windows", "Journaux Windows"],
   ["machine", "Machines"],
@@ -436,6 +439,31 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Changement", (c) => <ChangementFichier type={c.type_date} donnees={c.donnees} />],
     ["Dossier", (c) => <code>{texte(c.donnees.dossier) || "Dossier disparu"}</code>],
   ],
+  tache_planifiee: [
+    ["Créée", (c) => <DateTache donnees={c.donnees} />],
+    ["Tâche", (c) => <TachePlanifiee donnees={c.donnees} />],
+    ["Déclenchement", (c) => <span className="lignes">{texte(c.donnees.declencheurs) || "Aucun"}</span>],
+    [
+      "Compte",
+      (c) => (
+        <>
+          {texte(c.donnees.compte) || "Non précisé"}
+          {c.donnees.privileges_eleves && <small>Privilèges les plus élevés</small>}
+        </>
+      ),
+    ],
+  ],
+  visite_web: [
+    ["Date", (c) => instant(c.date) || "Inconnue"],
+    ["Page", (c) => <VisiteWeb donnees={c.donnees} />],
+    ["Navigateur", (c) => <Navigateur donnees={c.donnees} />],
+  ],
+  telechargement_web: [
+    ["Date", (c) => instant(c.date) || "Inconnue"],
+    ["Fichier", (c) => <TelechargementWeb donnees={c.donnees} />],
+    ["Taille", (c) => (c.donnees.octets === null ? "Inconnue" : octets(c.donnees.octets))],
+    ["Navigateur", (c) => <Navigateur donnees={c.donnees} />],
+  ],
   journal_windows: [
     [
       "Journal",
@@ -669,6 +697,50 @@ export const ChangementFichier = ({ type, donnees: d }: { type: string | null; d
   </>
 );
 
+const DateTache = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    {instant(d.cree_le)}
+    {d.modifie_le !== d.cree_le && <small>Modifiée {instant(d.modifie_le)}</small>}
+    {d.date_declaree && <small>Annonce {texte(d.date_declaree)}, à l'heure de l'ordinateur</small>}
+  </>
+);
+
+export const TachePlanifiee = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <span className="lignes">{texte(d.nom)}</span>
+    <code>
+      {texte(d.commande) || "Aucune commande"} {texte(d.arguments)}
+    </code>
+    {d.active === false && <small>Désactivée</small>}
+    {d.cachee && <small className="signal">Cachée dans Windows</small>}
+  </>
+);
+
+export const VisiteWeb = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <span className="lignes">{texte(d.titre)}</span>
+    <code>{texte(d.adresse)}</code>
+  </>
+);
+
+export const TelechargementWeb = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <code>{texte(d.cible) || "Fichier inconnu"}</code>
+    <small>Depuis {texte(d.adresse) || "une adresse inconnue"}</small>
+    {d.complet === false && <small className="signal">Inachevé</small>}
+  </>
+);
+
+export const Navigateur = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    {texte(d.navigateur)}
+    <small>
+      Compte {texte(d.utilisateur)}
+      {d.profil && `, profil ${texte(d.profil)}`}
+    </small>
+  </>
+);
+
 /** Sous NTFS, le nom du fichier a ses propres dates, plus difficiles à falsifier. */
 const DateFichier = ({ valeur, nom }: { valeur: unknown; nom: unknown }) => (
   <>
@@ -718,6 +790,10 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
           " Un fichier effacé reste visible tant que sa place n'a pas resservi."}
         {type === "changement_fichier" &&
           " Créations, renommages et effacements que Windows a notés, même pour des fichiers disparus. Il ne garde que les plus récents. Le chemin est celui que le dossier porte aujourd'hui."}
+        {type === "tache_planifiee" &&
+          " Ce que Windows lance de lui-même. Les tâches rangées dans Microsoft viennent après les autres : la plupart sont livrées avec Windows, mais un intrus peut y cacher la sienne."}
+        {type === "visite_web" &&
+          " Pages et fichiers ouverts, d'après les navigateurs et l'Explorateur de Windows. Un historique effacé n'apparaît pas."}
         {type === "zone_executable" &&
           " De la mémoire à la fois modifiable et exécutable, hors de tout fichier. Un code injecté y ressemble, mais des programmes légitimes en créent aussi : c'est un indice à vérifier."}
         {type === "machine" &&

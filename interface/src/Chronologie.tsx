@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, ChangementFichier, Echange, Evenement, FichierDisque, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
+import { adresse, ChangementFichier, Echange, Evenement, FichierDisque, gravite, instant, Navigateur, nommerOutil, outils, Pages, TachePlanifiee, TelechargementWeb, texte, VisiteWeb } from "./Analyses";
 import { Erreur } from "./composants";
 import { formaterAvance, lireInstant } from "./format";
 import { appeler, type ConstatDate, type Preuve } from "./service";
@@ -217,6 +217,21 @@ function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
         <>
           <ChangementFichier type={type_date} donnees={d} />
           <small>{texte(d.dossier) || "Dossier disparu"}</small>
+        </>
+      );
+    case "tache_planifiee":
+      return (
+        <>
+          Tâche planifiée créée : <TachePlanifiee donnees={d} />
+        </>
+      );
+    case "visite_web":
+    case "telechargement_web":
+      return (
+        <>
+          {type === "visite_web" ? "Page visitée" : "Téléchargement"}{" "}
+          {type === "visite_web" ? <VisiteWeb donnees={d} /> : <TelechargementWeb donnees={d} />}
+          <Navigateur donnees={d} />
         </>
       );
     case "echange_web":

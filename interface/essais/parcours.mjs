@@ -389,6 +389,14 @@ try {
     await fatou.getByRole("button", { name: "Changements notés (3)" }).click();
     await fatou.getByText("Secret.zip devient").waitFor();
     await photo(fatou, "poste-changements", false);
+    await fatou.getByRole("button", { name: "Tâches planifiées (1)" }).click();
+    await fatou.getByText("copie.exe -tout").waitFor();
+    await photo(fatou, "poste-taches", false);
+    await fatou.getByRole("button", { name: "Pages visitées (1)" }).click();
+    await fatou.getByText("https://exemple.test/outils").waitFor();
+    await fatou.getByRole("button", { name: "Téléchargements (1)" }).click();
+    await fatou.getByText("Depuis https://exemple.test/copie.exe").waitFor();
+    await photo(fatou, "poste-telechargements", false);
     await fatou.getByRole("button", { name: "Analyser les journaux Windows" }).click();
     await motif(fatou, "Déposer et analyser", "Connexions au poste");
     await fatou.getByText("Leurs deux analyses sont demandées.").waitFor();

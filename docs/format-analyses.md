@@ -69,7 +69,7 @@ que cette machine a demandés au domaine). Une `adresse_externe` porte `adresse`
 `octets_envoyes` se lit toujours depuis la machine du réseau surveillé. Leurs `sources` donnent au
 plus 50 lignes.
 
-Le moteur The Sleuth Kit rend cinq types. Une `partition` porte `debut` (en secteurs), `octets`,
+Le moteur The Sleuth Kit rend huit types. Une `partition` porte `debut` (en secteurs), `octets`,
 `description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`
 porte `chemin`, `nature`, `efface`, `entree_reutilisee`, `octets`, `cree_le`, `modifie_le`, `lu_le`,
 `change_le`, `partition` et `entree`, et sous NTFS les dates du nom, `nom_cree_le` et
@@ -81,6 +81,15 @@ la plateforme peut déposer comme preuve extraite. Un `changement_fichier` vient
 changements de NTFS (`$UsnJrnl`) : `nom`, `ancien_nom`, `dossier`, `ancien_dossier`, `nature` et
 `entree`. Son `type_date` vaut `creation`, `renommage` ou `effacement`. `dossier` est le chemin
 actuel du dossier, ou `null` s'il a disparu.
+
+Trois types viennent de fichiers de Windows, gardés dans `bruts/traces-windows.zip` sous le nom
+`volume-PARTITION/ENTREE`. Ils portent `chemin`, `partition`, `entree` et `sha256` de ce fichier. Une
+`tache_planifiee` porte `nom`, `commande`, `arguments`, `dossier_de_travail`, `declencheurs`,
+`compte`, `privileges_eleves`, `active`, `cachee`, `auteur`, `date_declaree` (heure de l'ordinateur,
+en texte), `cree_le` et `modifie_le` ; plusieurs actions ou déclencheurs tiennent sur plusieurs
+lignes. Une `visite_web` porte `adresse`, `titre`, `visites`, `utilisateur`, `navigateur` et
+`profil`. Un `telechargement_web` porte `adresse`, `cible`, `octets`, `complet`, `page` et les mêmes
+trois derniers champs.
 
 Une analyse rend au plus un million de constats, 1 Mo par ligne.
 

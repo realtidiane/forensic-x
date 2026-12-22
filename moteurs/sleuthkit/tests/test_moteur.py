@@ -437,3 +437,24 @@ def test_les_noms_frequents_ne_cachent_pas_les_rares(analyser, monkeypatch):
     lus = [c for c in constats if c["type"] == "changement_fichier"]
     assert [c["donnees"]["entree"] for c in lus] == ["80-2", "146-1", "147-1", "148-1", "149-1"]
     assert len(constats) == 8
+
+
+TACHE = "/Windows/System32/Tasks/Copie"
+
+
+def test_taches_et_historique(analyser, d):
+    tache = "<Task><Actions><Exec><Command>a.exe</Command></Exec></Actions></Task>"
+    sorties = {"fsstat-0": NTFS, "fls-0": ligne(TACHE), "icat-0": tache}
+    etat, constats = analyser(sorties)
+    assert etat["etat"] == "terminee"
+    assert "Tâches planifiées lues : 1. Historiques web lus : 0." in etat["message"]
+    (lue,) = [c for c in constats if c["type"] == "tache_planifiee"]
+    assert lue["donnees"]["commande"] == "a.exe"
+    manifeste = json.loads((d.resultats / IDENTIFIANT / "manifeste.json").read_text())
+    assert manifeste["archive_des_traces"] in manifeste["sha256_sorties"]
+
+
+def test_tache_abimee(analyser):
+    etat, _ = analyser({"fsstat-0": NTFS, "fls-0": ligne(TACHE), "icat-0": "abîmé"})
+    assert etat["etat"] == "partielle"
+    assert "illisibles ou lus en partie : 1 (Copie)." in etat["message"]

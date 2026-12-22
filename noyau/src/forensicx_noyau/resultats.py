@@ -28,6 +28,7 @@ TypeConstat = Literal[
     "echange_web", "nom_demande", "session_tls", "certificat", "fichier", "echange", "flux",
     "partition", "fichier_disque", "modification_fichier", "machine", "adresse_externe",
     "zone_executable", "journal_windows", "changement_fichier",
+    "tache_planifiee", "visite_web", "telechargement_web",
 ]  # fmt: skip
 
 

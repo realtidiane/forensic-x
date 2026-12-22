@@ -66,3 +66,6 @@
 | 2026-12-22 | `psort` trie dans le dossier de travail, plus dans `/tmp` | La chronologie d'un gros serveur s'arrêtait en erreur : `/tmp` est limité à 64 Mo |
 | 2026-12-22 | `psort.py` retient aussi les messages introuvables | Plaso relisait sa base pour chacun : la chronologie d'un gros serveur aurait pris des heures |
 | 2026-12-22 | Une copie récupérée est réunie à l'événement s'ils sont identiques, gardée à part sinon | Plaso en retirait une au hasard : l'analyse changeait d'une fois à l'autre. Elle doit pouvoir être refaite à l'identique |
+| 2026-12-22 | Le moteur disque lit lui-même les tâches planifiées et l'historique web | Sur le serveur d'essai, l'ordre d'envoyer le programme suspect à six postes et le serveur FTP de l'intrus n'étaient que là. Ces fichiers sont petits : les passer par un autre moteur demanderait une preuve extraite de plus |
+| 2026-12-22 | `libesedb` lit la base d'Internet Explorer et de l'Explorateur | Déjà utilisée par Plaso, licence LGPL, livrée compilée |
+| 2026-12-22 | Essais longs avant la fusion seulement, et `outils/verification/verifier.sh` pour tout jouer sans GitHub | Les 2 000 minutes gratuites de décembre ont été épuisées, dont la moitié par l'installation complète rejouée à chaque envoi |
