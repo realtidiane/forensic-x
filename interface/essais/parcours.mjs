@@ -261,7 +261,7 @@ try {
       .filter({ hasNotText: "Annulée" });
     await dates.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 600_000 });
     etape("événements datés");
-    await fatou.getByRole("button", { name: "Événements (60340)" }).waitFor();
+    await fatou.getByRole("button", { name: "Événements (60433)" }).waitFor();
     await fatou.getByRole("tab", { name: "Chronologie" }).click();
     await fatou.getByLabel("Du").fill("11/09/2020 12:10");
     await fatou.getByLabel("au", { exact: true }).fill("11/09/2020 12:10");
@@ -445,7 +445,8 @@ try {
   console.log("Parcours réussi.");
 } catch (e) {
   for (const [i, c] of navigateur.contexts().entries())
-    for (const p of c.pages()) await photo(p, `echec-${i}`);
+    // Une photo ratée ne doit pas cacher l'erreur d'origine.
+    for (const p of c.pages()) await photo(p, `echec-${i}`, false).catch(console.error);
   throw e;
 } finally {
   await navigateur.close();

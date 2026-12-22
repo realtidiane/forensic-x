@@ -1,6 +1,7 @@
 """Moteur de chronologie : lance Plaso et rend les événements datés au format commun."""
 
 import json
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -23,10 +24,16 @@ ESPACE = "{http://schemas.microsoft.com/win/2004/08/events/event}"
 CONSTATS_MAX = 1_000_000
 TEXTE_MAX = 1_000
 UNE_SECONDE = 1_000_000
+CREATION = "Creation Time"
+# Deux copies d'un enregistrement ont tout cela en commun.
+IDENTITE = (
+    "offset", "record_number", "hostname", "event_identifier", "source_name", "user_sid",
+    "strings",
+)  # fmt: skip
 EPOQUE = datetime(1970, 1, 1, tzinfo=UTC)
 DATES = {
     "Content Modification Time": "ecriture",
-    "Creation Time": "creation",
+    CREATION: "creation",
 }
 
 
@@ -46,6 +53,10 @@ def _journal(e: dict) -> str:
     return lieu.lstrip("/") if chemin.get("type_indicator") != "OS" else Path(lieu).name
 
 
+def _recupere(e: dict) -> bool:
+    return "recovered" in ((e.get("tag") or {}).get("labels") or [])
+
+
 def _date(e: dict) -> str | None:
     """Une date nulle de Windows (1601) signifie que la date n'est pas renseignée."""
     if (e.get("date_time") or {}).get("timestamp") == 0:
@@ -62,24 +73,34 @@ class Conversion:
     limite: int = CONSTATS_MAX
 
     def __iter__(self) -> Iterator[dict]:
-        vus: dict[tuple, int] = {}
-        rendus = 0
+        return islice(self._reunis(), self.limite)
+
+    def _reunis(self) -> Iterator[dict]:
+        """Réunit les copies d'un événement, sans dépendre de leur ordre, qui varie chez Plaso."""
+        groupes: dict[str, list[tuple[int, dict]]] = {}
         with self.sortie.open(encoding="utf-8", errors="replace") as f:
             for numero, ligne in enumerate(f):
                 e = json.loads(ligne)
-                cle = (_journal(e), e.get("offset"), e.get("record_number"))
+                cle = json.dumps([_journal(e), *(e.get(champ) for champ in IDENTITE)])
                 # Windows date chaque événement deux fois. Un écart plus grand est gardé :
                 # il peut révéler une horloge modifiée.
-                if cle in vus and abs(e["timestamp"] - vus[cle]) < UNE_SECONDE:
-                    continue
-                vus[cle] = e["timestamp"]
-                if rendus >= self.limite:
-                    return
-                rendus += 1
-                yield self._constat(numero, e)
+                limite = e["timestamp"] - UNE_SECONDE
+                # Les groupes sont rangés par date : les premiers sont les plus anciens.
+                if groupes and next(iter(groupes.values()))[0][1]["timestamp"] <= limite:
+                    finis = [c for c, g in groupes.items() if g[0][1]["timestamp"] <= limite]
+                    yield from self._rendre({c: groupes.pop(c) for c in finis})
+                groupes.setdefault(cle, []).append((numero, e))
+        yield from self._rendre(groupes)
 
-    def _constat(self, numero: int, e: dict) -> dict:
-        etiquettes = (e.get("tag") or {}).get("labels") or []
+    def _rendre(self, groupes: dict[str, list[tuple[int, dict]]]) -> Iterator[dict]:
+        for _, copies in sorted(groupes.items(), key=lambda g: (g[1][0][1]["timestamp"], g[0])):
+            numero, e = min(
+                copies, key=lambda c: (c[1]["timestamp"], c[1]["timestamp_desc"] != CREATION)
+            )
+            # Récupéré seulement si aucune copie n'est encore en place dans le journal.
+            yield self._constat(numero, e, all(_recupere(c) for _, c in copies))
+
+    def _constat(self, numero: int, e: dict, recupere: bool) -> dict:
         return {
             "type": "evenement", "date": _date(e),
             "type_date": DATES.get(e["timestamp_desc"], e["timestamp_desc"]),
@@ -90,7 +111,7 @@ class Conversion:
                 "utilisateur": e.get("user_sid"), "journal": _journal(e),
                 "resume": _resume(e.get("message", "")),
                 "valeurs": _couper("\n".join(str(v) for v in e.get("strings") or [] if v)),
-                "recupere": "recovered" in etiquettes,
+                "recupere": recupere,
             },
         }  # fmt: skip
 
@@ -170,6 +191,9 @@ class Plaso:
     def analyser(self, copie: Path, bruts: Path) -> Bilan:
         travail = bruts.parent / "travail"
         travail.mkdir()
+        # SQLite trie dans /tmp, trop petit pour un gros serveur, malgré --temporary_directory.
+        # Il lit ce réglage à son chargement : l'outil doit le recevoir à son lancement.
+        os.environ["SQLITE_TMPDIR"] = str(travail)
         communs = ["--unattended", "--logfile"]
         extraction = lancer(
             "log2timeline", self.programmes / "log2timeline",
@@ -197,7 +221,7 @@ class Plaso:
             "psort", self.programmes / "python",
             ["-m", "moteur_plaso.psort", *communs, "psort.log.gz", "--status_view", "none",
              "--temporary_directory", str(travail), "--output-format", "json_line",
-             "--write", SORTIE, "chronologie.plaso"],
+             "--include_all", "--write", SORTIE, "chronologie.plaso"],
             bruts,
         )  # fmt: skip
         self._verifier(tri, "psort")

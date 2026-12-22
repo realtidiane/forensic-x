@@ -17,7 +17,9 @@ l'analyse : prévoir sa taille en place libre.
 - Le journal des changements de Windows (`$UsnJrnl`) donne le nom et l'heure des fichiers créés,
   renommés ou effacés, même disparus depuis. Windows n'en garde que la partie la plus récente :
   l'absence d'un fichier ne prouve rien. Le dossier est vide (`null`) s'il a disparu ou si son
-  numéro a resservi ; sinon c'est son chemin actuel.
+  numéro a resservi ; sinon c'est son chemin actuel. S'il y a trop de changements, les noms rares
+  restent entiers et les autres ne gardent que les plus récents : un message le dit. `bruts/` garde
+  le journal d'origine (`.bin`) et toute sa transcription (`.txt`).
 - Un vrai fichier dont le nom finit par « (deleted) » paraît effacé : The Sleuth Kit écrit les deux
   de la même façon.
 - Un volume FAT ou exFAT garde l'heure de l'ordinateur sans son fuseau. Ses dates sont rendues

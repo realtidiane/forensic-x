@@ -20,6 +20,8 @@ Lance Plaso sur des journaux Windows et rend chaque événement daté au
 
 - `acstore` 20261220 empêche Plaso 20261027 de fonctionner : la version précédente est figée.
 - Un événement contenant `%%-1` arrête `psort` au milieu de la chronologie. `psort.py` l'évite.
+- Plaso relit toute sa base pour chaque message qu'il ne trouve pas. `psort.py` retient ces absences :
+  172 000 dates demandent 1 min 30 au lieu de 6.
 
 ## Essais
 

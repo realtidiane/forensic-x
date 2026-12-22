@@ -2,6 +2,7 @@
 
 import re
 import subprocess
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
@@ -17,7 +18,7 @@ from .morceaux import preparer
 CONSTATS_MAX = 1_000_000
 PARTITIONS_MAX = 128
 CHEMIN_MAX = 4_000
-# Un journal des changements piégé pourrait faire écrire usnjls sans fin.
+# Un journal des changements piégé pourrait faire écrire icat sans fin.
 CHANGEMENTS_OCTETS_MAX = 1024**3
 DATE_MAX = 253_402_300_799  # Fin de l'an 9999.
 # Attribut de NTFS qui porte le nom du fichier, avec ses propres dates.
@@ -223,6 +224,36 @@ def lire_changements(bruts: Path, volume: Volume) -> Iterator[dict]:
     yield from changements.constats(bruts / nom, f"bruts/{nom}", dossiers, volume.partition.debut)
 
 
+def partager(par_nom: Counter, place: int) -> dict:
+    """Nombre de changements à garder par nom, les noms les plus rares d'abord et en entier.
+
+    Windows réécrit sans cesse les mêmes fichiers : sur un serveur, un seul revenait 600 000 fois.
+    """
+    parts = {}
+    for rang, (nom, nombre) in enumerate(reversed(par_nom.most_common())):
+        parts[nom] = min(nombre, place // (len(par_nom) - rang))
+        place -= parts[nom]
+    return parts
+
+
+def _changements(bruts: Path, volumes: list[Volume]) -> Iterator[tuple[tuple[int, str], dict]]:
+    for v in volumes:
+        for constat in lire_changements(bruts, v):
+            yield (v.partition.debut, constat["donnees"]["nom"]), constat
+
+
+def garder_changements(
+    bruts: Path, volumes: list[Volume], par_nom: Counter, parts: dict
+) -> Iterator[dict]:
+    """Pour un nom trop fréquent, les changements les plus récents."""
+    a_passer = {nom: nombre - parts[nom] for nom, nombre in par_nom.items() if nombre > parts[nom]}
+    for nom, constat in _changements(bruts, volumes):
+        if a_passer.get(nom):
+            a_passer[nom] -= 1
+        else:
+            yield constat
+
+
 def _partition(numero: int | None, p: Partition, volume: Volume | None) -> dict:
     source = (
         {"fichier": "bruts/partitions.txt", "ligne": numero}
@@ -274,20 +305,24 @@ class SleuthKit:
     def _lire_journal(
         self, copie: Path, bruts: Path, volume: Volume, executions: list[dict]
     ) -> Volume:
-        """Lance usnjls si le volume garde un journal des changements."""
-        if not volume.ntfs or not any(
-            c["donnees"]["chemin"] == changements.JOURNAL for c in lire_fichiers(bruts, volume)
-        ):
+        """Sort le journal des changements du volume, s'il en garde un, et le transcrit."""
+        fichiers = (c["donnees"] for c in lire_fichiers(bruts, volume) if volume.ntfs)
+        journal = next(
+            (d for d in fichiers if d["chemin"] == changements.JOURNAL and not d["efface"]), None
+        )
+        if not journal:
             return volume
         p = volume.partition
         nom = f"changements-{p.debut}"
         arguments = [
-            f"--fsize={CHANGEMENTS_OCTETS_MAX}", str(self.dossier / "usnjls"),
-            "-m", "-o", str(p.debut), "-b", str(p.secteur), str(copie),
+            f"--fsize={CHANGEMENTS_OCTETS_MAX}", str(self.dossier / "icat"),
+            # -h : sans les zones déjà libérées par Windows, qui peuvent faire des gigaoctets.
+            "-h", "-o", str(p.debut), "-b", str(p.secteur), str(copie), journal["entree"],
         ]  # fmt: skip
         executions.append(lancer(nom, Path("/usr/bin/prlimit"), arguments, bruts))
-        (bruts / f"{nom}.json").rename(bruts / f"{nom}.txt")
-        return replace(volume, changements_complets=executions[-1]["code"] == 0)
+        brut = (bruts / f"{nom}.json").rename(bruts / f"{nom}.bin")
+        entier = changements.transcrire(brut, bruts / f"{nom}.txt")
+        return replace(volume, changements_complets=executions[-1]["code"] == 0 and entier)
 
     def _extraire(
         self, copie: Path, bruts: Path, volumes: list[Volume], executions: list[dict]
@@ -331,15 +366,21 @@ class SleuthKit:
                 " morceaux (.E01, .E02…) se dépose dans une seule archive .zip."
             )
         nombre = sum(1 for v in volumes for _ in lire_fichiers(bruts, v))
-        changes = sum(1 for v in volumes for _ in lire_changements(bruts, v))
-        total = nombre + changes + sum(1 for v in volumes for _ in lire_modifications(bruts, v))
+        modifies = sum(1 for v in volumes for _ in lire_modifications(bruts, v))
         effaces = sum(c["donnees"]["efface"] for v in volumes for c in lire_fichiers(bruts, v))
         journaux = self._extraire(copie, bruts, volumes, executions)
+        par_nom = Counter(nom for nom, _ in _changements(bruts, volumes))
+        changes = par_nom.total()
+        fixes = len(constats) + len(journaux.constats) + nombre
+        reste = max(CONSTATS_MAX - fixes, 0)
+        parts = partager(par_nom, max(reste - modifies, reste // 2))
+        gardes = sum(parts.values())
+        total = fixes + modifies + gardes
         suite = chain(
             constats,
             journaux.constats,
             chain.from_iterable(lire_fichiers(bruts, v) for v in volumes),
-            chain.from_iterable(lire_changements(bruts, v) for v in volumes),
+            garder_changements(bruts, volumes, par_nom, parts),
             chain.from_iterable(lire_modifications(bruts, v) for v in volumes),
         )
         coupee = table_coupee(sortie, taille) or any(v.coupe for v in volumes)
@@ -352,8 +393,8 @@ class SleuthKit:
         return Bilan(
             "terminee" if entier else "partielle",
             _message(
-                nombre, effaces, changes, total, volumes, inconnues, len(partitions), coupee,
-                journaux,
+                nombre, effaces, changes, gardes, total, volumes, inconnues, len(partitions),
+                coupee, journaux,
             ),
             islice(suite, CONSTATS_MAX),
             {
@@ -368,13 +409,17 @@ class SleuthKit:
 
 
 def _message(
-    nombre: int, effaces: int, changes: int, total: int, volumes: list[Volume],
+    nombre: int, effaces: int, changes: int, gardes: int, total: int, volumes: list[Volume],
     inconnues: list[Partition], partitions: int,
     coupee: bool, journaux: Extraction,
 ) -> str:  # fmt: skip
     phrases = [f"Volumes lus : {len(volumes)}. Éléments : {nombre}, dont {effaces} effacés."]
     if changes:
         phrases.append(f"Créations, renommages et effacements notés par Windows : {changes}.")
+    if gardes < changes:
+        phrases.append(
+            f"{gardes} sont ici : pour les noms qui reviennent sans cesse, les plus récents."
+        )
     if journaux.constats:
         phrases.append(f"Journaux Windows extraits : {len(journaux.constats)}.")
     if journaux.manquants:
@@ -390,7 +435,7 @@ def _message(
     if abimes := sum(not v.complet for v in volumes):
         phrases.append(f"Volumes abîmés, lus en partie : {abimes}. Des fichiers peuvent manquer.")
     if any(v.changements_complets is False for v in volumes):
-        phrases.append("Le journal des changements de Windows n'a pas été lu en entier.")
+        phrases.append("Le journal des changements de Windows est vide, abîmé ou lu en partie.")
     if partitions > PARTITIONS_MAX:
         phrases.append(f"Seules {PARTITIONS_MAX} partitions sur {partitions} ont été lues.")
     if total > CONSTATS_MAX:

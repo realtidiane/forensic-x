@@ -5,19 +5,22 @@ import struct
 import sys
 import uuid
 import zipfile
+from itertools import permutations
+from pathlib import Path
 
 import pytest
 
 from moteur_plaso import echange, psort
 from moteur_plaso.echange import Dossiers, parcourir
 from moteur_plaso.journaux import rendre_visible
-from moteur_plaso.moteur import Plaso
+from moteur_plaso.moteur import Conversion, Plaso
 
 IDENTIFIANT = str(uuid.uuid4())
 FAUX = {
     "log2timeline": 'echo x > chronologie.plaso; exit "$(cat "$ici/code")"',
     "pinfo": 'cat "$ici/compteurs"',
-    "python": 'case "$2" in *psort) cp "$ici/reponse" chronologie.jsonl ;;'
+    "python": 'case "$2" in *psort) cp "$ici/reponse" chronologie.jsonl;'
+    ' echo "$SQLITE_TMPDIR" > "$ici/tri" ;;'
     ' *) cat "$ici/complements" ;; esac',
 }
 
@@ -235,3 +238,38 @@ def test_dossiers_que_l_archive_ne_declare_pas(tmp_path):
         ]  # fmt: skip
         assert z.read("a/b/Security.evtx") == b"a/b/Security.evtx"
     assert rendre_visible(lue, travail) == lue
+
+
+def test_psort_trie_dans_le_dossier_de_travail(analyser, monkeypatch, tmp_path):
+    monkeypatch.setenv("SQLITE_TMPDIR", "/tmp")
+    analyser(evenement())
+    recu = Path((tmp_path / "outils" / "tri").read_text().strip())
+    assert recu.name == "travail" and recu.parent.parent == tmp_path / "resultats"
+
+
+def test_un_message_introuvable_n_est_cherche_qu_une_fois():
+    demandes = []
+
+    class Aide:
+        chercher = psort._retenir(lambda self, *a: demandes.append(a))
+
+    aide = Aide()
+    assert [aide.chercher("f", "s", n) for n in (1, 1, 2)] == [None] * 3
+    assert demandes == [("f", "s", 1), ("f", "s", 2)]
+
+
+def test_copies_dans_tous_les_ordres(tmp_path):
+    """Une copie identique est réunie à l'original, une copie différente est gardée."""
+    recupere = {"tag": {"labels": ["recovered"]}}
+    dates = ("Content Modification Time", "Creation Time")
+    copies = (evenement(), evenement(**recupere), evenement(hostname="ANCIEN", **recupere))
+    lignes = [e | {"timestamp_desc": d} for e in copies for d in dates]
+    attendus = [("ANCIEN", True, "creation"), ("PC1", False, "creation")]
+    sortie = tmp_path / "chronologie.jsonl"
+    for ordre in permutations(lignes, len(lignes)):
+        sortie.write_text("".join(json.dumps(e) + "\n" for e in ordre))
+        lus = [
+            (c["donnees"]["ordinateur"], c["donnees"]["recupere"], c["type_date"])
+            for c in Conversion(sortie)
+        ]
+        assert lus == attendus

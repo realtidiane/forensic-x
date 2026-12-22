@@ -16,7 +16,8 @@ Un journal `.evtx`, ou une archive `.zip` qui en contient. Copiez de préférenc
 ## Ce que l'analyste doit savoir
 
 - Les alertes d'information restent dans la sortie brute : elles sont trop nombreuses.
-- Au-delà de 20 000 alertes, seules les plus graves sont affichées. Un message le dit.
+- Au-delà de 20 000 alertes, les règles rares restent entières et les plus fréquentes sont montrées en
+  partie, les plus anciennes d'abord. Un message nomme ces règles et donne leur total.
 - Hayabusa ne signale pas un journal coupé. Le moteur compare donc chaque journal à la taille
   que son en-tête annonce, et marque l'analyse « incomplète ».
 - Une règle déclenchée est un indice, pas une preuve de compromission.

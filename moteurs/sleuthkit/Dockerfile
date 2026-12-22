@@ -17,10 +17,10 @@ RUN pip install --no-cache-dir --target /opt/moteur .
 
 FROM python:3.13-slim
 RUN apt-get update && apt-get install -y --no-install-recommends libewf2 && rm -rf /var/lib/apt/lists/*
-COPY --from=construction /opt/sleuthkit/bin/mmls /opt/sleuthkit/bin/fsstat /opt/sleuthkit/bin/fls /opt/sleuthkit/bin/icat /opt/sleuthkit/bin/usnjls /usr/local/bin/
+COPY --from=construction /opt/sleuthkit/bin/mmls /opt/sleuthkit/bin/fsstat /opt/sleuthkit/bin/fls /opt/sleuthkit/bin/icat /usr/local/bin/
 COPY --from=construction /opt/moteur /opt/moteur
 # Un disque FAT garde l'heure locale sans son fuseau : TZ=UTC la rend telle qu'elle est écrite.
 ENV PYTHONPATH=/opt/moteur PYTHONDONTWRITEBYTECODE=1 HOME=/tmp TZ=UTC
-RUN mmls -V && fls -V && fsstat -V && icat -V && usnjls -V && prlimit --version
+RUN mmls -V && fls -V && fsstat -V && icat -V && prlimit --version
 USER 65534:65534
 CMD ["python3", "-c", "from moteur_sleuthkit.moteur import principal; principal()"]
