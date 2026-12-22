@@ -310,6 +310,33 @@ for (const [f, outil] of abimes)
     return `${((Date.now() - debut) / 1000).toFixed(0)} s | ${resume(a)}`;
   });
 
+// --- Moteur arrêté, puis coupé pendant une analyse. Les arrêts se font à la main sur le serveur.
+const suivre = async (affaire, demandes, delai = 420_000) => {
+  const copies = {}, etats = {}, lignes = [], debut = Date.now();
+  for (const n of ["gael", "ana"]) await api("rita", "POST", `/affaires/${affaire}/membres`, { sujet: sujet(n) });
+  for (const [f, outil] of demandes) {
+    copies[f] ??= (await deposer(affaire, f, lire(f))).json.id;
+    const c = await api("ana", "POST", `/preuves/${copies[f]}/copies`, { motif: "Recette" });
+    await api("ana", "POST", "/analyses", { copie_id: c.json.id, outil, motif: "Recette" });
+  }
+  while (Date.now() - debut < delai) {
+    let r;
+    try { r = await api("ana", "GET", `/analyses?affaire=${affaire}`); } catch (e) { r = { code: e.message.slice(0, 80) }; }
+    const vus = r.code === 200 ? r.json.map((x) => [x.outil, `${x.etat} | ${x.message}`]) : [["service", String(r.code)]];
+    for (const [cle, etat] of vus)
+      if (etats[cle] !== etat) {
+        etats[cle] = etat;
+        console.log(`   ${((Date.now() - debut) / 1000).toFixed(0)} s ${cle} : ${etat}`);
+        lignes.push(cle);
+      }
+    if (r.code === 200 && r.json.every((x) => x.finie_le)) break;
+    await attendre(1000);
+  }
+  return `${lignes.length} changements`;
+};
+await cas("A arrêté", async () => suivre(await ouvrir("ARRET"), [["unjournal.evtx", "hayabusa"], ["unjournal.evtx", "plaso"]]));
+await cas("A coupé", async () => suivre(await ouvrir("COUPE"), [["tronque.pcap", "suricata"]]));
+
 // --- Cycle de vie
 await cas("C clôture avec copies restantes", async () => dire(await api("rita", "POST", `/affaires/${affaire}/cloture`, { motif: "x" })));
 await cas("C deux demandes en même temps", async () => {
