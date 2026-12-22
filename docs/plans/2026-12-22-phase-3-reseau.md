@@ -23,8 +23,12 @@ Les images disque suivent. Elles attendent le SSD de 1 To, préalable fixé par 
 - Les fichiers transportés sont décrits (nom, type, empreinte), pas extraits. L'extraction sort du
   code hostile de la capture : elle attend la partie malware.
 
-## À vérifier avant de coder
+## Vérifié avant de coder
 
-- Licence du jeu de règles Emerging Threats Open, et son téléchargement depuis la CI.
-- Présence de Python dans les images de Zeek et de Suricata.
-- Captures publiques dont la licence permet l'usage, fixées par empreinte.
+- Les règles Emerging Threats Open sont sous licence BSD, d'après leurs auteurs. Leur site doit être
+  joignable à la construction de l'image, dans la CI et sur la VM.
+- L'image de Zeek contient Python 3.13. Reste à vérifier celle de Suricata.
+- Captures d'essai : celles du projet Zeek (licence BSD), fixées par numéro de commit et empreinte.
+  Celle de l'injection SQL servira au parcours complet.
+- Zeek s'arrête sur un `.pcap` coupé et perd les connexions ouvertes. Il ne signale rien pour un
+  `.pcapng` coupé. Le moteur contrôle donc la capture avant de la lui donner.
