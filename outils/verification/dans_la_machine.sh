@@ -4,16 +4,20 @@ set -euo pipefail
 moteurs="volatility hayabusa plaso zeek sleuthkit suricata"
 
 if [ "$(id -u)" = 0 ]; then
-    mkdir -p /code && tar x -C /code
-    chown -R ubuntu: /code /donnees
     # Sans cela, Docker ne peut pas limiter la mémoire de ses propres conteneurs.
     mkdir -p /sys/fs/cgroup/init
     xargs -rn1 </sys/fs/cgroup/cgroup.procs >/sys/fs/cgroup/init/cgroup.procs 2>/dev/null || true
     sed 's/ / +/g; s/^/+/' /sys/fs/cgroup/cgroup.controllers >/sys/fs/cgroup/cgroup.subtree_control
     rm -f /var/run/docker.pid
-    dockerd >/var/log/dockerd.log 2>&1 &
+    dockerd >/var/log/dockerd.log 2>&1 </dev/null &
     for _ in $(seq 60); do docker info >/dev/null 2>&1 && break; sleep 1; done
     docker info >/dev/null || { tail /var/log/dockerd.log >&2; exit 1; }
+    # Docker vient de relancer les restes d'un essai précédent, qui ont recréé des dossiers dans
+    # /code au nom de root : les retirer avant d'y déposer le code.
+    docker ps -aq --filter label=com.docker.compose.project=forensicx | xargs -r docker rm -f >/dev/null
+    docker volume ls -q --filter label=com.docker.compose.project=forensicx | xargs -r docker volume rm >/dev/null
+    rm -rf /code && mkdir /code && tar x -C /code
+    chown -R ubuntu: /code /donnees
     exec setpriv --reuid ubuntu --regid ubuntu --init-groups env HOME=/home/ubuntu "$0" "$@" </dev/null
 fi
 
@@ -57,9 +61,6 @@ installation() {
     rm -f "$IMAGE_PUBLIQUE/poste-windows.dd"
     moteurs/sleuthkit/tests/disque_windows.sh "$IMAGE_PUBLIQUE"
     (cd interface && npm ci --no-audit --no-fund && npm run build && npm install --no-save --no-audit --no-fund playwright@1.66.1)
-    # Restes d'un essai précédent, dans le Docker de ce conteneur seulement.
-    docker ps -aq --filter label=com.docker.compose.project=forensicx | xargs -r docker rm -f >/dev/null
-    docker volume ls -q --filter label=com.docker.compose.project=forensicx | xargs -r docker volume rm >/dev/null
     deploiement/essai.sh || { cd deploiement && docker compose logs --tail 80; return 1; }
 }
 
