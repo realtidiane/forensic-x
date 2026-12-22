@@ -73,13 +73,14 @@ def ajouter_symboles(a: argparse.Namespace) -> None:
         table := re.fullmatch(r"([0-9A-F]{32})-([0-9A-F]{1,8})", a.table.upper())
     ):
         sys.exit("Recopiez le nom et la table tels que l'analyse les donne.")
-    dossier = Path(lire_reglages()[1]["FORENSICX_SYMBOLES"]) / "windows" / a.nom
+    dossier = Path(lire_reglages()[1]["FORENSICX_SYMBOLES"]).resolve() / "windows" / a.nom
     fichier = f"{a.table.upper()}.json.xz"
     if (dossier / fichier).exists():
         sys.exit("Cette table est déjà installée.")
     dossier.mkdir(mode=0o700, parents=True, exist_ok=True)
     image = docker("compose", "config", "--images", "moteur-volatility", capture=True).split()[0]
-    with tempfile.TemporaryDirectory(dir=dossier) as attente:
+    # Hors du dossier que lit le moteur : il ne doit pas voir une table à moitié écrite.
+    with tempfile.TemporaryDirectory(dir=dossier.parents[2]) as attente:
         docker("run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}", "--read-only",
                "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "4g",
                "--tmpfs", "/tmp:size=1g", "-w", "/tmp", "-v", f"{attente}:/sortie", image,  # noqa: S108
