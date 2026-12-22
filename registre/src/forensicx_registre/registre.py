@@ -293,6 +293,50 @@ class Registre:
             if e.affaire_id == affaire_id
         ]  # fmt: skip
 
+    def lister_affaires(self, sujet: str | None) -> list[dict]:
+        """Affaires d'une personne, ou toutes si aucun sujet n'est donné."""
+        with self._conn.cursor(row_factory=dict_row) as curseur:
+            return curseur.execute(
+                "SELECT a.*, (SELECT count(*) FROM registre.preuve p WHERE p.affaire_id = a.id)"
+                " AS preuves FROM registre.affaire a WHERE %(sujet)s::text IS NULL OR EXISTS"
+                " (SELECT FROM registre.affaire_membre m WHERE m.affaire_id = a.id"
+                " AND m.sujet = %(sujet)s) ORDER BY a.creee_le DESC",
+                {"sujet": sujet},
+            ).fetchall()
+
+    def lire_affaire(self, affaire_id: UUID) -> dict | None:
+        """Fiche d'une affaire, avec ses preuves et ses copies de travail."""
+        with self._conn.cursor(row_factory=dict_row) as curseur:
+            affaire = curseur.execute(
+                "SELECT * FROM registre.affaire WHERE id = %s", (affaire_id,)
+            ).fetchone()
+            if affaire is None:
+                return None
+            preuves = curseur.execute(
+                "SELECT * FROM registre.preuve WHERE affaire_id = %s ORDER BY deposee_le",
+                (affaire_id,),
+            ).fetchall()
+            copies = curseur.execute(
+                "SELECT c.* FROM registre.copie_travail c JOIN registre.preuve p"
+                " ON p.id = c.preuve_id WHERE p.affaire_id = %s ORDER BY c.creee_le",
+                (affaire_id,),
+            ).fetchall()
+        return affaire | {"preuves": preuves, "copies": copies}
+
+    def affaire_de_preuve(self, preuve_id: UUID) -> UUID | None:
+        ligne = self._conn.execute(
+            "SELECT affaire_id FROM registre.preuve WHERE id = %s", (preuve_id,)
+        ).fetchone()
+        return ligne[0] if ligne else None
+
+    def affaire_de_copie(self, copie_id: UUID) -> UUID | None:
+        ligne = self._conn.execute(
+            "SELECT p.affaire_id FROM registre.copie_travail c JOIN registre.preuve p"
+            " ON p.id = c.preuve_id WHERE c.id = %s",
+            (copie_id,),
+        ).fetchone()
+        return ligne[0] if ligne else None
+
     def _controler_depot(self, affaire_id, empreinte, reception, acteur, attendu, taille) -> None:
         if empreinte.taille == 0:
             raise ErreurRegistre("Le fichier est vide : la collecte a probablement échoué.")

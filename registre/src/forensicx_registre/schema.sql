@@ -9,6 +9,20 @@ CREATE TABLE registre.affaire (
     creee_le timestamptz NOT NULL
 );
 
+-- Personnes déjà connectées. Le compte lui-même est géré par Keycloak.
+CREATE TABLE registre.utilisateur (
+    sujet text PRIMARY KEY CHECK (sujet <> ''),
+    identifiant text NOT NULL,
+    nom text NOT NULL
+);
+
+CREATE TABLE registre.affaire_membre (
+    affaire_id uuid NOT NULL REFERENCES registre.affaire,
+    sujet text NOT NULL REFERENCES registre.utilisateur,
+    ajoute_le timestamptz NOT NULL,
+    PRIMARY KEY (affaire_id, sujet)
+);
+
 CREATE TABLE registre.preuve (
     id uuid PRIMARY KEY,
     affaire_id uuid NOT NULL REFERENCES registre.affaire,
@@ -83,3 +97,5 @@ GRANT USAGE ON SCHEMA registre TO registre_application;
 GRANT SELECT, INSERT ON ALL TABLES IN SCHEMA registre TO registre_application;
 GRANT UPDATE (statut) ON registre.affaire TO registre_application;
 GRANT UPDATE (detruite_le) ON registre.copie_travail TO registre_application;
+GRANT UPDATE (identifiant, nom) ON registre.utilisateur TO registre_application;
+GRANT DELETE ON registre.affaire_membre TO registre_application;

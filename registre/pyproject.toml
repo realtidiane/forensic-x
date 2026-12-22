@@ -4,13 +4,19 @@ version = "0.1.0"
 description = "Registre des preuves et coffre de FORENSIC-X"
 requires-python = ">=3.12"
 license = "LicenseRef-Proprietary"
-dependencies = ["cryptography>=51,<52", "psycopg[binary]>=3.3,<4"]
+dependencies = [
+    "cryptography>=51,<52",
+    "fastapi>=0.168,<0.169",
+    "psycopg[binary,pool]>=3.3,<4",
+    "pyjwt[crypto]>=2.15,<3",
+    "uvicorn>=0.58,<0.59",
+]
 
 [project.scripts]
 forensicx-registre = "forensicx_registre.cli:principal"
 
 [dependency-groups]
-dev = ["pytest>=9,<10", "ruff>=0.17,<0.18"]
+dev = ["httpx2>=2.18,<3", "pytest>=9,<10", "ruff>=0.17,<0.18"]
 
 [build-system]
 requires = ["hatchling"]
@@ -27,6 +33,9 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]

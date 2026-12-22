@@ -1,0 +1,377 @@
+"""API du registre. Aucune route ne renvoie le contenu d'un original ou d'une copie."""
+
+import logging
+import os
+import time
+from collections.abc import Callable, Iterator
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+from typing import Annotated
+from uuid import UUID, uuid4
+
+import anyio
+import psycopg
+from anyio import from_thread, to_thread
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from psycopg_pool import ConnectionPool
+from pydantic import AwareDatetime, BaseModel, StringConstraints
+from starlette.requests import ClientDisconnect
+
+from . import cles, membres, scelles
+from .coffre import Coffre, CoffreFichiers
+from .erreurs import ErreurIntegrite, ErreurRegistre
+from .identite import JetonInvalide, Personne, Role, Verificateur
+from .registre import Reception, Registre
+
+DELAI_RECEPTION = 15 * 60
+journal_technique = logging.getLogger("forensicx.registre")
+
+Texte = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+@dataclass(frozen=True)
+class Contexte:
+    pool: ConnectionPool
+    coffre: Coffre
+    verificateur: Verificateur
+    copies: Path
+    scelles: Path
+    cle_scelle: Ed25519PrivateKey
+
+
+@dataclass(frozen=True)
+class ReceptionEnAttente:
+    affaire_id: UUID
+    sujet: str
+    reception: Reception
+    sha256: str | None
+    expire: float
+
+
+class NouvelleAffaire(BaseModel):
+    reference: Texte
+    intitule: Texte
+
+
+class Motif(BaseModel):
+    motif: Texte
+
+
+class NouveauMembre(BaseModel):
+    sujet: Texte
+
+
+class NouvelleReception(BaseModel):
+    nom: Texte
+    nature: Texte
+    remettant: Texte
+    lieu: Texte
+    recue_le: AwareDatetime
+    methode: Texte
+    motif: Texte
+    autorisation: Texte
+    conserver_jusqu_au: date
+    sha256: Texte | None = None
+
+
+porteur = HTTPBearer(auto_error=False)
+
+
+def contexte(request: Request) -> Contexte:
+    return request.app.state.contexte
+
+
+def connexion(ctx: Annotated[Contexte, Depends(contexte)]) -> Iterator[psycopg.Connection]:
+    with ctx.pool.connection() as conn:
+        yield conn
+
+
+Conn = Annotated[psycopg.Connection, Depends(connexion)]
+Ctx = Annotated[Contexte, Depends(contexte)]
+
+
+def identite(
+    ctx: Ctx,
+    jeton: Annotated[HTTPAuthorizationCredentials | None, Depends(porteur)],
+) -> Personne:
+    try:
+        if jeton is None:
+            raise JetonInvalide("Jeton absent.")
+        p = ctx.verificateur.lire(jeton.credentials)
+    except JetonInvalide as e:
+        journal_technique.warning("Jeton refusé : %s", e)
+        raise HTTPException(401, "Connexion requise.", {"WWW-Authenticate": "Bearer"}) from None
+    if not p.roles:
+        raise HTTPException(403, "Votre compte n'a aucun rôle dans FORENSIC-X.")
+    return p
+
+
+def personne(conn: Conn, p: Annotated[Personne, Depends(identite)]) -> Personne:
+    membres.connaitre(conn, p.sujet, p.identifiant, p.nom)
+    return p
+
+
+def exiger_role(p: Personne, *roles: Role) -> None:
+    if p.roles.isdisjoint(roles):
+        raise HTTPException(403, f"Rôle requis : {' ou '.join(roles)}.")
+
+
+def avec_role(*roles: Role) -> Callable[..., Personne]:
+    def verifier(p: Annotated[Personne, Depends(personne)]) -> Personne:
+        exiger_role(p, *roles)
+        return p
+
+    return verifier
+
+
+Connecte = Annotated[Personne, Depends(personne)]
+Gardien = Annotated[Personne, Depends(avec_role(Role.GARDIEN))]
+Analyste = Annotated[Personne, Depends(avec_role(Role.ANALYSTE))]
+Responsable = Annotated[Personne, Depends(avec_role(Role.RESPONSABLE))]
+Controleur = Annotated[Personne, Depends(avec_role(Role.AUDITEUR, Role.GARDIEN))]
+
+
+def registre(ctx: Ctx, conn: Conn) -> Registre:
+    return Registre(conn, ctx.coffre)
+
+
+Reg = Annotated[Registre, Depends(registre)]
+
+
+def exiger_membre(conn: psycopg.Connection, affaire_id: UUID | None, p: Personne) -> UUID:
+    """Répond « introuvable » dans tous les cas, pour ne pas révéler l'existence d'une affaire."""
+    if affaire_id is None or not membres.est_membre(conn, affaire_id, p.sujet):
+        raise HTTPException(404, "Introuvable.")
+    return affaire_id
+
+
+def _sceller(ctx: Contexte, conn: psycopg.Connection) -> str | None:
+    """Renvoie un avertissement si le scellé a échoué : l'opération, elle, est déjà inscrite."""
+    try:
+        scelles.sceller(conn, ctx.scelles, ctx.cle_scelle)
+    except (ErreurRegistre, OSError) as e:
+        journal_technique.error("Scellé impossible : %s", e)
+        return f"Opération inscrite, mais pas scellée : {e}"
+    return None
+
+
+api = APIRouter(prefix="/api")
+
+
+@api.get("/sante")
+def sante(conn: Conn) -> dict:
+    conn.execute("SELECT 1 FROM registre.affaire LIMIT 1")
+    return {"etat": "ok"}
+
+
+@api.get("/moi")
+def moi(p: Connecte) -> dict:
+    return {"identifiant": p.identifiant, "nom": p.nom, "sujet": p.sujet, "roles": sorted(p.roles)}
+
+
+@api.get("/utilisateurs")
+def utilisateurs(conn: Conn, _: Responsable) -> list[dict]:
+    return membres.lister_utilisateurs(conn)
+
+
+@api.get("/affaires")
+def affaires(r: Reg, p: Connecte) -> list[dict]:
+    return r.lister_affaires(None if Role.AUDITEUR in p.roles else p.sujet)
+
+
+@api.post("/affaires", status_code=201)
+def ouvrir_affaire(corps: NouvelleAffaire, conn: Conn, r: Reg, p: Responsable) -> dict:
+    with conn.transaction():
+        identifiant = r.ouvrir_affaire(
+            reference=corps.reference, intitule=corps.intitule, responsable=p.identifiant,
+            acteur=p.acteur,
+        )  # fmt: skip
+        membres.ajouter(conn, identifiant, p.sujet, acteur=p.acteur)
+    return {"id": identifiant}
+
+
+def affaire_lisible(affaire_id: UUID, conn: Conn, p: Connecte) -> UUID:
+    if Role.AUDITEUR in p.roles:
+        return affaire_id
+    return exiger_membre(conn, affaire_id, p)
+
+
+Lisible = Annotated[UUID, Depends(affaire_lisible)]
+
+
+@api.get("/affaires/{affaire_id}")
+def affaire(affaire_id: Lisible, conn: Conn, r: Reg) -> dict:
+    fiche = r.lire_affaire(affaire_id)
+    if fiche is None:
+        raise HTTPException(404, "Introuvable.")
+    return fiche | {"membres": membres.lister(conn, affaire_id)}
+
+
+@api.get("/affaires/{affaire_id}/historique")
+def historique(affaire_id: Lisible, r: Reg) -> list[dict]:
+    return r.historique(affaire_id)
+
+
+@api.post("/affaires/{affaire_id}/membres", status_code=204)
+def ajouter_membre(affaire_id: UUID, corps: NouveauMembre, conn: Conn, p: Responsable) -> None:
+    exiger_membre(conn, affaire_id, p)
+    membres.ajouter(conn, affaire_id, corps.sujet, acteur=p.acteur)
+
+
+@api.delete("/affaires/{affaire_id}/membres/{sujet}", status_code=204)
+def retirer_membre(affaire_id: UUID, sujet: str, conn: Conn, p: Responsable) -> None:
+    exiger_membre(conn, affaire_id, p)
+    if sujet == p.sujet:
+        raise ErreurRegistre("Vous ne pouvez pas vous retirer vous-même de l'affaire.")
+    membres.retirer(conn, affaire_id, sujet, acteur=p.acteur)
+
+
+@api.post("/affaires/{affaire_id}/cloture")
+def cloturer(affaire_id: UUID, corps: Motif, ctx: Ctx, conn: Conn, r: Reg, p: Responsable) -> dict:
+    exiger_membre(conn, affaire_id, p)
+    r.cloturer_affaire(affaire_id, acteur=p.acteur, motif=corps.motif)
+    return {"avertissement": _sceller(ctx, conn)}
+
+
+@api.post("/affaires/{affaire_id}/receptions", status_code=201)
+def preparer_reception(
+    affaire_id: UUID, corps: NouvelleReception, request: Request, conn: Conn, p: Gardien
+) -> dict:
+    """Première étape d'un dépôt : les renseignements. Le contenu suit dans une autre requête."""
+    exiger_membre(conn, affaire_id, p)
+    champs = corps.model_dump(exclude={"sha256"})
+    attente = ReceptionEnAttente(
+        affaire_id, p.sujet, Reception(**champs), corps.sha256, time.monotonic() + DELAI_RECEPTION
+    )
+    receptions = request.app.state.receptions
+    for cle in [c for c, a in list(receptions.items()) if a.expire < time.monotonic()]:
+        receptions.pop(cle, None)
+    identifiant = uuid4()
+    receptions[identifiant] = attente
+    return {"id": identifiant}
+
+
+class _FluxRequete:
+    """Présente le corps d'une requête asynchrone comme un fichier lu depuis un autre fil."""
+
+    def __init__(self, request: Request):
+        self._morceaux = request.stream().__aiter__()
+        self._reste = b""
+
+    def read(self, taille: int) -> bytes:
+        while not self._reste:
+            try:
+                self._reste = from_thread.run(self._morceaux.__anext__)
+            except StopAsyncIteration:
+                return b""
+        morceau, self._reste = self._reste[:taille], self._reste[taille:]
+        return morceau
+
+
+@api.put("/receptions/{reception_id}/contenu", status_code=201)
+async def deposer(
+    reception_id: UUID, request: Request, ctx: Ctx, p: Annotated[Personne, Depends(identite)]
+) -> dict:
+    # Pas de dépendance à la base ici : elle garderait une seconde connexion pendant tout l'envoi,
+    # et quelques dépôts simultanés suffiraient à bloquer le service.
+    exiger_role(p, Role.GARDIEN)
+    attente = request.app.state.receptions.get(reception_id)
+    if attente is None or attente.sujet != p.sujet or attente.expire < time.monotonic():
+        raise HTTPException(404, "Réception inconnue ou expirée.")
+    try:
+        taille = int(request.headers["content-length"])
+    except (KeyError, ValueError):
+        raise HTTPException(411, "Taille du fichier requise.") from None
+    del request.app.state.receptions[reception_id]
+
+    def enregistrer() -> dict:
+        with ctx.pool.connection() as conn:
+            exiger_membre(conn, attente.affaire_id, p)
+            identifiant = Registre(conn, ctx.coffre).deposer(
+                attente.affaire_id, _FluxRequete(request), attente.reception, acteur=p.acteur,
+                sha256_attendu=attente.sha256, taille=taille,
+            )  # fmt: skip
+            return {"id": identifiant, "avertissement": _sceller(ctx, conn)}
+
+    # Un dépôt peut durer longtemps : il ne doit pas occuper les fils des autres requêtes.
+    return await to_thread.run_sync(enregistrer, limiter=request.app.state.limite_depots)
+
+
+@api.post("/preuves/{preuve_id}/verification", status_code=204)
+def verifier(preuve_id: UUID, conn: Conn, r: Reg, p: Gardien) -> None:
+    exiger_membre(conn, r.affaire_de_preuve(preuve_id), p)
+    r.verifier_preuve(preuve_id, acteur=p.acteur)
+
+
+@api.post("/preuves/{preuve_id}/copies", status_code=201)
+def copier(preuve_id: UUID, corps: Motif, ctx: Ctx, conn: Conn, r: Reg, p: Analyste) -> dict:
+    exiger_membre(conn, r.affaire_de_preuve(preuve_id), p)
+    return {"id": r.creer_copie(preuve_id, ctx.copies, acteur=p.acteur, motif=corps.motif)}
+
+
+@api.post("/copies/{copie_id}/destruction", status_code=204)
+def detruire_copie(copie_id: UUID, corps: Motif, conn: Conn, r: Reg, p: Analyste) -> None:
+    exiger_membre(conn, r.affaire_de_copie(copie_id), p)
+    r.detruire_copie(copie_id, acteur=p.acteur, motif=corps.motif)
+
+
+@api.post("/controle")
+def controler(ctx: Ctx, conn: Conn, r: Reg, _: Controleur, complet: bool = False) -> list[dict]:
+    anomalies = r.controler(relire_originaux=complet)
+    anomalies += scelles.verifier(conn, ctx.scelles, ctx.cle_scelle.public_key())
+    return [vars(a) for a in anomalies]
+
+
+def _refuser(request: Request, erreur: ErreurRegistre) -> JSONResponse:
+    code = 409 if isinstance(erreur, ErreurIntegrite) else 400
+    return JSONResponse({"detail": str(erreur)}, code)
+
+
+def _interrompu(request: Request, erreur: ClientDisconnect) -> JSONResponse:
+    return JSONResponse({"detail": "Envoi interrompu."}, 400)
+
+
+def creer_application(ouvrir: Callable[[], Contexte]) -> FastAPI:
+    @asynccontextmanager
+    async def cycle(app: FastAPI):
+        ctx = ouvrir()
+        with ctx.pool:
+            app.state.contexte = ctx
+            app.state.receptions = {}
+            app.state.limite_depots = anyio.CapacityLimiter(2)
+            yield
+
+    app = FastAPI(title="Registre FORENSIC-X", lifespan=cycle, docs_url=None, redoc_url=None,
+                  openapi_url=None)  # fmt: skip
+    app.include_router(api)
+    app.add_exception_handler(ErreurRegistre, _refuser)
+    app.add_exception_handler(ClientDisconnect, _interrompu)
+    return app
+
+
+def contexte_environnement() -> Contexte:
+    e = os.environ
+    return Contexte(
+        pool=ConnectionPool(
+            e["FORENSICX_BASE"], min_size=1, max_size=10, open=False, kwargs={"autocommit": True}
+        ),
+        coffre=CoffreFichiers(
+            Path(e["FORENSICX_COFFRE"]), cles.lire_cle_coffre(Path(e["FORENSICX_CLE_COFFRE"]))
+        ),
+        verificateur=Verificateur.depuis_keycloak(
+            e["FORENSICX_EMETTEUR"], e["FORENSICX_CLES_EMETTEUR"]
+        ),
+        copies=Path(e["FORENSICX_COPIES"]),
+        scelles=Path(e["FORENSICX_SCELLES"]),
+        cle_scelle=cles.lire_cle_scelle(Path(e["FORENSICX_CLE_SCELLE"])),
+    )
+
+
+def application() -> FastAPI:
+    """Point d'entrée : uvicorn --factory forensicx_registre.api:application"""
+    return creer_application(contexte_environnement)
