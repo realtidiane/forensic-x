@@ -1,0 +1,25 @@
+[project]
+name = "moteur-volatility"
+version = "0.1.0"
+description = "Moteur mémoire de FORENSIC-X : lance Volatility 3 et convertit ses sorties"
+requires-python = ">=3.12"
+dependencies = ["volatility3[full]==2.28.2"]
+
+[project.scripts]
+moteur-volatility = "moteur_volatility.moteur:principal"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

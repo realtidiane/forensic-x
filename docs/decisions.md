@@ -16,3 +16,6 @@
 | 2026-12-22 | L'ouverture d'une affaire crée aussi un scellé | Sans lui, un redémarrage avant le premier dépôt déclenchait une fausse alerte |
 | 2026-12-22 | Les sauvegardes ne contiennent jamais les clés | Un support volé ne doit pas suffire à lire une preuve |
 | 2026-12-22 | `prive/` se garde en entier hors du PC, pas seulement les clés | Essai de restauration : sans le mot de passe d'administration d'origine, les comptes restaurés ne se gèrent plus |
+| 2026-12-22 | Un moteur échange par des dossiers et n'a aucun réseau, même interne | Une preuve piégée qui prend le contrôle du moteur ne trouve ni base, ni coffre, ni service à attaquer |
+| 2026-12-22 | Moteurs lancés par notre propre code plutôt que par OpenRelik au lot 1 | Un seul outil à lancer pour l'instant. OpenRelik est réévalué au lot 3, avec Hayabusa et Plaso |
+| 2026-12-22 | L'adaptateur Volatility 3 est d'abord un dossier autonome de ce dépôt | Le second dépôt ne peut être créé que par le responsable. À séparer avant toute fourniture à des tiers |

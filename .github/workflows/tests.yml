@@ -54,3 +54,13 @@ jobs:
       - if: failure()
         run: docker compose logs --tail 80
         working-directory: deploiement
+  moteur-volatility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install uv
+      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+        working-directory: moteurs/volatility
+      - run: ./tests/essai.sh
+        working-directory: moteurs/volatility
