@@ -32,7 +32,7 @@ for texte in (resultat / "constats.jsonl").read_text().splitlines():
     fin = " (deleted-realloc)" if d["entree_reutilisee"] else " (deleted)" if d["efface"] else ""
     *nom, fichier = constat["sources"]
     # Un nom NTFS sans contenu forme un constat à lui seul.
-    seul = " ($FILE_NAME)" if d["nom_cree_le"] and not nom else ""
+    seul = " ($FILE_NAME)" if not nom and "-48-" in d["entree"] else ""
     partition = str(d["partition"])
     dates = [secondes(d[x]) for x in ("lu_le", "modifie_le", "change_le", "cree_le")]
     obtenu[
