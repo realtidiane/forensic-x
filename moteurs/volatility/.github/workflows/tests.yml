@@ -1,0 +1,17 @@
+# Sert au dépôt forensic-x-volatility. Dans FORENSIC-X, GitHub ignore ce fichier et la CI fait la même chose.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  moteur:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install uv
+      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+      - run: ./tests/essai.sh
