@@ -1,0 +1,36 @@
+# Échange entre la plateforme et un moteur
+
+Version 1. Toutes les dates sont en UTC, au format ISO 8601.
+
+## Demande : `demandes/<analyse>.json`
+
+Écrite par la plateforme, renommée une fois complète.
+
+| Champ | Contenu |
+| --- | --- |
+| `version` | `1` |
+| `fichier` | Chemin de la copie de travail, relatif au dossier des copies |
+| `sha256` | Empreinte de l'original, vérifiée sur la copie avant l'analyse |
+
+## Résultat : `resultats/<analyse>/`
+
+| Fichier | Contenu |
+| --- | --- |
+| `etat.json` | `etat` : `en_cours`, `terminee`, `partielle` ou `echouee` ; `message` pour l'analyste ; `essais` |
+| `bruts/` | Sorties de l'outil, non modifiées |
+| `constats.jsonl` | Un constat par ligne, au format commun |
+| `manifeste.json` | Outil, version, commandes, durée, codes de retour, empreinte de chaque fichier produit et des symboles utilisés |
+
+`etat.json` est écrit en dernier : les autres fichiers sont complets quand l'état n'est plus
+`en_cours`. `partielle` signifie qu'une commande au moins a échoué ; `message` dit laquelle.
+
+## Constat
+
+| Champ | Contenu |
+| --- | --- |
+| `type` | `processus`, `connexion` ou `systeme` |
+| `date`, `type_date` | Date principale et sa signification, ou `null` |
+| `sources` | Fichier brut et numéro de ligne de chaque valeur, à partir de 0 |
+| `donnees` | Valeurs de l'outil, sans interprétation |
+
+Le contenu d'une preuve est hostile : ces valeurs s'affichent toujours comme du texte.
