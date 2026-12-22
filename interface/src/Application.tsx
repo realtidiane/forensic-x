@@ -98,7 +98,7 @@ export function Application({ moi }: { moi: Moi }) {
           <NouvelleAffaire apres={charger} />
         ) : page === "controle" && controleur ? (
           <Controle />
-        ) : page ? (
+        ) : /^[0-9a-f-]{36}$/.test(page) ? (
           <DossierAffaire key={page} id={page} moi={moi} apres={charger} />
         ) : (
           <p className="vide">Choisissez une affaire pour voir ses preuves et son journal.</p>

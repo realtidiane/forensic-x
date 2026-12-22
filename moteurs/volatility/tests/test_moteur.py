@@ -84,10 +84,17 @@ def test_sortie_tronquee(d, faux_vol):
     assert demander(d)["etat"] == "partielle"
 
 
-def test_symboles_absents(d, faux_vol):
+def test_capture_non_reconnue(d, faux_vol):
     faux_vol["windows.info"] = (1, "", "Unsatisfied requirement kernel.symbol_table_name")
     etat = demander(d)
-    assert etat["etat"] == "echouee" and "table de symboles" in etat["message"]
+    assert etat["etat"] == "echouee" and "pas une mémoire Windows" in etat["message"]
+
+
+def test_table_de_symboles_manquante(d, faux_vol):
+    adresse = f"http://msdl.microsoft.com/download/symbols/ntkrnlmp.pdb/{'A1' * 16}1/ntkrnlmp.pdb"
+    faux_vol["windows.info"] = (1, "", f"unable to access {adresse}\nkernel.symbol_table_name")
+    message = demander(d)["message"]
+    assert f"ajouter-symboles ntkrnlmp.pdb {'A1' * 16}-1 " in message
 
 
 def test_etat_final_definitif(d, faux_vol):

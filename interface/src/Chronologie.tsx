@@ -24,7 +24,8 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   const fausses = (["debut", "fin"] as const).filter(
     (champ) => filtres[champ].trim() && !{ debut, fin }[champ],
   );
-  const invalide = fausses.length > 0;
+  const inversees = !!debut && !!fin && debut > fin;
+  const invalide = fausses.length > 0 || inversees;
   const actifs = Object.values(filtres).some(Boolean);
 
   const filtrer = (champ: keyof typeof filtres) => (e: { target: { value: string } }) => {
@@ -68,7 +69,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
               className="date"
               placeholder="jj/mm/aaaa hh:mm"
               value={filtres[champ]}
-              aria-invalid={fausses.includes(champ)}
+              aria-invalid={inversees || fausses.includes(champ)}
               aria-describedby="format-date"
               onChange={filtrer(champ)}
             />
@@ -91,7 +92,9 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
         </label>
       </div>
       <p id="format-date" className={invalide ? "erreur" : "aide"}>
-        Dates en UTC : jj/mm/aaaa, puis l'heure si besoin. Exemple : 11/09/2020 12:10.
+        {inversees
+          ? "La date de fin précède la date de début."
+          : "Dates en UTC : jj/mm/aaaa, puis l'heure si besoin. Exemple : 11/09/2020 12:10."}
       </p>
       <Erreur message={erreur} />
       {vue && vue.total === 0 && (

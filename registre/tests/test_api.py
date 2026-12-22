@@ -203,6 +203,15 @@ def test_membre_retire(comptes, dossier):
     comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-resp", 400)
 
 
+def test_reception_refusee(comptes, dossier):
+    def refuser(code, **champs):
+        corps = RENSEIGNEMENTS | champs
+        return comptes["gard"]("POST", f"/affaires/{dossier}/receptions", code, corps)
+
+    refuser(422, lieu="a\0b")
+    assert "déjà passée" in refuser(400, conserver_jusqu_au="2020-01-01")["detail"]
+
+
 def test_reception_a_usage_unique_et_personnelle(comptes, dossier):
     comptes["resp"]("POST", f"/affaires/{dossier}/membres", 204, {"sujet": "id-autre"})
     corps = RENSEIGNEMENTS

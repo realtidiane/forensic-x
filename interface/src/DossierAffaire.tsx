@@ -285,10 +285,13 @@ function FichePreuve(props: {
       ? ["suricata", "zeek"]
       : /\.(dd|img|e01)$/i.test(p.nom)
         ? ["sleuthkit"]
-        : // .raw désigne aussi bien un disque qu'une mémoire : l'analyste choisit.
-          /\.raw$/i.test(p.nom)
-          ? ["volatility", "sleuthkit"]
-          : ["volatility"];
+        : /\.(dmp|mem|vmem|lime)$/i.test(p.nom)
+          ? ["volatility"]
+          : // Un nom sans extension, .raw ou .bin peut désigner un disque comme une mémoire :
+            // l'analyste choisit.
+            /(^[^.]+|\.(raw|bin))$/i.test(p.nom)
+            ? ["volatility", "sleuthkit"]
+            : [];
   const analyser = (copie: Copie, outil: Outil) =>
     props.demander({
       ...analysesPossibles[outil],
@@ -342,6 +345,7 @@ function FichePreuve(props: {
               </span>
               {props.copiable && (
                 <span className="boutons">
+                  {adaptees.length === 0 && <span>Aucune analyse pour ce type de fichier.</span>}
                   {adaptees.map((outil) =>
                     props.analysees.has(`${c.id} ${outil}`) ? (
                       <span key={outil} role="status">

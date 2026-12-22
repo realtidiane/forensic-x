@@ -75,6 +75,12 @@ class Registre:
         identifiant = uuid4()
         try:
             with self._conn.transaction():
+                proche = self._conn.execute(
+                    "SELECT reference FROM registre.affaire WHERE lower(reference) = lower(%s)",
+                    (reference,),
+                ).fetchone()
+                if proche:
+                    raise ErreurRegistre(f"L'affaire {proche[0]} existe déjà.")
                 self._conn.execute(
                     "INSERT INTO registre.affaire (id, reference, intitule, responsable, creee_le)"
                     " VALUES (%s,%s,%s,%s,%s)",

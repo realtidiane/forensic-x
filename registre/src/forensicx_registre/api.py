@@ -32,7 +32,11 @@ from .registre import Reception, Registre
 DELAI_RECEPTION = 15 * 60
 journal_technique = logging.getLogger("forensicx.registre")
 
-Texte = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+# PostgreSQL refuse le caractère nul.
+Texte = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=2000, pattern=r"^[^\x00]*$"),
+]
 
 
 @dataclass(frozen=True)
@@ -278,6 +282,8 @@ def preparer_reception(
 ) -> dict:
     """Première étape d'un dépôt : les renseignements. Le contenu suit dans une autre requête."""
     exiger_membre(conn, affaire_id, p)
+    if corps.conserver_jusqu_au < date.today():
+        raise ErreurRegistre("La date de fin de conservation est déjà passée.")
     champs = corps.model_dump(exclude={"sha256"})
     attente = ReceptionEnAttente(
         affaire_id, p.sujet, Reception(**champs), corps.sha256, time.monotonic() + DELAI_RECEPTION

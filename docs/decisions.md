@@ -41,3 +41,6 @@
 | 2026-12-22 | Les dates d'un volume FAT sont marquées « heure de l'ordinateur » | FAT n'enregistre pas le fuseau ; les présenter en UTC serait faux |
 | 2026-12-22 | Un fichier est dans la chronologie à sa création et à sa dernière modification ; ses autres dates sont dans sa fiche | Un fichier copié garde son ancienne date de modification : seule la création dit quand il est arrivé |
 | 2026-12-22 | Le moteur lit à part les enregistrements que Plaso écarte, et les marque « hors Plaso » | 1 678 enregistrements intacts sur 14 journaux d'essai manquaient à la chronologie, dont une attaque sur le Bureau à distance. La sortie de Plaso n'est pas modifiée |
+| 2026-12-22 | Le moteur mémoire construit l'index des tables de symboles à son premier démarrage et le garde sur le disque | L'index était perdu à chaque redémarrage : l'analyse suivante durait six minutes de plus et bloquait toutes les autres |
+| 2026-12-22 | Une table de symboles manquante s'ajoute par une commande sur le serveur, jamais depuis un moteur | Un moteur qui lit une preuve n'a aucun réseau. Le conteneur qui télécharge la table ne voit aucune preuve |
+| 2026-12-22 | Une demande qu'un moteur ne prend pas en une minute est retirée et repasse après les autres | Un moteur arrêté bloquait tous les autres. La retirer d'abord garde la règle d'une seule analyse à la fois |

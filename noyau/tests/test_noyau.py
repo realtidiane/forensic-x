@@ -4,6 +4,7 @@ import io
 import json
 import os
 import zipfile
+from uuid import uuid4
 
 import pytest
 from conftest import AFFAIRE, COPIE, SHA, constat
@@ -81,6 +82,36 @@ def test_une_analyse_a_la_fois(client, suivi, analyses, analyse, repondre):
     suivi.avancer()
     suivi.avancer()
     assert demande.exists()
+
+
+def test_moteur_arrete(client, suivi, analyses, analyse, repondre):
+    """Sa demande ne bloque pas les autres moteurs, et revient ensuite."""
+    corps = {"copie_id": str(COPIE), "outil": "hayabusa", "motif": "x"}
+    seconde = client.post("/api/analyses", json=corps).json()["id"]
+    premiere = analyses / "volatility" / "demandes" / f"{analyse}.json"
+    autre = analyses / "hayabusa" / "demandes" / f"{seconde}.json"
+    suivi.avancer()
+    os.utime(premiere, (0, 0))
+    suivi.avancer()
+    assert not premiere.exists() and not autre.exists()
+    suivi.avancer()
+    assert autre.exists() and not premiere.exists()
+    vues = {a["id"]: a for a in client.get(f"/api/analyses?affaire={AFFAIRE}").json()}
+    assert vues[analyse]["etat"] == "en_attente" and "arrêté" in vues[analyse]["message"]
+
+    os.utime(autre, (0, 0))
+    suivi.avancer()
+    suivi.avancer()
+    assert premiere.exists() and not autre.exists()
+    repondre(constat())
+    suivi.avancer()
+    vues = {a["id"]: a for a in client.get(f"/api/analyses?affaire={AFFAIRE}").json()}
+    assert (vues[analyse]["etat"], vues[analyse]["message"]) == ("terminee", "")
+
+
+def test_caractere_nul(client):
+    corps = {"copie_id": str(uuid4()), "outil": "hayabusa", "motif": "a\0b"}
+    assert client.post("/api/analyses", json=corps).status_code == 422
 
 
 def test_registre_arrete(client, suivi, analyse, repondre, registre):
