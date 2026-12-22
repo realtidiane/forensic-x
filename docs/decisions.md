@@ -45,3 +45,4 @@
 | 2026-12-22 | Une table de symboles manquante s'ajoute par une commande sur le serveur, jamais depuis un moteur | Un moteur qui lit une preuve n'a aucun réseau. Le conteneur qui télécharge la table ne voit aucune preuve |
 | 2026-12-22 | Une demande qu'un moteur ne prend pas en une minute est retirée et repasse après les autres | Un moteur arrêté bloquait tous les autres. La retirer d'abord garde la règle d'une seule analyse à la fois |
 | 2026-12-22 | Le moteur de chronologie vérifie lui-même que chaque journal est entier | Plaso rend ce qu'il a pu lire d'un journal coupé sans rien signaler : 1 162 dates au lieu de 4 432 à l'essai |
+| 2026-12-22 | Le moteur disque compare lui-même la taille annoncée par la table et les volumes à celle de l'image | The Sleuth Kit passe sans rien signaler les partitions placées après la coupure |
