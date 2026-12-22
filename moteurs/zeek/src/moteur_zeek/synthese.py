@@ -19,7 +19,7 @@ RENDUES_MAX = 10_000
 # Ports où chaque protocole est attendu : ailleurs, il est signalé.
 USUELS = {
     "http": ({80, 8000, 8008, 8080, 8888, 3128}, "HTTP"),
-    "ssl": ({443, 465, 563, 636, 853, 989, 990, 993, 995, 3269, 5061, 5223, 5228, 5229, 5230,
+    "ssl": ({443, 465, 563, 636, 853, 989, 990, 993, 995, 3269, 3389, 5061, 5223, 5228, 5229, 5230,
              8443}, "session chiffrée"),
     "ssh": ({22}, "SSH"), "rdp": ({3389}, "Bureau à distance"), "dns": ({53, 5353}, "DNS"),
     "ftp": ({21}, "FTP"), "smtp": ({25, 465, 587}, "SMTP"),
