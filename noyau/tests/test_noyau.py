@@ -58,6 +58,8 @@ def test_acces(client, analyse, repondre, suivi):
         ("GET", f"/api/analyses/{analyse}/constats?type=processus", {}),
         ("GET", f"/api/analyses/{analyse}/alertes", {}),
         ("GET", f"/api/chronologie?affaire={AFFAIRE}", {}),
+        ("GET", f"/api/liens?affaire={AFFAIRE}", {}),
+        ("GET", f"/api/liens/constats?affaire={AFFAIRE}&genre=adresse&valeur=1.1.1.1", {}),
         ("POST", "/api/analyses", {"json": corps}),
         ("POST", f"/api/analyses/{analyse}/annulation", {"json": {"motif": "x"}}),
         ("POST", "/api/exports", {"json": {"affaire_id": str(AFFAIRE), "motif": "x"}}),
@@ -392,6 +394,7 @@ def test_export(client, suivi, analyse, repondre, registre, analyses):
     racine = "analyses/001-volatility-m.raw"
     assert set(archive.namelist()) == {
         "LISEZ-MOI.txt", "affaire.json", "journal.json", "journal.csv", "analyses.json",
+        "liens.json",
         f"{racine}/manifeste.json", f"{racine}/processus.csv", f"{racine}/connexion.csv",
         "EMPREINTES.sha256",
     }  # fmt: skip

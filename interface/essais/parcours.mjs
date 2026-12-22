@@ -401,7 +401,7 @@ try {
     for (const [vue, lu] of [["Programmes (1)", "UserAssist, compte Awa, 3 fois"],
       ["Démarrages (1)", "copie.exe"], ["Services (1)", "automatique"],
       ["Comptes (1)", "Administrateur"], ["Clés USB (1)", "Clé d'essai"],
-      ["Saisies (1)", "10.0.0.5"], ["Réglages (1)", "Windows fictif"]]) {
+      ["Saisies (1)", "10.0.0.5"], ["Réglages (2)", "Windows fictif"]]) {
       await fatou.getByRole("button", { name: vue }).click();
       await fatou.getByRole("region", { name: "Tableau des résultats" }).getByText(lu).first().waitFor();
       await photo(fatou, `poste-registre-${vue.split(" ")[0].toLowerCase()}`, false);
@@ -416,6 +416,32 @@ try {
     await ligne("extrait-", "Hayabusa").waitFor({ timeout: 300_000 });
     await ligne("extrait-", "Plaso").waitFor({ timeout: 300_000 });
     etape("journaux du disque analysés");
+
+    // Le disque et ses journaux nomment la même machine : un avis, puis l'avis contraire.
+    await fatou.getByRole("tab", { name: "Liens" }).click();
+    const lien = fatou.getByRole("listitem", { name: "Machine PC01" });
+    await lien.waitFor({ timeout: 60_000 });
+    await lien.getByText("Ces preuves viennent toutes du même disque.").waitFor();
+    await lien.getByRole("button", { name: "Voir les constats" }).click();
+    await lien.getByRole("region", { name: "Constats de PC01" }).getByText("Nom de l'ordinateur").waitFor();
+    await photo(fatou, "liens", false);
+    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    await fatou.getByLabel("Seulement l'incident").check();
+    await fatou.getByText("Confirmez d'abord des liens dans l'onglet Liens.").waitFor();
+    await fatou.getByRole("tab", { name: "Liens" }).click();
+    await lien.getByRole("button", { name: "Confirmer le lien" }).click();
+    await motif(fatou, "Confirmer le lien", "Nom lu aux deux endroits");
+    await lien.getByText("Lien confirmé").waitFor();
+    await photo(fatou, "lien-confirme", false);
+    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    await fatou.getByLabel("Seulement l'incident").check();
+    await fatou.getByRole("region", { name: "Tableau chronologique" }).getByText("PC01").first().waitFor();
+    await photo(fatou, "incident", false);
+    await fatou.getByRole("tab", { name: "Liens" }).click();
+    await lien.getByRole("button", { name: "Rejeter le lien" }).click();
+    await motif(fatou, "Rejeter le lien", "Un autre poste porte ce nom");
+    await lien.getByText("Lien rejeté").waitFor();
+    etape("liens confirmés et rejetés");
 
     // Une horloge déclarée en avance d'une heure : le disque la transmet à ses journaux.
     await fatou.getByRole("tab", { name: "Preuves" }).click();
@@ -435,6 +461,8 @@ try {
     await fatou.getByRole("tab", { name: "Journal" }).click();
     await fatou.getByText("Horloge en avance de 1 h, auparavant à l'heure").waitFor();
     await fatou.getByText("Extraite de poste-windows.dd").waitFor();
+    for (const avis of ["Lien confirmé", "Lien rejeté"])
+      await fatou.getByRole("listitem").filter({ hasText: avis }).getByText("PC01").waitFor();
   }
 
   await moussa.getByRole("link", { name: "Contrôler le registre" }).click();

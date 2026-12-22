@@ -53,6 +53,8 @@ const actions: Record<string, string> = {
   analyse_demandee: "Analyse demandée",
   annulation_demandee: "Annulation demandée",
   analyse_finie: "Analyse finie",
+  lien_confirme: "Lien confirmé",
+  lien_rejete: "Lien rejeté",
   incident_empreinte: "Incident : empreinte différente",
   incident_integrite: "Incident : original altéré",
 };

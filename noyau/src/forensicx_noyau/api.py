@@ -21,7 +21,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import AwareDatetime, BaseModel, StringConstraints
 from starlette.background import BackgroundTask
 
-from . import export
+from . import export, liens
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
 from .suivi import Suivi
@@ -50,12 +50,16 @@ FILTRES_ALERTES = (
     " AND (%(regle)s::text IS NULL OR donnees->>'regle' = %(regle)s)"
 )
 MACHINES_MAX = 1000
+CONSTATS_PAR_LIEN = 50
 # Les journaux que le moteur disque sort d'une image.
 ARCHIVE_JOURNAUX = "bruts/journaux-windows.zip"
 # Une date fausse peut toucher les limites du calendrier : la correction ne les dépasse pas.
 DATE_CORRIGEE = (
     "CASE WHEN h.avance IS NULL THEN date ELSE least(greatest(date - make_interval("
     "secs => h.avance), '0001-01-02Z'), '9999-12-30Z') END"
+)
+DANS_LES_LIENS = (
+    "(analyse_id, numero) IN (SELECT * FROM unnest(%(analyses)s::uuid[], %(numeros)s::int[]))"
 )
 # PostgreSQL refuse le caractère nul.
 Motif = Annotated[
@@ -273,12 +277,21 @@ def chronologie(
     affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn,
     debut: AwareDatetime | None = None, fin: AwareDatetime | None = None,
     outil: Outil | None = None,
-    recherche: Recherche = "", page: int = 0,
+    recherche: Recherche = "", page: int = 0, incident: bool = False,
 ) -> dict:  # fmt: skip
     """Les constats datés de toutes les analyses d'une affaire, du plus ancien au plus récent.
 
-    `date` tient compte de l'horloge déclarée pour chaque preuve, `date_origine` jamais."""
-    preuves = ctx.registre.verifier_acces(affaire, acces)["preuves"]
+    `date` tient compte de l'horloge déclarée pour chaque preuve, `date_origine` jamais.
+    `incident` ne garde que les constats des liens confirmés."""
+    if incident:
+        fiche, journal = ctx.registre.lire_affaire(affaire, acces)
+        choisis = [
+            x for x in liens.rapprocher(conn, fiche, journal)
+            if x["avis"] and x["avis"]["decision"] == "confirme"
+        ]  # fmt: skip
+    else:
+        fiche, choisis = ctx.registre.verifier_acces(affaire, acces), []
+    preuves = fiche["preuves"]
     avances = {p["id"]: p["avance_s"] for p in preuves if p.get("avance_s")}
     # Sans correction, la base suit son index au lieu de tout trier.
     corrigee = DATE_CORRIGEE if avances else "date"
@@ -291,6 +304,8 @@ def chronologie(
         f" AND (%(debut)s::timestamptz IS NULL OR {corrigee} >= %(debut)s)"
         f" AND (%(fin)s::timestamptz IS NULL OR {corrigee} < %(fin)s)"
     )
+    if incident:
+        conditions += f" AND {DANS_LES_LIENS}"
     filtre = (
         " FROM noyau.constat JOIN noyau.analyse a ON a.id = analyse_id"
         " LEFT JOIN unnest(%(preuves)s::uuid[], %(avances)s::bigint[]) AS h (preuve, avance)"
@@ -300,6 +315,7 @@ def chronologie(
     champs = {"affaire": affaire, "outil": outil, "debut": debut, "fin": fin}
     champs |= _page(recherche, page)
     champs |= {"preuves": list(avances), "avances": list(avances.values())}
+    champs |= dict(zip(("analyses", "numeros"), liens.constats_des_liens(choisis), strict=True))
     total, premier, dernier = conn.execute(
         f"SELECT count(*), min({corrigee}), max({corrigee}){filtre}", champs
     ).fetchone()
@@ -313,6 +329,91 @@ def chronologie(
         "total": total, "premier": premier, "dernier": dernier, "par_page": PAR_PAGE,
         "constats": lignes.fetchall(),
     }  # fmt: skip
+
+
+GenreLien = Literal["adresse", "domaine", "programme", "empreinte", "compte", "machine"]
+Avis = Literal["confirme", "rejete", "aucun"]
+
+
+@api.get("/liens")
+def lister_liens(
+    affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn,
+    genre: GenreLien | None = None, avis: Avis | None = None,
+    recherche: Recherche = "", tous: bool = False, page: int = 0,
+) -> dict:  # fmt: skip
+    """Les liens proposés entre les preuves ; `tous` y ajoute les simples éléments communs.
+
+    Un lien qui a reçu un avis est toujours montré."""
+    fiche, journal = ctx.registre.lire_affaire(affaire, acces)
+    trouves = liens.rapprocher(conn, fiche, journal)
+    texte = recherche.strip().lower()
+    vus = [
+        x for x in trouves
+        if (tous or x["propose"] or x["avis"])
+        and (genre is None or x["genre"] == genre)
+        and (avis is None or (x["avis"]["decision"] if x["avis"] else "aucun") == avis)
+        and texte in x["valeur"].lower()
+    ]  # fmt: skip
+    debut = max(page, 0) * PAR_PAGE
+    return {
+        "a_relever": liens.a_relever(conn, affaire),
+        "proposes": sum(x["propose"] for x in trouves), "communs": len(trouves),
+        "confirmes": sum(bool(x["avis"]) and x["avis"]["decision"] == "confirme" for x in trouves),
+        "total": len(vus), "par_page": PAR_PAGE,
+        "liens": [
+            x | {"sources": [{k: v for k, v in s.items() if k != "numeros"} for s in x["sources"]]}
+            for x in vus[debut : debut + PAR_PAGE]
+        ],
+    }  # fmt: skip
+
+
+def _trouver_lien(conn, fiche: dict, journal: list[dict], genre: str, valeur: str) -> dict:
+    for x in liens.rapprocher(conn, fiche, journal):
+        if (x["genre"], x["valeur"]) == (genre, valeur):
+            return x
+    raise HTTPException(404, "Ce lien n'existe plus : une analyse a changé. Rechargez les liens.")
+
+
+@api.get("/liens/constats")
+def constats_du_lien(
+    affaire: UUID, genre: GenreLien, valeur: Filtre, acces: Jeton, ctx: Ctx, conn: Conn
+) -> list[dict]:
+    """Les premiers constats de chaque source d'un lien, ceux qui l'appuient d'abord."""
+    fiche, journal = ctx.registre.lire_affaire(affaire, acces)
+    lien = _trouver_lien(conn, fiche, journal, genre, valeur or "")
+    avances = {p["id"]: p["avance_s"] for p in fiche["preuves"] if p.get("avance_s")}
+    vus = []
+    for source in lien["sources"]:
+        avance = avances.get(str(source["preuve_id"]))
+        vus += conn.cursor(row_factory=dict_row).execute(
+            f"SELECT analyse_id, %(preuve)s::uuid AS preuve_id, %(outil)s AS outil, numero, type,"  # noqa: S608
+            f" {DATE_CORRIGEE} AS date, date AS date_origine, type_date, sources, donnees"
+            " FROM noyau.constat, (SELECT %(avance)s::bigint AS avance) h"
+            " WHERE analyse_id = %(analyse)s AND numero = ANY(%(numeros)s) ORDER BY 6, numero",
+            {"preuve": source["preuve_id"], "outil": source["outil"], "avance": avance,
+             "analyse": source["analyse_id"], "numeros": source["numeros"][:CONSTATS_PAR_LIEN]},
+        ).fetchall()  # fmt: skip
+    return vus
+
+
+class NouvelAvis(BaseModel):
+    affaire_id: UUID
+    genre: GenreLien
+    valeur: Annotated[str, StringConstraints(min_length=1, max_length=300)]
+    sha256: Annotated[str, StringConstraints(pattern="^[0-9a-f]{64}$")]
+    decision: Literal["confirme", "rejete"]
+    motif: Motif
+
+
+@api.post("/liens/avis", status_code=204)
+def donner_avis(corps: NouvelAvis, acces: Jeton, ctx: Ctx, conn: Conn) -> None:
+    fiche, journal = ctx.registre.lire_affaire(corps.affaire_id, acces)
+    lien = _trouver_lien(conn, fiche, journal, corps.genre, corps.valeur)
+    if lien["sha256"] != corps.sha256:
+        raise HTTPException(409, "Ce lien vient de changer. Relisez-le avant de donner un avis.")
+    ctx.registre.inscrire_avis(
+        corps.affaire_id, corps.model_dump(mode="json", exclude={"affaire_id"}), acces
+    )
 
 
 class NouvelExport(BaseModel):

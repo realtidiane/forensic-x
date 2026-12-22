@@ -129,6 +129,21 @@ class Registre:
                 affaire_id=affaire_id, details={"sha256": sha256},
             )  # fmt: skip
 
+    def donner_avis(
+        self, affaire_id: UUID, *, acteur: str, motif: str, confirme: bool, genre: str,
+        valeur: str, sha256: str,
+    ) -> None:  # fmt: skip
+        """Avis d'un analyste sur un lien entre preuves. Le dernier compte, tous restent lisibles.
+
+        L'empreinte dit sur quel état du lien il porte."""
+        with self._conn.transaction():
+            self._affaire_ouverte(affaire_id)
+            journal.ajouter(
+                self._conn, acteur=acteur, motif=motif, affaire_id=affaire_id,
+                action="lien_confirme" if confirme else "lien_rejete",
+                details={"genre": genre, "valeur": valeur, "sha256": sha256},
+            )  # fmt: skip
+
     def deposer(
         self,
         affaire_id: UUID,

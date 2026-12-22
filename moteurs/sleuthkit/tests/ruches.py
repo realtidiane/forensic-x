@@ -143,6 +143,10 @@ def poste(dossier: Path) -> None:
             arbre(r"ControlSet001\Services\Copie", {
                 "ImagePath": (SZ, texte(copie)), "Start": (DWORD, b"\2\0\0\0"),
             }),
+            # Le nom qu'écrivent aussi les journaux publics rangés sur ce disque.
+            arbre(r"ControlSet001\Control\ComputerName\ComputerName", {
+                "ComputerName": (SZ, texte("PC01")),
+            }),
             arbre(usb, {"FriendlyName": (SZ, texte("Clé d'essai"))}),
             arbre(usb + r"\Properties\{83da6326-97a6-4088-9453-a1923f573b29}\0066", {
                 "": (BINAIRE, lance),

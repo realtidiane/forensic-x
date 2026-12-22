@@ -13,7 +13,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 
-from . import resultats
+from . import elements, liens, resultats
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide
 
@@ -62,6 +62,14 @@ class Suivi:
                 "SELECT * FROM noyau.analyse WHERE finie_le IS NOT NULL AND fin_inscrite_le IS NULL"
             ).fetchall():
                 self._inscrire(conn, a)
+            # Après une mise à jour, les analyses déjà faites sont relues, une à chaque passage.
+            a = curseur.execute(
+                "SELECT id FROM noyau.analyse WHERE etat IN ('terminee', 'partielle')"
+                " AND elements_version <> %s ORDER BY finie_le DESC LIMIT 1",
+                (elements.VERSION,),
+            ).fetchone()
+        if a:
+            liens.relever_analyse(self._pool, a["id"])
 
     def _annuler(self, conn: psycopg.Connection, a: dict) -> None:
         """Arrête le moteur s'il travaille. Un résultat arrivé entre-temps n'est pas importé."""

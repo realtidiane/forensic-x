@@ -11,6 +11,28 @@ Transmet les demandes d'analyse aux moteurs et garde leurs constats dans sa prop
 
 Le noyau ne voit ni le coffre, ni les copies de travail, ni les clés.
 
+## Liens entre preuves
+
+Après chaque analyse, `elements.py` relève dans les constats les adresses, domaines, programmes,
+empreintes, comptes et noms de machine. `liens.py` rapproche les preuves d'une affaire qui en ont en
+commun.
+
+| Élément | Point d'appui exigé pour proposer un lien |
+| --- | --- |
+| Adresse IP | Adresse d'Internet, citée par une alerte grave, ou même connexion dans deux preuves |
+| Domaine | Source d'un téléchargement, ou cité par une alerte grave |
+| Programme | Téléchargé, relié à Internet, injecté, dans un dossier inhabituel, ou cité par une alerte grave |
+| Empreinte | Aucun : le contenu est le même |
+| Compte | Cité par une alerte grave |
+| Machine | Nommée par son propre registre ou par ses échanges sur le réseau |
+
+- Deux outils sur la même preuve ne se confirment pas : ils lisent les mêmes octets.
+- Un lien n'a pas de note. Il montre ses points d'appui, ce qui le fragilise et ses constats.
+- L'avis d'un analyste n'existe que dans le journal du registre, avec l'empreinte du lien. Si le lien
+  change ensuite, l'écran demande de le relire.
+- Quand la lecture change, augmenter `VERSION` dans `elements.py` : les analyses déjà faites sont
+  relues seules. Quand une règle change, augmenter `VERSION_REGLES` dans `liens.py`.
+
 ## Essais
 
     uv sync

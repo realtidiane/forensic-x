@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Analyses, nommerEtat, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
 import { Chronologie } from "./Chronologie";
+import { Liens } from "./Liens";
 import {
   Champ,
   type DemandeMotif,
@@ -15,8 +16,10 @@ import {
   type Analyse,
   appeler,
   type Copie,
+  type Decision,
   type Entree,
   envoyer,
+  type Lien,
   type Moi,
   type Personne,
   type Preuve,
@@ -63,7 +66,7 @@ const analysesPossibles = {
 };
 type Outil = keyof typeof analysesPossibles;
 
-type Onglet = "preuves" | "analyses" | "chronologie" | "journal" | "acces";
+type Onglet = "preuves" | "analyses" | "liens" | "chronologie" | "journal" | "acces";
 type Agir = (action: () => Promise<unknown>, succes: string) => Promise<void>;
 
 interface Proprietes {
@@ -157,6 +160,27 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
         }, "Journaux déposés dans l'affaire. Leurs deux analyses sont demandées."),
     });
 
+  const donnerAvis = (lien: Lien, decision: Decision) =>
+    setDemande({
+      question: `${decision === "confirme" ? "Confirmer" : "Rejeter"} le lien « ${lien.valeur} » ?`,
+      consequence:
+        "Votre avis et son motif sont inscrits au journal. Vous pourrez en donner un autre : le dernier compte, et tous restent lisibles.",
+      bouton: decision === "confirme" ? "Confirmer le lien" : "Rejeter le lien",
+      suite: (motif) =>
+        void agir(
+          () =>
+            appeler("POST", "/liens/avis", {
+              affaire_id: id,
+              genre: lien.genre,
+              valeur: lien.valeur,
+              sha256: lien.sha256,
+              decision,
+              motif,
+            }),
+          "Avis inscrit au journal.",
+        ),
+    });
+
   const exporter = () =>
     setDemande({
       question: "Exporter l'affaire ?",
@@ -205,6 +229,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
           [
             ["preuves", "Preuves"],
             ["analyses", "Analyses"],
+            ["liens", "Liens"],
             ["chronologie", "Chronologie"],
             ["journal", "Journal"],
             ["acces", "Accès"],
@@ -288,6 +313,14 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
           erreur={suivi.erreur}
           annuler={peut("analyste") ? annuler : undefined}
           analyserJournaux={peut("analyste") ? analyserJournaux : undefined}
+        />
+      )}
+      {onglet === "liens" && (
+        <Liens
+          affaire={id}
+          preuves={affaire.preuves}
+          version={affaire}
+          donner={peut("analyste") ? donnerAvis : undefined}
         />
       )}
       {onglet === "chronologie" && <Chronologie affaire={id} preuves={affaire.preuves} />}
@@ -600,6 +633,7 @@ function Depot(props: {
 /** Ce que l'entrée concerne : une personne, une preuve, ou un fichier refusé. */
 function objet(e: Entree, preuves: Map<string, string>): string | undefined {
   if (e.preuve_id) return preuves.get(e.preuve_id);
+  if (e.action.startsWith("lien_")) return String(e.details.valeur);
   if (e.action.startsWith("membre_")) return `${e.details.nom} (${e.details.identifiant})`;
   if (e.action === "incident_empreinte") return String(e.details.nom);
 }

@@ -51,3 +51,19 @@ UPDATE noyau.analyse a SET constats = (
     SELECT jsonb_object_agg(type, n)
     FROM (SELECT type, count(*) AS n FROM noyau.constat WHERE analyse_id = a.id GROUP BY type) t
 ) WHERE constats IS NULL AND etat IN ('terminee', 'partielle');
+
+-- Ce qui peut se retrouver dans une autre preuve, relevé dans les constats de chaque analyse.
+-- Tout se recalcule à partir des constats : `elements_version` dit avec quelle lecture.
+ALTER TABLE noyau.analyse ADD COLUMN IF NOT EXISTS elements_version integer NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS noyau.element (
+    analyse_id uuid NOT NULL REFERENCES noyau.analyse,
+    genre text NOT NULL,
+    valeur text NOT NULL,
+    nombre integer NOT NULL,
+    premiere timestamptz,
+    derniere timestamptz,
+    appuis text[] NOT NULL,
+    -- Les premiers constats, ceux qui portent un point d'appui d'abord.
+    numeros integer[] NOT NULL,
+    PRIMARY KEY (analyse_id, genre, valeur)
+);

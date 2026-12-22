@@ -78,6 +78,7 @@ FIN
 python3 -I - "$poste/constats.jsonl" <<'FIN'
 import json, sys
 lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+reglages = {c["donnees"]["nom"]: c["donnees"]["valeur"] for c in lus if c["type"] == "reglage_windows"}
 lus = {c["type"]: (c["date"], c["donnees"]) for c in lus}
 _, tache = lus["tache_planifiee"]
 assert (tache["nom"], tache["arguments"]) == ("Copie du soir", "-tout"), tache
@@ -98,7 +99,7 @@ date, compte = lus["compte_windows"]
 assert (compte["nom"], compte["administrateur"], compte["derniere_connexion"][:19]) == ("awa", True, quand)
 assert lus["peripherique_usb"][0][:19] == quand
 assert lus["saisie_windows"][1]["valeur"] == r"\\10.0.0.5\c$"
-assert lus["reglage_windows"][1]["valeur"] == "Windows fictif"
+assert (reglages["Version de Windows"], reglages["Nom de l'ordinateur"]) == ("Windows fictif", "PC01")
 print("Registre de Windows lu : sept sortes de faits.")
 FIN
 # La base d'Internet Explorer que le projet Plaso publie pour ses propres essais.

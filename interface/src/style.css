@@ -149,6 +149,16 @@ td small { display: block; white-space: normal; overflow-wrap: anywhere; color: 
 .systeme > div { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--trait); }
 .systeme dt { color: var(--encre-douce); }
 .systeme dd { overflow-wrap: anywhere; }
+input[type="checkbox"] { width: auto; }
+.liens { margin-top: 0.75rem; }
+.liens > li { padding: 1.25rem 0; border-top: 1px solid var(--trait); }
+.liens h2 { overflow-wrap: anywhere; }
+.liens h3 { margin: 0; font-size: 1rem; }
+.balance { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 2rem; margin: 0.75rem 0; }
+.balance ul { list-style: disc; padding-left: 1.1rem; }
+.balance li::marker { color: var(--encre-douce); }
+.avis-rejete { margin: 0.75rem 0; padding: 0.6rem 0.9rem; border-left: 4px solid var(--encre-douce); background: var(--fond); }
+.constats { max-height: 26rem; overflow-y: auto; }
 .pied { margin-top: 1.5rem; }
 
 /* Journal : le trait continu montre que chaque entrée dépend de la précédente. */
@@ -175,7 +185,7 @@ td small { display: block; white-space: normal; overflow-wrap: anywhere; color: 
   .analyses .suite { justify-items: start; }
   .copies li { flex-direction: column; align-items: start; }
   .systeme > div { grid-template-columns: 1fr; gap: 0; }
-  .paire { grid-template-columns: 1fr; }
+  .paire, .balance { grid-template-columns: 1fr; }
   .duree { grid-template-columns: 1fr 1fr; }
   .empreinte { grid-template-columns: repeat(2, max-content); }
   .chaine li { grid-template-columns: 1fr; gap: 0; }

@@ -72,3 +72,7 @@
 | 2026-12-22 | Le moteur disque lit lui-même le registre de Windows, avec `libregf` | Programmes lancés, démarrages automatiques, services, comptes et clés USB n'étaient visibles nulle part. Même bibliothèque que Plaso, licence LGPL, livrée compilée |
 | 2026-12-22 | Les ruches du registre ne sont pas gardées, seulement les clés lues, en texte | Celle des comptes contient les empreintes des mots de passe : une archive de sorties ou un export les aurait répandues |
 | 2026-12-22 | Les derniers changements d'une ruche sont repris de ses journaux par notre code | `libregf` ne le fait pas. Sans cela, un disque saisi machine allumée perdrait ses minutes les plus récentes, sans le dire |
+| 2026-12-22 | Un lien exige deux preuves différentes et un point d'appui ; il n'a pas de note | Le dossier refuse un score opaque. Sans point d'appui, tous les programmes de Windows seraient des liens |
+| 2026-12-22 | Les règles de corrélation sont dans le code, pas dans une table modifiable | Écart avec le dossier. Une règle changée à l'écran changerait des liens déjà jugés ; ici, chaque changement est relu, daté et versionné |
+| 2026-12-22 | L'avis sur un lien n'existe que dans le journal, avec l'empreinte du lien | Il ne s'efface pas, et on sait sur quoi il portait. Même choix que pour l'horloge |
+| 2026-12-22 | Un nom de processus coupé par Windows est complété si un seul programme de l'affaire convient | La mémoire n'en garde que 14 caractères : `coreupdater.ex` n'aurait jamais rejoint son fichier. Le lien le signale |
