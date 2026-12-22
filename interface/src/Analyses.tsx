@@ -444,6 +444,9 @@ export const Evenement = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>
     {texte(d.source)}, événement {texte(d.evenement)}
     {d.recupere === true && <small className="signal">Récupéré d'une zone libérée du journal</small>}
+    {texte(d.lecture) && (
+      <small className="signal">Lu {texte(d.lecture)}, qui ne sait pas lire cet enregistrement</small>
+    )}
     {texte(d.resume) && <small>{texte(d.resume)}</small>}
     <code>{texte(d.valeurs)}</code>
   </>

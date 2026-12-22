@@ -40,3 +40,4 @@
 | 2026-12-22 | Images brutes et E01 en un morceau ; ni VMDK ni VHD | Un disque VMDK peut désigner d'autres fichiers à ouvrir, donc la copie d'une autre affaire |
 | 2026-12-22 | Les dates d'un volume FAT sont marquées « heure de l'ordinateur » | FAT n'enregistre pas le fuseau ; les présenter en UTC serait faux |
 | 2026-12-22 | Un fichier est dans la chronologie à sa création et à sa dernière modification ; ses autres dates sont dans sa fiche | Un fichier copié garde son ancienne date de modification : seule la création dit quand il est arrivé |
+| 2026-12-22 | Le moteur lit à part les enregistrements que Plaso écarte, et les marque « hors Plaso » | 1 678 enregistrements intacts sur 14 journaux d'essai manquaient à la chronologie, dont une attaque sur le Bureau à distance. La sortie de Plaso n'est pas modifiée |

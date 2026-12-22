@@ -13,7 +13,8 @@ IDENTIFIANT = str(uuid.uuid4())
 FAUX = {
     "log2timeline": 'echo x > chronologie.plaso; exit "$(cat "$ici/code")"',
     "pinfo": 'cat "$ici/compteurs"',
-    "python": 'cp "$ici/reponse" chronologie.jsonl',
+    "python": 'case "$2" in *psort) cp "$ici/reponse" chronologie.jsonl ;;'
+    ' *) cat "$ici/complements" ;; esac',
 }
 
 
@@ -39,12 +40,16 @@ def analyser(tmp_path):
     for dossier in vars(d).values():
         dossier.mkdir()
 
-    def _analyser(*evenements, illisibles=0, code=0, limite=100):
+    def _analyser(*evenements, illisibles=0, complements=(), code=0, limite=100):
+        (outils / "complements").write_text("".join(json.dumps(c) + "\n" for c in complements))
         (outils / "code").write_text(str(code))
         (outils / "reponse").write_text("".join(json.dumps(e) + "\n" for e in evenements))
         compteurs = {"parsers": {"total": len(evenements)} if evenements else {}}
         if illisibles:
             compteurs["warnings_by_parser"] = {"winevtx": illisibles}
+            compteurs["warnings_by_path_spec"] = {
+                "type: OS, location: /copies/logs.zip\ntype: ZIP, location: /Logs/RDP.evtx\n": 3
+            }
         (outils / "compteurs").write_text(json.dumps({"storage_counters": compteurs}))
         (d.copies / "logs.zip").write_bytes(b"x")
         demande = {
@@ -101,6 +106,49 @@ def test_incomplet(analyser):
     etat, constats = analyser(evenement(), illisibles=3)
     assert etat["etat"] == "partielle" and "3 enregistrements illisibles" in etat["message"]
     assert len(constats) == 1
+
+    assert "Logs/RDP.evtx" in etat["message"]
+
+
+XML = """<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event"><System>
+<Provider Name="RdpCoreTS"/><EventID>131</EventID><Level>4</Level>
+<TimeCreated SystemTime="2021-12-16T10:19:07.348731900Z"/><EventRecordID>40253</EventRecordID>
+<Computer>mssql01</Computer><Security UserID="S-1-5-20"/></System>
+<EventData><Data Name="ConnType">TCP</Data><Data Name="ClientIP">10.23.123.11</Data></EventData>
+</Event>"""
+
+
+def complement(xml=XML, ecrit_le="2021-12-16T10:19:07.900000"):
+    return {"journal": "Logs/RDP.evtx", "rang": 3, "ecrit_le": ecrit_le, "xml": xml}
+
+
+def test_enregistrement_lu_a_part(analyser):
+    etat, (ajoute, _) = analyser(evenement(), illisibles=1, complements=[complement()])
+    assert etat["etat"] == "terminee" and "hors Plaso" in etat["message"]
+    assert ajoute == {
+        "type": "evenement", "date": "2021-12-16T10:19:07.348731+00:00", "type_date": "creation",
+        "sources": [{"fichier": "bruts/complements.jsonl", "ligne": 0}],
+        "donnees": {
+            "source": "RdpCoreTS", "evenement": 131, "enregistrement": 40253,
+            "ordinateur": "mssql01", "utilisateur": "S-1-5-20", "journal": "Logs/RDP.evtx",
+            "resume": "", "valeurs": "TCP\n10.23.123.11", "recupere": False,
+            "lecture": "hors Plaso",
+        },
+    }  # fmt: skip
+
+
+def test_date_d_ecriture_eloignee(analyser):
+    tard = complement(ecrit_le="2021-12-17T00:00:00")
+    _, constats = analyser(evenement(), illisibles=1, complements=[tard])
+    assert [c["type_date"] for c in constats[:2]] == ["creation", "ecriture"]
+
+
+@pytest.mark.parametrize("xml", [None, "", "<Event", "<a/>"])
+def test_complement_illisible(analyser, xml):
+    lignes = [complement(), complement(xml)]
+    etat, constats = analyser(evenement(), illisibles=2, complements=lignes)
+    assert etat["etat"] == "partielle" and len(constats) == 2
+    assert "1 enregistrements illisibles" in etat["message"]
 
 
 def test_limite(analyser):

@@ -39,7 +39,8 @@ Une `alerte` porte dans `donnees` : `gravite` (`critical`, `high`, `medium` ou `
 `null` : une règle qui réunit plusieurs événements n'a pas de numéro d'enregistrement.
 
 Un `evenement` porte dans `donnees` : `source`, `evenement`, `enregistrement`, `ordinateur`,
-`utilisateur` (SID), `journal`, `resume`, `valeurs` et `recupere`. `type_date` vaut `creation` ou
+`utilisateur` (SID), `journal`, `resume`, `valeurs` et `recupere`. `lecture` vaut `hors Plaso` si le
+moteur a lu lui-même un enregistrement que Plaso écarte ; il est alors sans `resume`. `type_date` vaut `creation` ou
 `ecriture`.
 
 Une `alerte` de Suricata a les mêmes champs communs (`gravite`, `regle`, `id_regle`,

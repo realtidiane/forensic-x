@@ -11,7 +11,9 @@ Lance Plaso sur des journaux Windows et rend chaque événement daté au
   sont à moins d'une seconde, la chronologie n'en garde qu'une. Un écart plus grand est montré : il
   peut révéler une horloge modifiée, ou un poste lent.
 - « Récupéré » signifie que l'événement vient d'une zone libérée du journal.
-- Des enregistrements illisibles rendent l'analyse « incomplète ».
+- Plaso écarte un enregistrement dont le numéro ou le niveau est écrit en texte : 1 678 sur les
+  599 journaux d'essai, tous intacts. Le moteur les lit à part et les marque « hors Plaso ».
+- Des enregistrements qui restent illisibles rendent l'analyse « incomplète ».
 - Tout reste dans `bruts/`, y compris `chronologie.plaso`, que Timesketch sait lire.
 
 ## Deux défauts de Plaso contournés
