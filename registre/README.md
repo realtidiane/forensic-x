@@ -37,8 +37,13 @@ et jamais sur le support qui contient les scellés.
 
 ## Tests
 
-Il faut un serveur PostgreSQL 16 de test, où créer des bases, ainsi que `pg_dump` et `pg_restore`.
+Il faut un serveur PostgreSQL 16 ou 18 de test, où créer des bases, ainsi que `pg_dump` et `pg_restore`.
 
     export FORENSICX_TEST_BASE="postgresql://postgres:test@localhost:5432/postgres"
     uv sync
     uv run pytest
+
+Sans rien installer d'autre que Docker, dans un conteneur Ubuntu 26.04 coupé du réseau :
+
+    docker build -f Dockerfile.tests -t forensicx-registre-tests .
+    docker run --rm --network none forensicx-registre-tests

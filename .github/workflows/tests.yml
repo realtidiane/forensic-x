@@ -30,3 +30,11 @@ jobs:
         working-directory: registre
       - run: uv run pytest -q
         working-directory: registre
+  registre-ubuntu-26-04:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f Dockerfile.tests -t forensicx-registre-tests .
+        working-directory: registre
+      - run: docker run --rm --network none forensicx-registre-tests
