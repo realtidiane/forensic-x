@@ -1,16 +1,18 @@
 """Moteur disque : liste les partitions et les fichiers d'une image avec The Sleuth Kit."""
 
+import json
 import re
 import subprocess
+import sys
 from collections import Counter
 from collections.abc import Iterator
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from importlib.metadata import version
 from itertools import chain, islice
 from pathlib import Path
 
-from . import changements, registre, traces
+from . import changements, empreintes, registre, traces
 from .echange import Bilan, Echec, lancer, servir
 from .journaux import ARCHIVE, Extraction, extraire
 from .morceaux import preparer
@@ -254,6 +256,25 @@ def garder_changements(
             yield constat
 
 
+@dataclass(frozen=True)
+class Empreintes:
+    """Par partition et entrée : la ligne de la sortie brute et l'empreinte du programme."""
+
+    lues: dict[tuple[int, str], tuple[int, str]] = field(default_factory=dict)
+    illisibles: int = 0
+    # Laissés de côté : trop nombreux, ou plus assez de temps.
+    restants: int = 0
+
+    def joindre(self, constats: Iterator[dict]) -> Iterator[dict]:
+        for constat in constats:
+            d = constat["donnees"]
+            if trouvee := self.lues.get((d["partition"], d["entree"])):
+                numero, d["sha256"] = trouvee
+                source = {"fichier": f"bruts/{empreintes.SORTIE}", "ligne": numero}
+                constat["sources"].append(source)
+            yield constat
+
+
 def _partition(numero: int | None, p: Partition, volume: Volume | None) -> dict:
     source = (
         {"fichier": "bruts/partitions.txt", "ligne": numero}
@@ -349,6 +370,35 @@ class SleuthKit:
             registre.lire(fichiers(), copier, bruts, travail),
         )
 
+    def _identifier(
+        self, copie: Path, bruts: Path, volumes: list[Volume], executions: list[dict]
+    ) -> Empreintes:
+        fichiers = chain.from_iterable(lire_fichiers(bruts, v) for v in volumes)
+        choisis = empreintes.choisir(c["donnees"] for c in fichiers)
+        if not choisis:
+            return Empreintes()
+        liste = bruts.parent / "travail" / "programmes.json"
+        liste.parent.mkdir(exist_ok=True)
+        secteurs = {v.partition.debut: v.partition.secteur for v in volumes}
+        a_lire = choisis[: empreintes.FICHIERS_MAX]
+        liste.write_text(json.dumps({"secteurs": secteurs, "fichiers": a_lire}), encoding="utf-8")
+        executions.append(self._lancer_python(empreintes.__name__, copie, liste, bruts))
+        lignes = list(empreintes.lire_sortie(bruts / empreintes.SORTIE))
+        lues = {
+            (d["partition"], d["entree"]): (numero, d["sha256"])
+            for numero, d in lignes if d["sha256"]
+        }  # fmt: skip
+        illisibles = sum(d["motif"] == "illisible" for _, d in lignes)
+        return Empreintes(lues, illisibles, len(choisis) - illisibles - len(lues))
+
+    def _lancer_python(self, module: str, copie: Path, liste: Path, bruts: Path) -> dict:
+        arguments = ["-m", module, str(self.dossier / "icat"), str(copie), str(liste)]
+        execution = lancer("empreintes", Path(sys.executable), arguments, bruts)
+        (bruts / "empreintes.json").rename(bruts / empreintes.SORTIE)
+        if execution["code"] != 0:
+            raise RuntimeError("Le calcul des empreintes a échoué.")
+        return execution
+
     def analyser(self, copie: Path, bruts: Path) -> Bilan:
         copie = preparer(copie, bruts.parent / "travail")
         executions = [self._lancer("partitions", "mmls", [str(copie)], bruts)]
@@ -375,6 +425,7 @@ class SleuthKit:
         modifies = sum(1 for v in volumes for _ in lire_modifications(bruts, v))
         effaces = sum(c["donnees"]["efface"] for v in volumes for c in lire_fichiers(bruts, v))
         journaux, lues, ruches = self._extraire(copie, bruts, volumes, executions)
+        identifies = self._identifier(copie, bruts, volumes, executions)
         par_nom = Counter(nom for nom, _ in _changements(bruts, volumes))
         changes = par_nom.total()
         constats += [*journaux.constats, *lues.constats, *ruches.constats]
@@ -385,14 +436,14 @@ class SleuthKit:
         total = fixes + modifies + gardes
         suite = chain(
             constats,
-            chain.from_iterable(lire_fichiers(bruts, v) for v in volumes),
+            identifies.joindre(chain.from_iterable(lire_fichiers(bruts, v) for v in volumes)),
             garder_changements(bruts, volumes, par_nom, parts),
             chain.from_iterable(lire_modifications(bruts, v) for v in volumes),
         )
         coupee = table_coupee(sortie, taille) or any(v.coupe for v in volumes)
         entier = (
             not (inconnues or coupee or journaux.manquants or lues.illisibles)
-            and not (ruches.illisibles or ruches.en_retard)
+            and not (ruches.illisibles or ruches.en_retard or identifies.restants)
             and all(v.complet and v.changements_complets is not False for v in volumes)
             and len(partitions) <= PARTITIONS_MAX
             and total <= CONSTATS_MAX
@@ -401,7 +452,7 @@ class SleuthKit:
             "terminee" if entier else "partielle",
             _message(
                 nombre, effaces, changes, gardes, total, volumes, inconnues, len(partitions),
-                coupee, journaux, lues, ruches,
+                coupee, journaux, lues, ruches, identifies,
             ),
             islice(suite, CONSTATS_MAX),
             {
@@ -411,6 +462,8 @@ class SleuthKit:
                 "changements": changes,
                 "journaux_extraits": len(journaux.constats),
                 "traces_illisibles": lues.illisibles[:100],
+                "programmes_identifies": len(identifies.lues),
+                "programmes_illisibles": identifies.illisibles,
                 "ruches": ruches.ruches[:100],
                 "ruches_illisibles": ruches.illisibles[:100],
                 "ruches_en_retard": ruches.en_retard[:100],
@@ -424,6 +477,7 @@ def _message(
     nombre: int, effaces: int, changes: int, gardes: int, total: int, volumes: list[Volume],
     inconnues: list[Partition], partitions: int,
     coupee: bool, journaux: Extraction, lues: traces.Traces, ruches: registre.Registre,
+    identifies: Empreintes,
 ) -> str:  # fmt: skip
     phrases = [f"Volumes lus : {len(volumes)}. Éléments : {nombre}, dont {effaces} effacés."]
     if changes:
@@ -454,6 +508,12 @@ def _message(
         if chemins:
             noms = ", ".join(c.rpartition("/")[2][-100:] for c in chemins[:3])
             phrases.append(f"Fichiers du registre {defaut} : {len(chemins)} ({noms}).")
+    if identifies.lues:
+        phrases.append(f"Programmes identifiés par leur empreinte : {len(identifies.lues)}.")
+    if identifies.illisibles:
+        phrases.append(f"Programmes au contenu illisible ou compressé : {identifies.illisibles}.")
+    if identifies.restants:
+        phrases.append(f"Programmes non lus, faute de temps : {identifies.restants}.")
     if coupee:
         phrases.append(
             "L'image s'arrête avant la fin du disque : des partitions ou des fichiers peuvent"

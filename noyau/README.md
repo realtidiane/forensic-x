@@ -19,14 +19,15 @@ commun.
 
 | Élément | Point d'appui exigé pour proposer un lien |
 | --- | --- |
-| Adresse IP | Adresse d'Internet, citée par une alerte grave, ou même connexion dans deux preuves |
+| Adresse IP | Adresse d'Internet que la capture ne montre pas comme un site connu par son nom, citée par une alerte grave, ou même connexion dans deux preuves |
 | Domaine | Source d'un téléchargement, ou cité par une alerte grave |
 | Programme | Téléchargé, relié à Internet, injecté, dans un dossier inhabituel, ou cité par une alerte grave |
-| Empreinte | Aucun : le contenu est le même |
+| Empreinte | Téléchargée, injectée, effacée, dans un dossier inhabituel, ou citée par une alerte grave |
 | Compte | Cité par une alerte grave |
 | Machine | Nommée par son propre registre ou par ses échanges sur le réseau |
 
-- Deux outils sur la même preuve ne se confirment pas : ils lisent les mêmes octets.
+- Deux outils sur la même preuve ne se confirment pas : ils lisent les mêmes octets. Un disque et les
+  journaux qui en sont sortis non plus.
 - Un lien n'a pas de note. Il montre ses points d'appui, ce qui le fragilise et ses constats.
 - L'avis d'un analyste n'existe que dans le journal du registre, avec l'empreinte du lien. Si le lien
   change ensuite, l'écran demande de le relire.

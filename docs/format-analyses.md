@@ -73,7 +73,7 @@ Le moteur The Sleuth Kit rend quinze types. Une `partition` porte `debut` (en se
 `description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`
 porte `chemin`, `nature`, `efface`, `entree_reutilisee`, `octets`, `cree_le`, `modifie_le`, `lu_le`,
 `change_le`, `partition` et `entree`, et sous NTFS les dates du nom, `nom_cree_le` et
-`nom_modifie_le`. Sa date principale est sa création, à défaut sa dernière modification. Si les deux
+`nom_modifie_le`. Un programme porte aussi `sha256`, l'empreinte de son contenu. Sa date principale est sa création, à défaut sa dernière modification. Si les deux
 diffèrent, une `modification_fichier` place aussi la seconde dans la chronologie. `heure_locale` dit
 que les dates sont à l'heure de l'ordinateur, sans fuseau connu : le `+00:00` n'y veut rien dire. Un `journal_windows` porte `chemin`, `octets`,
 `sha256`, `partition`, `entree` et `nom`, sa place dans `bruts/journaux-windows.zip`, l'archive que

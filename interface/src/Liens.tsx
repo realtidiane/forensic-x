@@ -30,7 +30,8 @@ const contraires: Record<string, (jours: number) => string> = {
   sans_date: () => "Les dates ne permettent pas de comparer les preuves.",
   eloignees: (jours) =>
     `Les preuves sont éloignées dans le temps : au moins ${jours.toLocaleString("fr")} ${jours > 1 ? "jours" : "jour"}.`,
-  meme_origine: () => "Ces preuves viennent toutes du même disque.",
+  meme_origine: () => "Ces preuves viennent toutes du même disque : elles ne se confirment pas.",
+  nommee: () => "La capture montre un site joint par son nom, de façon ordinaire.",
   adresse_privee: () => "Adresse privée : deux réseaux différents peuvent l'utiliser.",
   nom_seul: () => "Seul le nom est commun : deux programmes différents peuvent le porter.",
   nom_coupe: () => "La mémoire ne garde que les 14 premiers caractères du nom : la fin est déduite des autres preuves.",
@@ -136,7 +137,7 @@ export function Liens(props: {
             checked={filtres.tous}
             onChange={(e) => filtrer({ tous: e.target.checked })}
           />{" "}
-          Montrer aussi les éléments communs sans point d'appui
+          Montrer aussi les éléments communs trop banals pour un lien
         </label>
       </div>
       <Erreur message={erreur} />

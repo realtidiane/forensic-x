@@ -23,6 +23,8 @@ DOSSIER = "dossier_inhabituel"
 DEMARRAGE = "demarrage"
 EFFACE = "efface"
 IDENTIFIEE = "identifiee"
+# L'inverse d'un point d'appui : la capture montre le nom demandé avant de joindre cette adresse.
+NOMMEE = "nommee"
 
 PROGRAMMES = "exe|dll|sys|scr|ps1|psm1|bat|cmd|vbs|vbe|js|jse|wsf|hta|msi|jar|lnk|py"
 ARCHIVES = "zip|7z|rar|cab|iso|img|gz"
@@ -86,6 +88,10 @@ def lire_adresse(valeur: object) -> IPv4Address | IPv6Address | None:
     return adresse
 
 
+def _inhabituel(dossier: str) -> bool:
+    return bool(INHABITUEL.search(dossier) and not HABITUEL.search(dossier))
+
+
 class Releve:
     """Éléments d'un constat, chacun avec ses points d'appui."""
 
@@ -134,8 +140,7 @@ class Releve:
         """`dossier` finit par une barre oblique inverse."""
         nom = str(nom or "").strip()
         if NOM.fullmatch(nom):
-            etrange = INHABITUEL.search(dossier) and not HABITUEL.search(dossier)
-            self.ajouter("programme", nom.lower(), *([DOSSIER] if etrange else []))
+            self.ajouter("programme", nom.lower(), *([DOSSIER] if _inhabituel(dossier) else []))
 
     def chemin(self, valeur: object) -> None:
         """Un chemin de Windows, seul ou au milieu d'une commande."""
@@ -232,6 +237,8 @@ def relever(type_: str, d: dict) -> Releve:
             r.appuyer(IDENTIFIEE, "machine")
         case "adresse_externe":
             r.adresse(d.get("adresse"))
+            if d.get("noms") and not d.get("inhabituel"):
+                r.appuyer(NOMMEE)
             for nom in _liste(d.get("noms")):
                 r.hote(nom)
         case "fichier_disque" | "changement_fichier":
@@ -317,8 +324,12 @@ def _fichier(r: Releve, type_: str, d: dict) -> None:
         chemin = str(d.get("chemin") or "")
         dossier, _, nom = chemin.rpartition("/")
         dossier, noms = dossier + "/", [nom.partition(":")[0]]
+    dossier = dossier.replace("/", "\\")
     for nom in noms:
-        r.nom_de_fichier(nom, dossier.replace("/", "\\"))
+        r.nom_de_fichier(nom, dossier)
+    r.empreinte(d.get("sha256"))
+    if _inhabituel(dossier):
+        r.appuyer(DOSSIER, "empreinte")
     if d.get("efface"):
         r.appuyer(EFFACE)
 

@@ -727,6 +727,9 @@ export const FichierDisque = ({ donnees: d }: { donnees: Constat["donnees"] }) =
       <small className="signal">Entrée réutilisée : la taille et les dates sont celles d'un autre fichier</small>
     )}
     {d.heure_locale === true && <small>Heure de l'ordinateur, pas en UTC</small>}
+    {d.sha256 && <small>
+        SHA-256 <code>{texte(d.sha256)}</code>
+      </small>}
   </>
 );
 

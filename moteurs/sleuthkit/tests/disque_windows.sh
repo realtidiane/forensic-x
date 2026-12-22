@@ -53,6 +53,8 @@ config=$t/volume/Windows/System32/config
 $admin mkdir -p "$config"
 $admin cp "$t"/ruches/S* "$config/"
 $admin cp "$t/ruches/NTUSER.DAT" "$t/volume/Users/Awa/"
+printf 'MZ programme fictif' | $admin tee "$t/volume/Users/Awa/copie.exe" >/dev/null
+head -c 4096 /dev/zero | $admin tee "$t/volume/Users/Awa/zeros.exe" >/dev/null
 echo "Exemple" | $admin tee "$t/volume/Users/Awa/Documents/lettre.txt" >/dev/null
 numero=$(stat -c %i "$t/volume/Users/Awa/Documents")
 $admin umount "$t/volume"

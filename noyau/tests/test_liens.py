@@ -61,6 +61,10 @@ def test_fichiers_du_disque():
     d = {"nature": "fichier", "efface": True, "chemin": "/Windows/Temp/x.exe:Zone.Identifier"}
     assert lus("fichier_disque", **d) == {("programme", "x.exe"): ["dossier_inhabituel", "efface"]}
     assert lus("fichier_disque", nature="dossier", chemin="/Users/a.zip") == {}
+    d = {"nature": "fichier", "sha256": "ab" * 32}
+    empreinte = ("empreinte", "sha256 " + "ab" * 32)
+    assert lus("fichier_disque", chemin="/Windows/a.exe", **d)[empreinte] == []
+    assert lus("fichier_disque", chemin="/Users/a.exe", **d)[empreinte] == ["dossier_inhabituel"]
     assert lus("fichier_disque", nature="fichier", chemin="/Users/a.docx") == {}
 
 
@@ -188,8 +192,34 @@ def test_preuves_du_meme_disque_ou_sans_date(client, affaire):
     commande = {"commande": r"C:\Users\Public\x.exe"}
     affaire(DISQUE, "sleuthkit", ("service_windows", None, commande))
     affaire(JOURNAUX, "plaso", ("evenement", None, {"valeurs": commande["commande"]}))
-    (lien,) = lister(client)["liens"]
+    assert lister(client)["liens"] == []
+    (lien,) = lister(client, tous=True)["liens"]
     assert [c["code"] for c in lien["contraires"]] == ["sans_date", "meme_origine", "nom_seul"]
+
+
+def test_joindre_un_site_connu_est_banal(client, affaire):
+    externe = {"adresse": SERVEUR, "noms": "exemple.test"}
+    affaire(PREUVE, "volatility", ("connexion", None, {"adresse_distante": SERVEUR}))
+    affaire(RESEAU, "zeek", ("adresse_externe", None, externe))
+    assert lister(client)["liens"] == []
+    (lien,) = lister(client, tous=True)["liens"]
+    assert lien["appuis"] == ["internet"]
+    assert [c["code"] for c in lien["contraires"]] == ["sans_date", "nommee"]
+    # Jointe de façon inhabituelle, ou sans nom dans la capture, elle compte.
+    affaire(RESEAU, "zeek", ("adresse_externe", None, externe | {"inhabituel": "port 4444"}))
+    assert len(lister(client)["liens"]) == 1
+
+
+def test_programmes_de_windows_identiques(client, affaire):
+    """Deux ordinateurs ont le même calc.exe : ce n'est pas un lien."""
+    calc = {"nature": "fichier", "chemin": "/Windows/System32/calc.exe", "sha256": "ab" * 32}
+    affaire(DISQUE, "sleuthkit", ("fichier_disque", None, calc))
+    affaire(PREUVE, "sleuthkit", ("fichier_disque", None, calc))
+    assert lister(client)["liens"] == [] and lister(client)["communs"] == 2
+    recu = {"genre": "application/x-dosexec", "sha256": "ab" * 32}
+    affaire(RESEAU, "zeek", ("fichier", None, recu))
+    (lien,) = lister(client)["liens"]
+    assert (lien["genre"], lien["appuis"]) == ("empreinte", ["telechargement"])
 
 
 def test_l_horloge_declaree_compte(client, affaire, registre):

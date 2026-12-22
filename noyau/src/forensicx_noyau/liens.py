@@ -18,10 +18,12 @@ from psycopg_pool import ConnectionPool
 from .elements import (
     ALERTE,
     DOSSIER,
+    EFFACE,
     IDENTIFIEE,
     INJECTION,
     INTERNET,
     NOM_COUPE,
+    NOMMEE,
     SANS_ELEMENT,
     TELECHARGEMENT,
     VERSION,
@@ -32,11 +34,13 @@ from .elements import (
 VERSION_REGLES = 1
 # La même connexion, ports compris, est dans deux preuves.
 CONNEXION = "meme_connexion"
-# Ce qui suffit à proposer un lien. Une empreinte commune se passe de point d'appui.
+# Ce qui suffit à proposer un lien entre deux preuves d'origines différentes. Même une empreinte
+# commune en a besoin : deux ordinateurs ont des centaines de programmes de Windows identiques.
 SUFFISANTS = {
     "adresse": {INTERNET, ALERTE, CONNEXION, TELECHARGEMENT},
     "domaine": {ALERTE, TELECHARGEMENT},
     "programme": {ALERTE, INTERNET, TELECHARGEMENT, INJECTION, DOSSIER},
+    "empreinte": {ALERTE, TELECHARGEMENT, INJECTION, DOSSIER, EFFACE},
     "compte": {ALERTE},
     "machine": {IDENTIFIEE},
 }
@@ -143,16 +147,16 @@ def _source(ligne: dict, avances: dict[str, int]) -> dict:
 
 
 def _ecart(sources: list[dict]) -> timedelta | None:
-    """Le plus petit écart entre deux preuves différentes. None si une seule est datée."""
+    """Le plus petit écart entre deux origines différentes. None si une seule est datée."""
     ecarts = [
         max(a["premiere"] - b["derniere"], b["premiere"] - a["derniere"], timedelta(0))
         for a, b in combinations([s for s in sources if s["premiere"]], 2)
-        if a["preuve_id"] != b["preuve_id"]
+        if a["origine"] != b["origine"]
     ]
     return min(ecarts, default=None)
 
 
-def _contraires(cle: Cle, sources: list[dict], origines: dict[str, str]) -> list[dict]:
+def _contraires(cle: Cle, sources: list[dict], appuis: set[str]) -> list[dict]:
     genre, valeur = cle
     trouves = []
     ecart = _ecart(sources)
@@ -160,9 +164,10 @@ def _contraires(cle: Cle, sources: list[dict], origines: dict[str, str]) -> list
         trouves.append({"code": "sans_date"})
     elif ecart > ELOIGNEES:
         trouves.append({"code": "eloignees", "jours": ecart.days})
-    machines = {origines.get(str(s["preuve_id"])) or str(s["preuve_id"]) for s in sources}
-    if len(machines) == 1:
+    if _meme_origine(sources):
         trouves.append({"code": "meme_origine"})
+    if NOMMEE in appuis:
+        trouves.append({"code": NOMMEE})
     if genre == "adresse" and ip_address(valeur).is_private:
         trouves.append({"code": "adresse_privee"})
     if genre == "programme":
@@ -172,6 +177,17 @@ def _contraires(cle: Cle, sources: list[dict], origines: dict[str, str]) -> list
     if genre == "compte" and valeur in COMPTES_COURANTS:
         trouves.append({"code": "compte_courant"})
     return trouves
+
+
+def _meme_origine(sources: list[dict]) -> bool:
+    """Des journaux sortis d'un disque ne confirment pas ce disque : ce sont les mêmes octets."""
+    return len({s["origine"] for s in sources}) == 1
+
+
+def _suffit(genre: str, appuis: set[str]) -> bool:
+    """Joindre un site connu par son nom est banal : il faut alors un autre point d'appui."""
+    banals = {INTERNET, CONNEXION} if NOMMEE in appuis else set()
+    return bool(appuis & (SUFFISANTS[genre] - banals))
 
 
 def _empreinte(cle: Cle, sources: list[dict], appuis: list[str]) -> str:
@@ -203,6 +219,8 @@ def rapprocher(conn: psycopg.Connection, affaire: dict, journal: list[dict]) -> 
     communs: dict[Cle, list[dict]] = {}
     for ligne in conn.cursor(row_factory=dict_row).execute(COMMUNS, {"affaire": affaire["id"]}):
         cle = ligne.pop("genre"), ligne.pop("valeur")
+        preuve = str(ligne["preuve_id"])
+        ligne["origine"] = origines.get(preuve, preuve)
         communs.setdefault(cle, []).append(_source(ligne, avances))
     connectees = {
         bout.partition(" port ")[0]
@@ -219,12 +237,12 @@ def rapprocher(conn: psycopg.Connection, affaire: dict, journal: list[dict]) -> 
         appuis = {a for s in sources for a in s["appuis"]}
         if genre == "adresse" and valeur in connectees:
             appuis.add(CONNEXION)
-        propose = genre == "empreinte" or bool(appuis & SUFFISANTS[genre])
+        propose = _suffit(genre, appuis) and not _meme_origine(sources)
         sha256 = _empreinte(cle, sources, sorted(appuis))
         dernier = avis.get(cle)
         liens.append({
             "genre": genre, "valeur": valeur, "propose": propose, "sha256": sha256,
-            "appuis": sorted(appuis), "contraires": _contraires(cle, sources, origines),
+            "appuis": sorted(appuis - {NOMMEE}), "contraires": _contraires(cle, sources, appuis),
             "sources": sources,
             "avis": dernier and dernier | {"change": dernier["sha256"] != sha256},
         })  # fmt: skip

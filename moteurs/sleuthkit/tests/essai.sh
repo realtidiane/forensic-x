@@ -88,6 +88,14 @@ assert lus["telechargement_web"][1]["adresse"] == "https://exemple.test/copie.ex
 print("Tâche planifiée et historique d'Edge lus.")
 FIN
 python3 -I - "$poste/constats.jsonl" <<'FIN'
+import hashlib, json, sys
+lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+lus = {c["donnees"]["chemin"]: c["donnees"].get("sha256") for c in lus if c["type"] == "fichier_disque"}
+assert lus["/Users/Awa/copie.exe"] == hashlib.sha256(b"MZ programme fictif").hexdigest(), lus
+assert lus["/Users/Awa/zeros.exe"] is lus["/Users/Awa/Documents/lettre.txt"] is None
+print("Programme identifié par son empreinte.")
+FIN
+python3 -I - "$poste/constats.jsonl" <<'FIN'
 import json, sys
 lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
 lus = {c["type"]: (c["date"], c["donnees"]) for c in lus}
