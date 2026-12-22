@@ -1,4 +1,7 @@
-"""Vérifie qu'une capture est entière. Zeek perd des connexions, parfois sans le dire, sinon."""
+"""Vérifie qu'une capture est entière : sinon, les outils perdent des connexions sans le dire.
+
+Ce fichier est le même dans les moteurs Zeek et Suricata.
+"""
 
 import shutil
 import struct

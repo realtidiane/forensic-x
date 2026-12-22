@@ -42,7 +42,11 @@ Un `evenement` porte dans `donnees` : `source`, `evenement`, `enregistrement`, `
 `utilisateur` (SID), `journal`, `resume`, `valeurs` et `recupere`. `type_date` vaut `creation` ou
 `ecriture`.
 
-Le moteur réseau rend un constat par ligne des journaux de Zeek : `flux` (une connexion),
+Une `alerte` de Suricata a les mêmes champs communs (`gravite`, `regle`, `id_regle`,
+`auteurs_de_la_regle`, `techniques`, `details`), avec `categorie`, `protocole`, `paquet` (numéro
+dans la capture) et les adresses du réseau, à la place des champs propres à Windows.
+
+Le moteur Zeek rend un constat par ligne des journaux de Zeek : `flux` (une connexion),
 `nom_demande` (DNS), `echange_web`, `session_tls`, `certificat`, `fichier`, et `echange` pour les
 autres protocoles. Leur `type_date` vaut `capture`. `origine`, `port_origine`, `destination`,
 `port_destination` et `connexion` relient les constats d'une même connexion. Un `echange` porte le

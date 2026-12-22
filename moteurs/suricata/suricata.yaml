@@ -1,0 +1,17 @@
+%YAML 1.1
+---
+# Complète la configuration livrée avec Suricata : seules les alertes sont écrites, dans un fichier.
+include:
+  - /etc/suricata/suricata.yaml
+unix-command:
+  enabled: no
+stats:
+  enabled: no
+outputs:
+  - eve-log:
+      enabled: yes
+      filetype: regular
+      filename: alertes.jsonl
+      types:
+        - alert:
+            metadata: yes
