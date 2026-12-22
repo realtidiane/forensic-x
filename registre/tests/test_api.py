@@ -264,6 +264,12 @@ def test_analyse_inscrite_au_journal(client, comptes, dossier):
     assert entree["sha256"] == hashlib.sha256(b"contenu").hexdigest()
     comptes["anal"]("POST", chemin, 400, corps)
 
+    annulation = f"/analyses/{analyse}/annulation"
+    comptes["gard"]("POST", annulation, 403, {"motif": "x"})
+    comptes["anal"]("POST", annulation.replace("0b8f", "ffff"), 404, {"motif": "x"})
+    for _ in range(2):
+        comptes["anal"]("POST", annulation, 204, {"motif": "Mauvais fichier"})
+
     fin = {"etat": "terminee", "version": "2.28.2", "sha256_manifeste": "a" * 64}
     interne = f"/interne/analyses/{analyse}/fin"
     assert client.post(interne, json=fin).status_code == 401
@@ -274,6 +280,9 @@ def test_analyse_inscrite_au_journal(client, comptes, dossier):
     assert client.post(inconnue, json=fin, headers=entetes).status_code == 400
 
     historique = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)
+    demandes = [e["motif"] for e in historique if e["action"] == "annulation_demandee"]
+    assert demandes == ["Mauvais fichier"]
+    comptes["anal"]("POST", annulation, 400, {"motif": "trop tard"})
     fins = [e for e in historique if e["action"] == "analyse_finie"]
     assert len(fins) == 1 and fins[0]["details"]["sha256_manifeste"] == "a" * 64
 

@@ -47,3 +47,7 @@
 | 2026-12-22 | Le moteur de chronologie vérifie lui-même que chaque journal est entier | Plaso rend ce qu'il a pu lire d'un journal coupé sans rien signaler : 1 162 dates au lieu de 4 432 à l'essai |
 | 2026-12-22 | Le moteur disque compare lui-même la taille annoncée par la table et les volumes à celle de l'image | The Sleuth Kit passe sans rien signaler les partitions placées après la coupure |
 | 2026-12-22 | Le moteur mémoire compare la taille d'une capture `.dmp` à celle qu'elle annonce | Volatility rend cinq processus d'une capture coupée sans rien signaler. Un format brut n'annonce pas sa taille : la coupure n'y est pas détectable |
+| 2026-12-22 | L'annulation d'une analyse est au journal avant l'arrêt du moteur, avec son motif | Une analyse arrêtée sans trace pourrait cacher un résultat gênant |
+| 2026-12-22 | Une analyse annulée ne garde aucun résultat, même arrivé juste avant l'arrêt | Sans manifeste inscrit au journal, rien ne l'atteste |
+| 2026-12-22 | Une capture mémoire brute analysée porte toujours un avertissement sur sa taille | La coupure n'y est pas détectable ; seul l'analyste connaît la mémoire de la machine saisie |
+| 2026-12-22 | Au-delà d'un million de constats, une capture réseau garde entiers ses journaux les plus courts | Sur 11 millions de paquets, les noms demandés prenaient toute la place : les pages web et les connexions n'étaient plus à l'écran |

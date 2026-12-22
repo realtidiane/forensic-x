@@ -10,6 +10,7 @@ const etats: Record<Analyse["etat"], string> = {
   terminee: "Terminée",
   partielle: "Incomplète",
   echouee: "Échec",
+  annulee: "Annulée",
 };
 export const nommerEtat = (code: string) =>
   (etats[code as Analyse["etat"]] ?? code).toLowerCase();
@@ -22,6 +23,9 @@ export const outils: Record<string, string> = {
   zeek: "Zeek",
 };
 export const nommerOutil = (code: string) => outils[code] ?? code;
+/** Sans numéro tant que le moteur n'a pas donné sa version, ou s'il a été arrêté avant. */
+export const nommerVersion = (code: string, version: unknown) =>
+  [nommerOutil(code), version].filter(Boolean).join(" ");
 
 /** Suit les analyses d'une affaire. Le reste du dossier reste utilisable si le noyau est arrêté. */
 export function useAnalyses(affaire: string) {
@@ -46,7 +50,12 @@ export function useAnalyses(affaire: string) {
   return { analyses, erreur, charger };
 }
 
-export function Analyses(props: { analyses: Analyse[]; preuves: Preuve[]; erreur?: string }) {
+export function Analyses(props: {
+  analyses: Analyse[];
+  preuves: Preuve[];
+  erreur?: string;
+  annuler?: (analyse: Analyse) => void;
+}) {
   const [ouverte, setOuverte] = useState<string>();
   const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
   const analyse = props.analyses.find((a) => a.id === ouverte);
@@ -74,13 +83,20 @@ export function Analyses(props: { analyses: Analyse[]; preuves: Preuve[]; erreur
             <div>
               <h2>{noms.get(a.preuve_id)}</h2>
               <p>
-                {nommerOutil(a.outil)} {a.version}, demandée le {formaterDate(a.demandee_le)}
+                {nommerVersion(a.outil, a.version)}, demandée le {formaterDate(a.demandee_le)}
               </p>
               <p>{a.motif}</p>
               {a.message && <p className={a.etat === "echouee" ? "erreur" : "aide"}>{a.message}</p>}
             </div>
             <div className="suite">
-              <strong role="status">{etats[a.etat]}</strong>
+              <strong role="status">
+                {a.annulee_le && !a.finie_le ? "Arrêt en cours" : etats[a.etat]}
+              </strong>
+              {props.annuler && !a.finie_le && !a.annulee_le && (
+                <button className="discret" onClick={() => props.annuler?.(a)}>
+                  Arrêter l'analyse
+                </button>
+              )}
               {a.constats && (
                 <button className="discret" onClick={() => setOuverte(a.id)}>
                   Voir les résultats
@@ -159,7 +175,7 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
       </button>
       <h2 className="sous-titre">{nom}</h2>
       <p>
-        {nommerOutil(analyse.outil)} {analyse.version}, {nommerEtat(analyse.etat)} le{" "}
+        {nommerVersion(analyse.outil, analyse.version)}, {nommerEtat(analyse.etat)} le{" "}
         {analyse.finie_le && formaterDate(analyse.finie_le)}. {analyse.message}
       </p>
       <div className="filtres">
@@ -419,7 +435,8 @@ export function Echange({ type, donnees: d }: { type: TypeReseau; donnees: Const
     case "nom_demande":
       return (
         <>
-          {texte(d.nom)} ({texte(d.genre)})
+          {texte(d.nom)}
+          {texte(d.genre) && ` (${texte(d.genre)})`}
           <small>{texte(d.reponses) || texte(d.code) || "Sans réponse"}</small>
         </>
       );

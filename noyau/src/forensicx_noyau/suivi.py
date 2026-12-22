@@ -23,7 +23,9 @@ SANS_REPONSE = (
     "Le moteur n'a pas encore pris la demande : il se prépare ou il est arrêté. Elle reste en"
     " attente et les autres analyses passent devant. Si cela dure, prévenez l'administrateur."
 )
-FINAUX = ("terminee", "partielle", "echouee")
+# Un moteur en marche s'arrête en une seconde ou deux. Au-delà, il est arrêté lui-même.
+DELAI_ANNULATION = 30
+FINAUX = ("terminee", "partielle", "echouee", "annulee")
 journal_technique = logging.getLogger("forensicx.noyau")
 
 
@@ -42,17 +44,42 @@ class Suivi:
 
     def avancer(self) -> None:
         with self._pool.connection() as conn, conn.cursor(row_factory=dict_row) as curseur:
+            for a in curseur.execute(
+                "SELECT *, now() - annulee_le > make_interval(secs => %s) AS delai_passe"
+                " FROM noyau.analyse WHERE finie_le IS NULL AND annulee_le IS NOT NULL",
+                (DELAI_ANNULATION,),
+            ).fetchall():
+                self._annuler(conn, a)
             # Une seule analyse à la fois, tous moteurs confondus : la mémoire du serveur l'impose.
             a = curseur.execute(
                 "SELECT * FROM noyau.analyse WHERE finie_le IS NULL"
-                " ORDER BY coalesce(reportee_le, demandee_le), id LIMIT 1"
+                " ORDER BY annulee_le IS NULL, coalesce(reportee_le, demandee_le), id LIMIT 1"
             ).fetchone()
-            if a:
+            # Une annulation en cours occupe encore son moteur.
+            if a and not a["annulee_le"]:
                 self._suivre(conn, a)
             for a in curseur.execute(
                 "SELECT * FROM noyau.analyse WHERE finie_le IS NOT NULL AND fin_inscrite_le IS NULL"
             ).fetchall():
                 self._inscrire(conn, a)
+
+    def _annuler(self, conn: psycopg.Connection, a: dict) -> None:
+        """Arrête le moteur s'il travaille. Un résultat arrivé entre-temps n'est pas importé."""
+        racine = self._analyses / a["outil"]
+        demande = racine / "demandes" / f"{a['id']}.json"
+        signal = demande.with_suffix(".annulation")
+        if demande.exists():
+            signal.touch()
+            demande.unlink()
+        try:
+            etat = resultats.lire_etat(racine / "resultats", str(a["id"]))
+        except ResultatInvalide:
+            etat = None
+        fini = etat is not None and etat.etat in FINAUX
+        if etat is None or fini or a["delai_passe"]:
+            self._finir(conn, a, "annulee", "", "", None)
+        if fini:
+            signal.unlink(missing_ok=True)
 
     def _suivre(self, conn: psycopg.Connection, a: dict) -> None:
         racine = self._analyses / a["outil"]

@@ -55,6 +55,12 @@ class Registre:
             "POST", f"/api/copies/{copie_id}/analyses", {"Authorization": autorisation}, corps
         )
 
+    def annuler(self, analyse_id: UUID, motif: str, autorisation: str) -> None:
+        self._appeler(
+            "POST", f"/api/analyses/{analyse_id}/annulation", {"Authorization": autorisation},
+            {"motif": motif},
+        )  # fmt: skip
+
     def conclure(self, analyse_id: UUID, etat: str, version: str, sha256: str | None) -> None:
         corps = {"etat": etat, "version": version, "sha256_manifeste": sha256}
         self._appeler(

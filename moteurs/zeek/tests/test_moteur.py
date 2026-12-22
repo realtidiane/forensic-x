@@ -94,7 +94,7 @@ def test_journaux_convertis(analyser):
     assert etat == {
         "etat": "terminee", "message": "Paquets lus : 2. Connexions : 1.", "essais": 1,
     }  # fmt: skip
-    web, courriel, flux = constats
+    flux, web, courriel = constats
     assert web["type"] == "echange_web" and web["date"] == "2024-10-28T19:50:26.020800Z"
     assert web["sources"] == [{"fichier": "bruts/http.log", "ligne": 0}]
     assert web["donnees"]["adresse"] == "/?id=1' OR '1'='1"
@@ -155,7 +155,10 @@ def test_valeur_tres_longue(analyser):
 
 
 def test_maximum_annonce(analyser, monkeypatch):
-    monkeypatch.setattr(moteur, "CONSTATS_MAX", 2)
-    etat, constats = analyser(pcap(), conn=[ligne()] * 3, dns=[ligne(query="a")])
-    assert [c["type"] for c in constats] == ["nom_demande", "flux"]
-    assert "2 constats sur 4" in etat["message"]
+    """Les journaux les plus courts restent entiers, et le message nomme ceux qui sont coupés."""
+    monkeypatch.setattr(moteur, "CONSTATS_MAX", 3)
+    etat, constats = analyser(
+        pcap(), conn=[ligne()] * 4, dns=[ligne(query="a")] * 3, http=[ligne(uri="/")]
+    )
+    assert [c["type"] for c in constats] == ["echange_web", "nom_demande", "nom_demande"]
+    assert "noms demandés, 2 sur 3 ; connexions réseau, 0 sur 4." in etat["message"]

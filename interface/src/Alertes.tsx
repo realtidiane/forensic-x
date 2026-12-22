@@ -136,7 +136,7 @@ export function ReglesAlertes(props: {
                 <td>
                   <span className={`gravite ${r.gravite}`}>{nommerGravite(r.gravite)}</span>
                 </td>
-                <td>{r.regle}</td>
+                <td className="texte">{r.regle}</td>
                 <td className="nombre">{nombre(r.machines)}</td>
                 <td>
                   {instant(r.premiere)}

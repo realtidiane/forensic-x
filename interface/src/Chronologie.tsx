@@ -60,7 +60,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
 
   return (
     <section aria-label="Chronologie de l'affaire">
-      <div className="filtres">
+      <div className="filtres dates">
         {(["debut", "fin"] as const).map((champ) => (
           <label key={champ}>
             {champ === "debut" ? "Du" : "au"}{" "}
@@ -107,7 +107,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
       {vue && vue.total > 0 && (
         <>
           <p className="aide">
-            Heures en UTC. Du {instant(vue.premier)} au {instant(vue.dernier)}. Ces dates viennent
+            Du {instant(vue.premier)} au {instant(vue.dernier)}. Ces dates viennent
             des machines analysées : leur horloge a pu être fausse ou modifiée.
           </p>
           <div className="defilement" tabIndex={0} role="region" aria-label="Tableau chronologique">

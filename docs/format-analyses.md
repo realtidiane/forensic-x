@@ -12,11 +12,14 @@ Version 1. Toutes les dates sont en UTC, au format ISO 8601.
 | `fichier` | Chemin de la copie de travail, relatif au dossier des copies |
 | `sha256` | Empreinte de l'original, vérifiée sur la copie avant l'analyse |
 
+Pour annuler, la plateforme écrit `demandes/<analyse>.annulation`, vide. Le moteur arrête l'outil,
+efface les sorties inachevées et rend l'état `annulee`.
+
 ## Résultat : `resultats/<analyse>/`
 
 | Fichier | Contenu |
 | --- | --- |
-| `etat.json` | `etat` : `en_cours`, `terminee`, `partielle` ou `echouee` ; `message` pour l'analyste ; `essais` |
+| `etat.json` | `etat` : `en_cours`, `terminee`, `partielle`, `echouee` ou `annulee` ; `message` pour l'analyste ; `essais` |
 | `bruts/` | Sorties de l'outil, non modifiées |
 | `constats.jsonl` | Un constat par ligne, au format commun |
 | `manifeste.json` | Outil, version, commandes, durée, codes de retour, empreinte de chaque fichier produit et des symboles utilisés |

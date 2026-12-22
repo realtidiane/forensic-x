@@ -240,7 +240,23 @@ try {
     await fatou.getByRole("region", { name: "Tableau des résultats" }).waitFor();
     await photo(fatou, "alertes", false);
     await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
-    const dates = fatou.getByRole("listitem").filter({ hasText: "Plaso" });
+    // Arrêtée en plein travail, l'analyse de Plaso ne laisse aucun résultat, puis se relance.
+    const arretee = fatou.getByRole("listitem").filter({ hasText: "Plaso" });
+    await arretee.getByText("En cours", { exact: true }).waitFor({ timeout: 60_000 });
+    await arretee.getByRole("button", { name: "Arrêter l'analyse" }).click();
+    await photo(fatou, "arret", false);
+    await motif(fatou, "Arrêter l'analyse", "Mauvaise copie");
+    await arretee.getByText("Annulée", { exact: true }).waitFor({ timeout: 30_000 });
+    assert.equal(await arretee.getByRole("button").count(), 0);
+    await photo(fatou, "analyse-annulee", false);
+    etape("analyse arrêtée");
+    await fatou.getByRole("tab", { name: "Preuves" }).click();
+    await preuve.getByRole("button", { name: "Dater les événements" }).click();
+    await motif(fatou, "Lancer l'analyse", "Suite des événements");
+    await preuve.getByText("Plaso : analyse en cours").waitFor();
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    const dates = fatou.getByRole("listitem").filter({ hasText: "Plaso" })
+      .filter({ hasNotText: "Annulée" });
     await dates.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 600_000 });
     etape("événements datés");
     await fatou.getByRole("button", { name: "Événements (60340)" }).waitFor();

@@ -72,6 +72,7 @@ main > * { max-width: 60rem; }
 .arret { display: grid; gap: 1rem; justify-items: start; max-width: 36rem; margin: 15vh auto; padding: 2rem; }
 
 .titre { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+.titre .boutons { flex: none; }
 .titre p { color: var(--encre-douce); }
 .onglets { overflow-x: auto; display: flex; gap: 1.5rem; margin: 1.25rem 0; border-bottom: 1px solid var(--trait); }
 .onglets button { padding: 0.5rem 0; border: 0; border-bottom: 3px solid transparent; border-radius: 0; color: var(--encre-douce); background: none; }
@@ -122,6 +123,8 @@ progress { width: 14rem; accent-color: var(--action); }
 .analyses .suite { display: grid; gap: 0.5rem; justify-items: end; align-content: start; flex-shrink: 0; }
 .sous-titre { margin-top: 1rem; }
 .filtres { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1.5rem; margin: 1rem 0 0.75rem; }
+.filtres.dates { justify-content: flex-start; }
+.filtres label { white-space: nowrap; }
 .filtres input { width: 16rem; }
 .filtres input.date { width: 11.5rem; }
 .filtres select { width: auto; }
@@ -131,7 +134,8 @@ table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-varia
 th, td { padding: 0.4rem 0.9rem 0.4rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait); }
 th { white-space: nowrap; }
 td { white-space: nowrap; }
-td code { display: block; max-height: 7rem; overflow: auto; min-width: 18rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--encre-douce); font-size: 0.875rem; }
+td.texte { min-width: 12rem; white-space: normal; overflow-wrap: anywhere; }
+td code { display: block; max-height: 7rem; overflow: auto; min-width: 14rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--encre-douce); font-size: 0.875rem; }
 main > :has(table) { max-width: 90rem; }
 td small { display: block; white-space: normal; overflow-wrap: anywhere; color: var(--encre-douce); }
 .gravite { font-weight: 600; }
@@ -157,9 +161,12 @@ td small { display: block; white-space: normal; overflow-wrap: anywhere; color: 
 @media (max-width: 800px) {
   .cadre { grid-template: auto auto 1fr / minmax(0, 1fr); }
   .affaires { border-right: 0; border-bottom: 1px solid var(--trait); }
+  /* Une longue liste d'affaires ne repousse pas le dossier ouvert hors de l'écran. */
+  .affaires ul { max-height: 16rem; overflow-y: auto; }
   .barre { flex-wrap: wrap; gap: 0.5rem 1rem; }
   main { padding: 1.25rem; }
   .titre { flex-wrap: wrap; }
+  .titre .boutons { flex: initial; }
   .analyses li { flex-direction: column; gap: 0.75rem; }
   .analyses .suite { justify-items: start; }
   .copies li { flex-direction: column; align-items: start; }

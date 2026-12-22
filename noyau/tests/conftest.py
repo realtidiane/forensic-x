@@ -24,7 +24,7 @@ class FauxRegistre:
 
     def __init__(self):
         self.demandes, self.fins, self.panne = [], [], False
-        self.exports, self.code_export = [], 201
+        self.exports, self.code_export, self.annulations = [], 201, []
 
     def __call__(self, requete: httpx2.Request) -> httpx2.Response:
         if self.panne:
@@ -48,6 +48,9 @@ class FauxRegistre:
         if requete.url.path.endswith("/exports"):
             self.exports.append(json.loads(requete.content))
             return httpx2.Response(self.code_export, json={"detail": "Rôle requis."})
+        if requete.url.path.endswith("/annulation"):
+            self.annulations.append(json.loads(requete.content)["motif"])
+            return httpx2.Response(204)
         self.demandes.append(json.loads(requete.content))
         return httpx2.Response(201, json={
             "affaire_id": str(AFFAIRE), "preuve_id": str(PREUVE), "nom": "m.raw", "sha256": SHA,

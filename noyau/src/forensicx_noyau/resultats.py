@@ -35,7 +35,7 @@ class ResultatInvalide(Exception):
 
 
 class Etat(BaseModel):
-    etat: Literal["en_cours", "terminee", "partielle", "echouee"]
+    etat: Literal["en_cours", "terminee", "partielle", "echouee", "annulee"]
     message: Annotated[str, StringConstraints(max_length=2000)] = ""
 
 
