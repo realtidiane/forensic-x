@@ -1,0 +1,187 @@
+// Parcours complet dans un vrai navigateur : premières connexions avec code à usage unique,
+// ouverture d'une affaire, accès, dépôt, copie, journal. Données fictives seulement.
+// Trois comptes sans code enregistré sont nécessaires : awa (responsable), moussa (gardien)
+// et fatou (analyste).
+import assert from "node:assert/strict";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const URL_SITE = process.env.FORENSICX_URL ?? "https://localhost:8443";
+const MOT_DE_PASSE = process.env.FORENSICX_ESSAI_MOT_DE_PASSE;
+// Mots de passe provisoires donnés par gerer.py, en JSON : {"awa": "…"}
+const PROVISOIRES = JSON.parse(process.env.FORENSICX_ESSAI_PROVISOIRES ?? "{}");
+const IMAGES = process.env.FORENSICX_ESSAI_IMAGES;
+assert(MOT_DE_PASSE, "FORENSICX_ESSAI_MOT_DE_PASSE est requis");
+if (IMAGES) mkdirSync(IMAGES, { recursive: true });
+
+const reference = `ESSAI-${randomBytes(3).toString("hex")}`;
+const contenu = randomBytes(3_000_000);
+const empreinte = createHash("sha256").update(contenu).digest("hex");
+
+function codeUnique(secret, decalage = 0) {
+  const compteur = Buffer.alloc(8);
+  compteur.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + decalage));
+  const h = createHmac("sha1", secret).update(compteur).digest();
+  const p = h.at(-1) & 15;
+  return String((h.readUInt32BE(p) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+const navigateur = await chromium.launch();
+
+async function connecter(nom) {
+  const contexte = await navigateur.newContext({
+    ignoreHTTPSErrors: true,
+    locale: "fr-FR",
+    viewport: { width: 1280, height: 900 },
+    deviceScaleFactor: 2,
+  });
+  const page = await contexte.newPage();
+  page.setDefaultTimeout(20_000);
+  page.erreurs = [];
+  page.on("pageerror", (e) => page.erreurs.push(e.message));
+  await page.goto(URL_SITE);
+  await page.fill("#username", nom);
+  await page.fill("#password", PROVISOIRES[nom] ?? MOT_DE_PASSE);
+  await page.click("[type=submit]");
+  // Un compte créé par gerer.py a un mot de passe provisoire, à remplacer aussitôt.
+  const nouveau = page.locator("#password-new");
+  const changer = async () => {
+    await page.fill("#password-new", MOT_DE_PASSE);
+    await page.fill("#password-confirm", MOT_DE_PASSE);
+    await page.click("[type=submit]");
+  };
+  // Le mot de passe seul ne suffit pas : Keycloak impose d'enregistrer un code.
+  const champ = page.locator("input[name=totpSecret]");
+  await champ.or(nouveau).first().waitFor({ state: "attached" });
+  if (await nouveau.count()) await changer();
+  await champ.waitFor({ state: "attached" });
+  await photo(page, `code-${nom}`);
+  const secret = await champ.inputValue();
+  await page.fill("#totp", codeUnique(secret));
+  await page.click("[type=submit]");
+  const arrivee = page.getByRole("button", { name: "Se déconnecter" });
+  await arrivee.or(nouveau).first().waitFor();
+  if (await nouveau.count()) await changer();
+  await arrivee.waitFor();
+  return { page, secret };
+}
+
+async function photo(page, nom) {
+  if (IMAGES) await page.screenshot({ path: `${IMAGES}/${nom}.png`, fullPage: true });
+}
+
+async function motif(page, bouton, texte) {
+  await page.getByRole("dialog").getByLabel("Motif").fill(texte);
+  await page.getByRole("dialog").getByRole("button", { name: bouton }).click();
+}
+
+try {
+  const [{ page: awa }, { page: moussa }, { page: fatou, secret }] = await Promise.all(
+    ["awa", "moussa", "fatou"].map(connecter),
+  );
+
+  await awa.getByRole("link", { name: "Ouvrir une affaire" }).click();
+  await awa.getByLabel("Référence").fill(reference);
+  await awa.getByLabel("Intitulé").fill("Poste suspect de la comptabilité (fictif)");
+  await awa.getByRole("button", { name: "Ouvrir l'affaire" }).click();
+  await awa.getByRole("tab", { name: "Accès" }).click();
+  for (const nom of ["moussa", "fatou"]) {
+    const liste = awa.getByLabel("Personne");
+    const option = await liste.locator("option", { hasText: `(${nom})` }).getAttribute("value");
+    await liste.selectOption(option);
+    await awa.getByRole("button", { name: "Donner accès" }).click();
+    await awa.getByRole("listitem").filter({ hasText: nom }).getByRole("button").waitFor();
+  }
+  await photo(awa, "acces");
+
+  await moussa.reload();
+  await moussa.getByRole("link", { name: reference }).click();
+  await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
+  const remplir = async (sha256) => {
+    await moussa.getByLabel("Fichier", { exact: true }).setInputFiles({
+      name: "poste-comptabilite.raw",
+      mimeType: "application/octet-stream",
+      buffer: contenu,
+    });
+    await moussa.getByLabel("Empreinte SHA-256").fill(sha256);
+    await moussa.getByLabel("Nature").fill("Mémoire vive");
+    await moussa.getByLabel("Remise par").fill("Service informatique");
+    await moussa.getByLabel("Lieu", { exact: true }).fill("Dakar");
+    await moussa.getByLabel("Reçue le").fill("2026-12-20T09:30");
+    await moussa.getByLabel("À conserver jusqu'au").fill("2031-12-31");
+    await moussa.getByLabel("Méthode de collecte").fill("Capture de la mémoire sur poste allumé");
+    await moussa.getByLabel("Motif", { exact: true }).fill("Connexions inhabituelles");
+    await moussa.getByLabel("Autorisation écrite").fill("Note fictive 12");
+  };
+  await remplir("0".repeat(64));
+  await photo(moussa, "depot");
+  await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
+  await moussa.getByRole("alert").waitFor();
+  await photo(moussa, "depot-refuse");
+  await remplir(empreinte);
+  await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
+  await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
+  await moussa.getByLabel(`SHA-256 ${empreinte}`).waitFor();
+  await moussa.getByRole("button", { name: "Vérifier l'original" }).click();
+  await moussa.getByText("original intact").waitFor();
+
+  await fatou.reload();
+  await fatou.getByRole("link", { name: reference }).click();
+  assert.equal(await fatou.getByRole("button", { name: "Déposer une preuve" }).count(), 0);
+  await fatou.getByRole("button", { name: "Créer une copie de travail" }).click();
+  await motif(fatou, "Créer la copie", "Analyse de la mémoire");
+  await fatou.getByText("Copie de travail créée et vérifiée.").waitFor();
+  await photo(fatou, "preuves");
+  await fatou.getByRole("button", { name: "Détruire la copie" }).click();
+  await photo(fatou, "motif");
+  await motif(fatou, "Détruire la copie", "Analyse terminée");
+  await fatou.getByText("Copie de travail détruite.").waitFor();
+
+  await fatou.getByRole("tab", { name: "Journal" }).click();
+  await fatou.getByText("Copie détruite").waitFor();
+  const actions = await fatou.locator(".chaine strong").allTextContents();
+  for (const attendue of ["Affaire ouverte", "Incident : empreinte différente", "Preuve déposée",
+    "Original vérifié", "Copie créée", "Copie détruite"])
+    assert(actions.includes(attendue), `${attendue} absente du journal : ${actions}`);
+  await fatou.getByText("Accès donné : Moussa Fall (moussa)").waitFor();
+  await fatou.getByLabel(`SHA-256 ${"0".repeat(64)}`).waitFor();
+  await photo(fatou, "journal");
+  await fatou.setViewportSize({ width: 390, height: 844 });
+  await photo(fatou, "journal-telephone");
+  await fatou.getByRole("tab", { name: "Preuves" }).click();
+  await photo(fatou, "preuves-telephone");
+  const largeur = await fatou.evaluate(() => document.documentElement.scrollWidth);
+  assert(largeur <= 390, `La page déborde sur téléphone : ${largeur}px`);
+
+  await moussa.getByRole("link", { name: "Contrôler le registre" }).click();
+  await moussa.getByRole("button", { name: "Contrôler et relire les originaux" }).click();
+  await moussa.getByText("Aucune anomalie.").waitFor();
+  await photo(moussa, "controle");
+
+  // Deuxième connexion : le code est exigé, et un code faux est refusé.
+  await fatou.setViewportSize({ width: 1280, height: 900 });
+  await fatou.getByRole("button", { name: "Se déconnecter" }).click();
+  await fatou.fill("#username", "fatou");
+  await fatou.fill("#password", MOT_DE_PASSE);
+  await fatou.click("[type=submit]");
+  await fatou.fill("#otp", "000000");
+  await fatou.click("[type=submit]");
+  await fatou.getByText("Code d'authentification invalide").or(fatou.locator("#input-error-otp")).first().waitFor();
+  await photo(fatou, "code-refuse");
+  assert.equal(await fatou.getByRole("button", { name: "Se déconnecter" }).count(), 0);
+  // Le code suivant est accepté d'avance : le code courant a déjà servi à l'enregistrement.
+  await fatou.fill("#otp", codeUnique(secret, 1));
+  await fatou.click("[type=submit]");
+  await fatou.getByRole("button", { name: "Se déconnecter" }).waitFor();
+
+  for (const p of [awa, moussa, fatou]) assert.deepEqual(p.erreurs, []);
+  console.log("Parcours réussi.");
+} catch (e) {
+  for (const [i, c] of navigateur.contexts().entries())
+    for (const p of c.pages()) await photo(p, `echec-${i}`);
+  throw e;
+} finally {
+  await navigateur.close();
+}

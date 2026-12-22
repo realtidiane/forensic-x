@@ -6,7 +6,9 @@ Plateforme d'investigation numérique à usage interne. Code propriétaire.
 
 | Dossier | Contenu | État |
 | --- | --- | --- |
-| `registre/` | Registre des preuves, coffre chiffré, journal chaîné, scellés | Phase 1, lot 1 |
+| `registre/` | Registre des preuves, coffre chiffré, journal chaîné, scellés, API | Phase 1, lots 1 et 2 |
+| `interface/` | Interface web | Phase 1, lot 2 |
+| `deploiement/` | [Installation](deploiement/README.md), comptes et rôles, essai complet | Phase 1, lot 2 |
 | `outils/` | Contrôle du dépôt avant envoi | Phase 1, lot 1 |
 | `docs/plans/` | Plans de développement | |
 

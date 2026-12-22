@@ -1,0 +1,220 @@
+import hashlib
+import time
+
+import jwt
+import pytest
+from conftest import RECEPTION
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+from psycopg_pool import ConnectionPool
+
+from forensicx_registre import cles
+from forensicx_registre.api import Contexte, api, creer_application
+from forensicx_registre.identite import AUDIENCE, Verificateur
+
+EMETTEUR = "https://forensicx.test/realms/forensicx"
+CLE = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+AUTRE_CLE = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+
+def jeton(identifiant="awa", *roles, cle=CLE, algorithme="RS256", **champs):
+    maintenant = int(time.time())
+    contenu = {
+        "iss": EMETTEUR, "aud": AUDIENCE, "sub": f"id-{identifiant}", "typ": "Bearer",
+        "iat": maintenant, "exp": maintenant + 60, "preferred_username": identifiant,
+        "realm_access": {"roles": list(roles)},
+    } | champs  # fmt: skip
+    return jwt.encode({c: v for c, v in contenu.items() if v is not None}, cle, algorithme)
+
+
+@pytest.fixture
+def client(admin, dsn, coffre, dossier_cles, scelles_externes, tmp_path):
+    def ouvrir():
+        return Contexte(
+            pool=ConnectionPool(
+                # Une seule connexion : une requête qui en prendrait deux se bloquerait.
+                dsn, open=False, min_size=1, max_size=1, timeout=5,
+                kwargs={"autocommit": True, "options": "-c role=registre_application"},
+            ),
+            coffre=coffre,
+            verificateur=Verificateur(EMETTEUR, lambda _: CLE.public_key()),
+            copies=tmp_path / "copies",
+            scelles=scelles_externes,
+            cle_scelle=cles.lire_cle_scelle(dossier_cles / "scelle.cle"),
+        )  # fmt: skip
+
+    with TestClient(creer_application(ouvrir)) as c:
+        yield c
+
+
+class Compte:
+    def __init__(self, client, identifiant, *roles):
+        self.client, self.sujet = client, f"id-{identifiant}"
+        self.entetes = {"Authorization": f"Bearer {jeton(identifiant, *roles)}"}
+        assert self("GET", "/moi", 200)["roles"] == sorted(roles)
+
+    def __call__(self, methode, chemin, code, corps=None, **options):
+        options.setdefault("json", corps)
+        if "content" in options:
+            del options["json"]
+        r = self.client.request(methode, f"/api{chemin}", headers=self.entetes, **options)
+        assert r.status_code == code, r.text
+        return r.json() if r.content else None
+
+
+@pytest.fixture
+def comptes(client):
+    return {
+        nom: Compte(client, nom, role)
+        for nom, role in [
+            ("resp", "responsable"),
+            ("gard", "gardien"),
+            ("anal", "analyste"),
+            ("audi", "auditeur"),
+            ("autre", "gardien"),
+        ]
+    }
+
+
+@pytest.fixture
+def dossier(comptes):
+    corps = {"reference": "API-1", "intitule": "Essai"}
+    affaire = comptes["resp"]("POST", "/affaires", 201, corps)["id"]
+    for nom in ("gard", "anal"):
+        comptes["resp"]("POST", f"/affaires/{affaire}/membres", 204, {"sujet": f"id-{nom}"})
+    return affaire
+
+
+RENSEIGNEMENTS = RECEPTION | {
+    "recue_le": RECEPTION["recue_le"].isoformat(),
+    "conserver_jusqu_au": RECEPTION["conserver_jusqu_au"].isoformat(),
+}
+
+
+def deposer(compte, affaire, contenu=b"contenu", code=201, **champs):
+    corps = RENSEIGNEMENTS | champs
+    reception = compte("POST", f"/affaires/{affaire}/receptions", 201, corps)["id"]
+    return compte("PUT", f"/receptions/{reception}/contenu", code, content=contenu)
+
+
+@pytest.mark.parametrize(
+    "mauvais",
+    [
+        None,
+        "nimporte",
+        jeton("x", "gardien", cle=AUTRE_CLE),
+        jeton("x", "gardien", exp=int(time.time()) - 1),
+        jeton("x", "gardien", aud="account"),
+        jeton("x", "gardien", iss="https://autre.test"),
+        jeton("x", "gardien", typ="ID"),
+        jeton("x", "gardien", sub=None),
+        jeton("x", "gardien", preferred_username=None),
+        jeton("x", "gardien", cle="s" * 40, algorithme="HS256"),
+        jeton("x", "gardien", cle=None, algorithme="none"),
+    ],
+)
+def test_jeton_refuse(client, mauvais):
+    entetes = {"Authorization": f"Bearer {mauvais}"} if mauvais else {}
+    assert client.get("/api/affaires", headers=entetes).status_code == 401
+
+
+def test_compte_sans_role(client):
+    entetes = {"Authorization": f"Bearer {jeton('x', 'offline_access')}"}
+    assert client.get("/api/moi", headers=entetes).status_code == 403
+
+
+def test_toutes_les_routes_exigent_une_connexion(client):
+    """Une route ajoutée sans contrôle d'accès fait échouer ce test."""
+    libres = {
+        (methode, route.path)
+        for route in api.routes
+        for methode in route.methods - {"HEAD"}
+        if client.request(
+            methode, route.path.replace("{", "").replace("}", ""), json={}
+        ).status_code
+        != 401
+    }
+    assert libres == {("GET", "/api/sante")}
+
+
+def test_parcours(client, comptes, dossier, tmp_path):
+    contenu = b"octets" * 500_000
+    sha256 = hashlib.sha256(contenu).hexdigest()
+    resultat = deposer(comptes["gard"], dossier, contenu, sha256=sha256)
+    assert resultat["avertissement"] is None
+    preuve = resultat["id"]
+    comptes["gard"]("POST", f"/preuves/{preuve}/verification", 204)
+    copie = comptes["anal"]("POST", f"/preuves/{preuve}/copies", 201, {"motif": "analyse"})["id"]
+    assert (tmp_path / "copies" / copie / RECEPTION["nom"]).read_bytes() == contenu
+
+    fiche = comptes["anal"]("GET", f"/affaires/{dossier}", 200)
+    assert fiche["preuves"][0]["sha256"] == sha256
+    assert {m["sujet"] for m in fiche["membres"]} == {"id-resp", "id-gard", "id-anal"}
+    comptes["resp"]("POST", f"/affaires/{dossier}/cloture", 400, {"motif": "fin"})
+    comptes["anal"]("POST", f"/copies/{copie}/destruction", 204, {"motif": "fini"})
+    comptes["resp"]("POST", f"/affaires/{dossier}/cloture", 200, {"motif": "fin"})
+    assert comptes["audi"]("POST", "/controle?complet=true", 200) == []
+    historique = comptes["audi"]("GET", f"/affaires/{dossier}/historique", 200)
+    assert historique[-1]["acteur"] == "resp (id-resp) ; rôles : responsable"
+    ajouts = [e["details"]["identifiant"] for e in historique if e["action"] == "membre_ajoute"]
+    assert sorted(ajouts) == ["anal", "gard", "resp"]
+
+
+def test_roles(comptes, dossier):
+    preuve = deposer(comptes["gard"], dossier)["id"]
+    motif = {"motif": "x"}
+    for nom, methode, chemin, corps in [
+        ("anal", "POST", f"/affaires/{dossier}/receptions", RENSEIGNEMENTS),
+        ("anal", "POST", f"/preuves/{preuve}/verification", None),
+        ("gard", "POST", f"/preuves/{preuve}/copies", motif),
+        ("gard", "POST", "/affaires", {"reference": "a", "intitule": "b"}),
+        ("gard", "POST", f"/affaires/{dossier}/cloture", motif),
+        ("anal", "POST", f"/affaires/{dossier}/membres", {"sujet": "id-autre"}),
+        ("audi", "POST", f"/preuves/{preuve}/copies", motif),
+        ("anal", "POST", "/controle", None),
+        ("anal", "GET", "/utilisateurs", None),
+    ]:
+        comptes[nom](methode, chemin, 403, corps)
+
+
+def test_non_membre(comptes, dossier):
+    """Le bon rôle ne suffit pas : il faut être membre de l'affaire."""
+    preuve = deposer(comptes["gard"], dossier)["id"]
+    autre = comptes["autre"]
+    assert autre("GET", "/affaires", 200) == []
+    autre("GET", f"/affaires/{dossier}", 404)
+    autre("GET", f"/affaires/{dossier}/historique", 404)
+    autre("POST", f"/affaires/{dossier}/receptions", 404, RENSEIGNEMENTS)
+    autre("POST", f"/preuves/{preuve}/verification", 404)
+
+
+def test_membre_retire(comptes, dossier):
+    corps = RENSEIGNEMENTS
+    reception = comptes["gard"]("POST", f"/affaires/{dossier}/receptions", 201, corps)["id"]
+    comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-gard", 204)
+    comptes["gard"]("PUT", f"/receptions/{reception}/contenu", 404, content=b"a")
+    comptes["gard"]("GET", f"/affaires/{dossier}", 404)
+    comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-resp", 400)
+
+
+def test_reception_a_usage_unique_et_personnelle(comptes, dossier):
+    comptes["resp"]("POST", f"/affaires/{dossier}/membres", 204, {"sujet": "id-autre"})
+    corps = RENSEIGNEMENTS
+    reception = comptes["gard"]("POST", f"/affaires/{dossier}/receptions", 201, corps)["id"]
+    comptes["autre"]("PUT", f"/receptions/{reception}/contenu", 404, content=b"a")
+    comptes["gard"]("PUT", f"/receptions/{reception}/contenu", 201, content=b"a")
+    comptes["gard"]("PUT", f"/receptions/{reception}/contenu", 404, content=b"b")
+
+
+def test_erreurs_lisibles(comptes, dossier):
+    detail = deposer(comptes["gard"], dossier, code=409, sha256="0" * 64)["detail"]
+    assert "Incident" in detail
+    assert "vide" in deposer(comptes["gard"], dossier, b"", code=400)["detail"]
+    chemin = f"/affaires/{dossier}/receptions"
+    comptes["gard"]("POST", chemin, 400, RENSEIGNEMENTS | {"nom": "../x"})
+    comptes["gard"]("POST", chemin, 422, RENSEIGNEMENTS | {"recue_le": "2026-12-01T09:00"})
+
+
+def test_scelle_impossible_est_signale(comptes, dossier, scelles_externes):
+    scelles_externes.rename(scelles_externes.with_name("debranche"))
+    assert "pas scellée" in deposer(comptes["gard"], dossier)["avertissement"]

@@ -1,0 +1,136 @@
+import Keycloak from "keycloak-js";
+
+export type Role = "gardien" | "analyste" | "responsable" | "auditeur";
+
+export interface Moi {
+  identifiant: string;
+  nom: string;
+  sujet: string;
+  roles: Role[];
+}
+
+export interface Personne {
+  sujet: string;
+  identifiant: string;
+  nom: string;
+}
+
+export interface ResumeAffaire {
+  id: string;
+  reference: string;
+  intitule: string;
+  responsable: string;
+  statut: "ouverte" | "cloturee";
+  creee_le: string;
+  preuves: number;
+}
+
+export interface Preuve {
+  id: string;
+  nom: string;
+  nature: string;
+  sha256: string;
+  taille: number;
+  remettant: string;
+  lieu: string;
+  recue_le: string;
+  methode: string;
+  motif: string;
+  autorisation: string;
+  conserver_jusqu_au: string;
+  deposee_le: string;
+}
+
+export interface Copie {
+  id: string;
+  preuve_id: string;
+  emplacement: string;
+  creee_le: string;
+  detruite_le: string | null;
+}
+
+export interface Affaire extends Omit<ResumeAffaire, "preuves"> {
+  preuves: Preuve[];
+  copies: Copie[];
+  membres: Personne[];
+}
+
+export interface Entree {
+  sequence: number;
+  date_utc: string;
+  acteur: string;
+  action: string;
+  motif: string;
+  preuve_id: string | null;
+  details: Record<string, unknown>;
+  empreinte: string;
+}
+
+export interface Anomalie {
+  code: string;
+  message: string;
+}
+
+export const keycloak = new Keycloak({
+  url: window.location.origin,
+  realm: "forensicx",
+  clientId: "forensicx-interface",
+});
+
+async function jeton(): Promise<string> {
+  try {
+    await keycloak.updateToken(30);
+  } catch {
+    await keycloak.login();
+  }
+  return keycloak.token ?? "";
+}
+
+function messageErreur(statut: number, corps: string): string {
+  try {
+    const detail: unknown = JSON.parse(corps).detail;
+    if (typeof detail === "string") return detail;
+    if (Array.isArray(detail))
+      return `Champ refusé : ${detail.map((d) => d.loc?.at(-1)).join(", ")}.`;
+  } catch {
+    // La réponse ne vient pas de l'API : le statut suffit.
+  }
+  return `Le service ne répond pas correctement (code ${statut}). Réessayez dans un instant.`;
+}
+
+export async function appeler<T>(methode: string, chemin: string, corps?: unknown): Promise<T> {
+  const reponse = await fetch(`/api${chemin}`, {
+    method: methode,
+    headers: {
+      Authorization: `Bearer ${await jeton()}`,
+      ...(corps === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: corps === undefined ? undefined : JSON.stringify(corps),
+  });
+  const texte = await reponse.text();
+  if (!reponse.ok) throw new Error(messageErreur(reponse.status, texte));
+  return (texte ? JSON.parse(texte) : undefined) as T;
+}
+
+/** Envoie un fichier sans le charger en mémoire. fetch n'indique pas la progression d'un envoi. */
+export async function envoyer(
+  chemin: string,
+  fichier: File,
+  progression: (part: number) => void,
+): Promise<{ id: string; avertissement: string | null }> {
+  const acces = await jeton();
+  return new Promise((resoudre, rejeter) => {
+    const requete = new XMLHttpRequest();
+    requete.open("PUT", `/api${chemin}`);
+    requete.setRequestHeader("Authorization", `Bearer ${acces}`);
+    requete.setRequestHeader("Content-Type", "application/octet-stream");
+    requete.upload.onprogress = (e) => progression(e.loaded / Math.max(e.total, 1));
+    requete.onload = () =>
+      requete.status < 300
+        ? resoudre(JSON.parse(requete.responseText))
+        : rejeter(new Error(messageErreur(requete.status, requete.responseText)));
+    requete.onerror = () =>
+      rejeter(new Error("Envoi interrompu. Aucune preuve n'a été enregistrée : recommencez."));
+    requete.send(fichier);
+  });
+}

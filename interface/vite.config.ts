@@ -1,0 +1,14 @@
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+// En développement, reproduit la passerelle : une seule adresse pour l'interface, l'API et Keycloak.
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      "/api": "http://127.0.0.1:8000",
+      "/realms": { target: "http://127.0.0.1:8180", xfwd: true },
+      "/resources": { target: "http://127.0.0.1:8180", xfwd: true },
+    },
+  },
+});

@@ -26,7 +26,7 @@ jobs:
       - run: pipx install uv
       - run: uv sync --locked
         working-directory: registre
-      - run: uv run ruff check . && uv run ruff format --check .
+      - run: uv run ruff check . ../deploiement && uv run ruff format --check . ../deploiement
         working-directory: registre
       - run: uv run pytest -q
         working-directory: registre
@@ -38,3 +38,19 @@ jobs:
       - run: docker build -f Dockerfile.tests -t forensicx-registre-tests .
         working-directory: registre
       - run: docker run --rm --network none forensicx-registre-tests
+  installation-complete:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci && npm run build && npm install --no-save playwright@1.66.1 && npx playwright install --with-deps chromium
+        working-directory: interface
+      - run: ./deploiement/essai.sh
+        env:
+          FORENSICX_ESSAI_IMAGES: ${{ runner.temp }}/images
+      - if: failure()
+        run: docker compose logs --tail 80
+        working-directory: deploiement

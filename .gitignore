@@ -8,3 +8,5 @@ dist/
 *.cle
 *.pem
 /donnees/
+node_modules/
+/deploiement/prive/

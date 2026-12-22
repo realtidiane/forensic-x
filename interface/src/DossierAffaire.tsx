@@ -1,0 +1,455 @@
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  Champ,
+  type DemandeMotif,
+  DialogueMotif,
+  Empreinte,
+  Erreur,
+  valeurs,
+} from "./composants";
+import { formaterDate, formaterJour, formaterTaille, nommerAction } from "./format";
+import {
+  type Affaire,
+  appeler,
+  type Copie,
+  type Entree,
+  envoyer,
+  type Moi,
+  type Personne,
+  type Preuve,
+} from "./service";
+
+type Onglet = "preuves" | "journal" | "acces";
+type Agir = (action: () => Promise<unknown>, succes: string) => Promise<void>;
+
+interface Proprietes {
+  id: string;
+  moi: Moi;
+  apres: () => Promise<void>;
+}
+
+export function DossierAffaire({ id, moi, apres }: Proprietes) {
+  const [affaire, setAffaire] = useState<Affaire>();
+  const [erreur, setErreur] = useState<string>();
+  const [succes, setSucces] = useState<string>();
+  const [onglet, setOnglet] = useState<Onglet>("preuves");
+  const [depot, setDepot] = useState(false);
+  const [demande, setDemande] = useState<DemandeMotif>();
+
+  const charger = useCallback(async () => {
+    try {
+      setAffaire(await appeler<Affaire>("GET", `/affaires/${id}`));
+    } catch (e) {
+      setErreur((e as Error).message);
+    }
+  }, [id]);
+  useEffect(() => void charger(), [charger]);
+
+  const agir: Agir = async (action, message) => {
+    setErreur(undefined);
+    setSucces(undefined);
+    try {
+      await action();
+      setSucces(message);
+    } catch (e) {
+      setErreur((e as Error).message);
+    }
+    // Un échec peut aussi avoir changé le journal, par exemple un incident.
+    await Promise.all([charger(), apres()]);
+  };
+
+  if (!affaire) return <Erreur message={erreur} />;
+
+  const ouverte = affaire.statut === "ouverte";
+  const membre = affaire.membres.some((m) => m.sujet === moi.sujet);
+  const peut = (role: Moi["roles"][number]) => ouverte && membre && moi.roles.includes(role);
+
+  const cloturer = () =>
+    setDemande({
+      question: "Clôturer l'affaire ?",
+      consequence: "Aucune preuve ni copie ne pourra plus y être ajoutée. Une affaire ne se rouvre pas.",
+      bouton: "Clôturer l'affaire",
+      suite: (motif) =>
+        void agir(() => appeler("POST", `/affaires/${id}/cloture`, { motif }), "Affaire clôturée."),
+    });
+
+  return (
+    <article>
+      {demande && <DialogueMotif demande={demande} fermer={() => setDemande(undefined)} />}
+      <header className="titre">
+        <div>
+          <h1>{affaire.intitule}</h1>
+          <p>
+            {affaire.reference}, ouverte le {formaterDate(affaire.creee_le)} par{" "}
+            {affaire.responsable}
+            {!ouverte && <strong>. Affaire clôturée.</strong>}
+          </p>
+        </div>
+        {peut("responsable") && (
+          <button className="discret" onClick={cloturer}>
+            Clôturer l'affaire
+          </button>
+        )}
+      </header>
+
+      <div className="onglets" role="tablist">
+        {(
+          [
+            ["preuves", "Preuves"],
+            ["journal", "Journal"],
+            ["acces", "Accès"],
+          ] as const
+        ).map(([code, nom]) => (
+          <button
+            key={code}
+            role="tab"
+            aria-selected={onglet === code}
+            onClick={() => {
+              setOnglet(code);
+              setErreur(undefined);
+              setSucces(undefined);
+            }}
+          >
+            {nom}
+          </button>
+        ))}
+      </div>
+
+      <div aria-live="polite">
+        <Erreur message={erreur} />
+        {succes && <p className="succes">{succes}</p>}
+      </div>
+
+      {onglet === "preuves" &&
+        (depot ? (
+          <Depot
+            affaire={id}
+            fermer={() => setDepot(false)}
+            termine={async (avertissement) => {
+              setDepot(false);
+              setSucces("Preuve déposée, relue et inscrite au journal.");
+              setErreur(avertissement ?? undefined);
+              await Promise.all([charger(), apres()]);
+            }}
+          />
+        ) : (
+          <>
+            {peut("gardien") && <button onClick={() => setDepot(true)}>Déposer une preuve</button>}
+            {affaire.preuves.length === 0 && (
+              <p className="vide">
+                Aucune preuve dans cette affaire.
+                {!peut("gardien") && " Seul un gardien membre de l'affaire peut en déposer."}
+              </p>
+            )}
+            {affaire.preuves.map((p) => (
+              <FichePreuve
+                key={p.id}
+                preuve={p}
+                copies={affaire.copies.filter((c) => c.preuve_id === p.id && !c.detruite_le)}
+                verifiable={membre && moi.roles.includes("gardien")}
+                copiable={peut("analyste")}
+                agir={agir}
+                demander={setDemande}
+              />
+            ))}
+          </>
+        ))}
+      {onglet === "journal" && <Journal affaire={affaire} />}
+      {onglet === "acces" && <Acces affaire={affaire} moi={moi} modifiable={peut("responsable")} agir={agir} />}
+    </article>
+  );
+}
+
+function FichePreuve(props: {
+  preuve: Preuve;
+  copies: Copie[];
+  verifiable: boolean;
+  copiable: boolean;
+  agir: Agir;
+  demander: (demande: DemandeMotif) => void;
+}) {
+  const { preuve: p, copies, agir } = props;
+  const [enCours, setEnCours] = useState<string>();
+
+  async function lancer(etat: string, action: () => Promise<unknown>, succes: string) {
+    setEnCours(etat);
+    await agir(action, succes);
+    setEnCours(undefined);
+  }
+  const verifier = () =>
+    lancer(
+      "Relecture de l'original…",
+      () => appeler("POST", `/preuves/${p.id}/verification`),
+      `${p.nom} : original intact.`,
+    );
+  const copier = () =>
+    props.demander({
+      question: "Créer une copie de travail ?",
+      consequence: `La copie de ${p.nom} est comparée à l'original avant usage.`,
+      bouton: "Créer la copie",
+      suite: (motif) =>
+        void lancer(
+          "Création de la copie…",
+          () => appeler("POST", `/preuves/${p.id}/copies`, { motif }),
+          "Copie de travail créée et vérifiée.",
+        ),
+    });
+  const detruire = (copie: Copie) =>
+    props.demander({
+      question: "Détruire cette copie de travail ?",
+      consequence: "L'original reste dans le coffre.",
+      bouton: "Détruire la copie",
+      suite: (motif) =>
+        void lancer(
+          "Destruction de la copie…",
+          () => appeler("POST", `/copies/${copie.id}/destruction`, { motif }),
+          "Copie de travail détruite.",
+        ),
+    });
+
+  return (
+    <section className="etiquette" aria-label={p.nom}>
+      <h2>{p.nom}</h2>
+      <p>
+        {p.nature}, {formaterTaille(p.taille)}
+      </p>
+      <Empreinte sha256={p.sha256} />
+      <dl>
+        <dt>Remise par</dt>
+        <dd>
+          {p.remettant}, {p.lieu}, le {formaterDate(p.recue_le)}
+        </dd>
+        <dt>Collecte</dt>
+        <dd>{p.methode}</dd>
+        <dt>Autorisation</dt>
+        <dd>{p.autorisation}</dd>
+        <dt>Conservation</dt>
+        <dd>jusqu'au {formaterJour(p.conserver_jusqu_au)}</dd>
+      </dl>
+      {copies.length > 0 && (
+        <ul className="copies">
+          {copies.map((c) => (
+            <li key={c.id}>
+              <span>
+                Copie de travail du {formaterDate(c.creee_le)}
+                <code>{c.emplacement}</code>
+              </span>
+              {props.copiable && (
+                <button className="discret" disabled={!!enCours} onClick={() => detruire(c)}>
+                  Détruire la copie
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="boutons">
+        {props.verifiable && (
+          <button className="discret" disabled={!!enCours} onClick={verifier}>
+            Vérifier l'original
+          </button>
+        )}
+        {props.copiable && (
+          <button className="discret" disabled={!!enCours} onClick={copier}>
+            Créer une copie de travail
+          </button>
+        )}
+        {enCours && <span role="status">{enCours}</span>}
+      </div>
+    </section>
+  );
+}
+
+function Depot(props: {
+  affaire: string;
+  fermer: () => void;
+  termine: (avertissement: string | null) => Promise<void>;
+}) {
+  const [erreur, setErreur] = useState<string>();
+  const [part, setPart] = useState<number>();
+
+  useEffect(() => {
+    if (part === undefined) return;
+    const retenir = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", retenir);
+    return () => window.removeEventListener("beforeunload", retenir);
+  }, [part]);
+
+  async function deposer(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formulaire = e.currentTarget;
+    const fichier = new FormData(formulaire).get("fichier") as File;
+    const { recue_le, sha256, ...champs } = valeurs(formulaire);
+    setErreur(undefined);
+    setPart(0);
+    try {
+      const { id } = await appeler<{ id: string }>("POST", `/affaires/${props.affaire}/receptions`, {
+        ...champs,
+        nom: fichier.name,
+        recue_le: new Date(recue_le ?? "").toISOString(),
+        sha256: sha256?.trim() || null,
+      });
+      const resultat = await envoyer(`/receptions/${id}/contenu`, fichier, setPart);
+      await props.termine(resultat.avertissement);
+    } catch (e) {
+      setErreur((e as Error).message);
+      setPart(undefined);
+    }
+  }
+
+  return (
+    <form className="formulaire" onSubmit={deposer}>
+      <h2>Déposer une preuve</h2>
+      <p className="aide">
+        L'original est chiffré, relu en entier, puis inscrit au journal. Il ne pourra plus être
+        modifié ni supprimé.
+      </p>
+      <fieldset disabled={part !== undefined}>
+        <Champ nom="fichier" libelle="Fichier" type="file" />
+        <Champ
+          nom="sha256"
+          libelle="Empreinte SHA-256 fournie"
+          required={false}
+          pattern="\s*[0-9a-fA-F]{64}\s*"
+          title="64 caractères, chiffres et lettres de a à f"
+          aide="Un écart avec le fichier reçu bloque le dépôt et ouvre un incident."
+        />
+        <Champ nom="nature" libelle="Nature" aide="Mémoire vive, image disque, journaux…" />
+        <div className="paire">
+          <Champ nom="remettant" libelle="Remise par" />
+          <Champ nom="lieu" libelle="Lieu" />
+          <Champ nom="recue_le" libelle="Reçue le" type="datetime-local" />
+          <Champ nom="conserver_jusqu_au" libelle="À conserver jusqu'au" type="date" />
+        </div>
+        <Champ nom="methode" libelle="Méthode de collecte" />
+        <Champ nom="motif" libelle="Motif" />
+        <Champ nom="autorisation" libelle="Autorisation écrite" aide="Référence du document." />
+      </fieldset>
+      <Erreur message={erreur} />
+      {part !== undefined ? (
+        <p role="status">
+          <progress value={part} />{" "}
+          {part < 1 ? `Envoi : ${Math.floor(part * 100)} %` : "Relecture du coffre…"}
+        </p>
+      ) : (
+        <div className="boutons">
+          <button>Déposer la preuve</button>
+          <button type="button" className="discret" onClick={props.fermer}>
+            Annuler
+          </button>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** Ce que l'entrée concerne : une personne, une preuve, ou un fichier refusé. */
+function objet(e: Entree, preuves: Map<string, string>): string | undefined {
+  if (e.preuve_id) return preuves.get(e.preuve_id);
+  if (e.action.startsWith("membre_")) return `${e.details.nom} (${e.details.identifiant})`;
+  if (e.action === "incident_empreinte") return String(e.details.nom);
+}
+
+function Journal({ affaire }: { affaire: Affaire }) {
+  const [entrees, setEntrees] = useState<Entree[]>();
+  const [erreur, setErreur] = useState<string>();
+  useEffect(() => {
+    appeler<Entree[]>("GET", `/affaires/${affaire.id}/historique`)
+      .then(setEntrees)
+      .catch((e: Error) => setErreur(e.message));
+  }, [affaire]);
+
+  const noms = new Map(affaire.preuves.map((p) => [p.id, p.nom]));
+  return (
+    <>
+      <Erreur message={erreur} />
+      <ol className="chaine">
+        {entrees?.map((e) => (
+          <li key={e.sequence} className={e.action.startsWith("incident") ? "incident" : undefined}>
+            <time dateTime={e.date_utc}>{formaterDate(e.date_utc)}</time>
+            <div>
+              <strong>{nommerAction(e.action)}</strong>
+              {objet(e, noms) && <span> : {objet(e, noms)}</span>}
+              <p>{e.motif}</p>
+              {e.action === "incident_empreinte" && (
+                <dl className="ecart">
+                  <dt>Fournie</dt>
+                  <dd><Empreinte sha256={String(e.details.sha256_attendu)} /></dd>
+                  <dt>Calculée</dt>
+                  <dd><Empreinte sha256={String(e.details.sha256_calcule)} /></dd>
+                </dl>
+              )}
+              <small title={e.acteur}>{e.acteur.split(" (")[0]}</small>
+            </div>
+            <code title={`Empreinte de l'entrée ${e.sequence} : ${e.empreinte}`}>
+              {e.empreinte.slice(0, 8)}
+            </code>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+function Acces(props: { affaire: Affaire; moi: Moi; modifiable: boolean; agir: Agir }) {
+  const { affaire, modifiable, agir } = props;
+  const [connus, setConnus] = useState<Personne[]>([]);
+  useEffect(() => {
+    if (modifiable)
+      appeler<Personne[]>("GET", "/utilisateurs").then(setConnus, () => setConnus([]));
+  }, [modifiable]);
+
+  const candidats = connus.filter((c) => !affaire.membres.some((m) => m.sujet === c.sujet));
+  async function ajouter(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const corps = valeurs(e.currentTarget);
+    await agir(() => appeler("POST", `/affaires/${affaire.id}/membres`, corps), "Accès donné.");
+  }
+
+  return (
+    <>
+      <ul className="membres">
+        {affaire.membres.map((m) => (
+          <li key={m.sujet}>
+            <span>
+              {m.nom} <small>{m.identifiant}</small>
+            </span>
+            {modifiable && m.sujet !== props.moi.sujet && (
+              <button
+                className="discret"
+                onClick={() =>
+                  agir(
+                    () => appeler("DELETE", `/affaires/${affaire.id}/membres/${encodeURIComponent(m.sujet)}`),
+                    "Accès retiré.",
+                  )
+                }
+              >
+                Retirer l'accès
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {modifiable &&
+        (candidats.length > 0 ? (
+          <form className="ligne" onSubmit={ajouter}>
+            <label>
+              Personne{" "}
+              <select name="sujet">
+                {candidats.map((c) => (
+                  <option key={c.sujet} value={c.sujet}>
+                    {c.nom} ({c.identifiant})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button>Donner accès</button>
+          </form>
+        ) : (
+          <p className="aide">
+            Personne d'autre à ajouter. Une personne apparaît ici après sa première connexion.
+          </p>
+        ))}
+    </>
+  );
+}
