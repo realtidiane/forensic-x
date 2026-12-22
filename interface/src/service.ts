@@ -146,8 +146,27 @@ function messageErreur(statut: number, corps: string): string {
   return `Le service ne répond pas correctement (code ${statut}). Réessayez dans un instant.`;
 }
 
+/** Une mise à jour coupe le service quelques secondes : une lecture attend son retour. Une action
+ * n'est jamais renvoyée seule, car le service a pu la faire avant la coupure. */
+async function joindre(adresse: string, options: RequestInit): Promise<Response> {
+  const lecture = options.method === "GET";
+  for (let reste = lecture ? 4 : 0; ; reste--) {
+    try {
+      return await fetch(adresse, options);
+    } catch {
+      if (reste === 0)
+        throw new Error(
+          lecture
+            ? "Le service est injoignable. Rechargez la page dans un instant."
+            : "Le service a été coupé pendant l'action. Rechargez la page et regardez si elle a été faite avant de recommencer.",
+        );
+      await new Promise((suite) => setTimeout(suite, 3000));
+    }
+  }
+}
+
 async function demander(methode: string, chemin: string, corps?: unknown): Promise<Response> {
-  const reponse = await fetch(`/api${chemin}`, {
+  const reponse = await joindre(`/api${chemin}`, {
     method: methode,
     headers: {
       Authorization: `Bearer ${await jeton()}`,
