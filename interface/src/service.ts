@@ -84,6 +84,8 @@ export type TypeConstat =
   | "partition"
   | "fichier_disque"
   | "modification_fichier"
+  | "machine"
+  | "adresse_externe"
   | TypeReseau;
 
 export interface Analyse {

@@ -306,7 +306,7 @@ try {
       fatou.getByRole("listitem").filter({ hasText: outil })
         .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
     await resultats("Zeek");
-    await fatou.getByRole("button", { name: "Pages web (3)" }).waitFor();
+    await fatou.getByRole("button", { name: "Pages web (3)" }).click();
     await fatou.getByText("UNION+SELECT").first().waitFor();
     await photo(fatou, "reseau-web", false);
     await fatou.getByRole("button", { name: "Fichiers (3)" }).click();

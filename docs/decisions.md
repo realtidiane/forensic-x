@@ -51,3 +51,4 @@
 | 2026-12-22 | Une analyse annulée ne garde aucun résultat, même arrivé juste avant l'arrêt | Sans manifeste inscrit au journal, rien ne l'atteste |
 | 2026-12-22 | Une capture mémoire brute analysée porte toujours un avertissement sur sa taille | La coupure n'y est pas détectable ; seul l'analyste connaît la mémoire de la machine saisie |
 | 2026-12-22 | Au-delà d'un million de constats, une capture réseau garde entiers ses journaux les plus courts | Sur 11 millions de paquets, les noms demandés prenaient toute la place : les pages web et les connexions n'étaient plus à l'écran |
+| 2026-12-22 | Le moteur réseau résume chaque machine et chaque adresse d'Internet, sans rien deviner | Exercices publics de 2025 et 2026 : les réponses étaient dans les journaux, mais dispersées. Deux serveurs pirates n'avaient aucun nom, et le nom complet de la victime n'était pas lu par Zeek |

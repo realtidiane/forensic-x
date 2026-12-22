@@ -56,6 +56,14 @@ autres protocoles. Leur `type_date` vaut `capture`. `origine`, `port_origine`, `
 `port_destination` et `connexion` relient les constats d'une même connexion. Un `echange` porte le
 nom du `journal` et ses valeurs en texte dans `details`.
 
+Il ajoute deux types tirés de plusieurs journaux, sans date. Une `machine` porte `adresse`, `nom`,
+`mac`, `domaine`, `comptes` (sessions accordées par Kerberos ou NTLM) et `personnes` (noms complets
+que cette machine a demandés au domaine). Une `adresse_externe` porte `adresse`, `noms`, `ports`,
+`sens`, `machines`, `connexions`, `octets_envoyes`, `octets_recus`, `premiere` et `derniere` ;
+`noms` vaut `null` si ni le DNS, ni une session chiffrée, ni une page web ne la nomme.
+`octets_envoyes` se lit toujours depuis la machine du réseau surveillé. Leurs `sources` donnent au
+plus 50 lignes.
+
 Le moteur The Sleuth Kit rend trois types. Une `partition` porte `debut` (en secteurs), `octets`,
 `description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`
 porte `chemin`, `nature`, `efface`, `entree_reutilisee`, `octets`, `cree_le`, `modifie_le`, `lu_le`,

@@ -119,6 +119,8 @@ const vues: [TypeConstat, string][] = [
   ["fichier_disque", "Fichiers du disque"],
   ["modification_fichier", "Modifications"],
   ["partition", "Partitions"],
+  ["machine", "Machines"],
+  ["adresse_externe", "Adresses d'Internet"],
   ["echange_web", "Pages web"],
   ["nom_demande", "Noms demandés"],
   ["session_tls", "Sessions chiffrées"],
@@ -393,6 +395,69 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Modifié", (c) => instant(c.date)],
     ["Fichier", (c) => <FichierDisque donnees={c.donnees} />],
   ],
+  machine: [
+    ["Adresse", (c) => texte(c.donnees.adresse)],
+    ["Nom", (c) => texte(c.donnees.nom)],
+    ["Domaine", (c) => texte(c.donnees.domaine)],
+    ["Adresse MAC", (c) => texte(c.donnees.mac)],
+    [
+      "Comptes",
+      (c) => (
+        <>
+          {texte(c.donnees.comptes)}
+          {texte(c.donnees.personnes) && (
+            <small>Noms complets demandés : {texte(c.donnees.personnes)}</small>
+          )}
+        </>
+      ),
+    ],
+  ],
+  adresse_externe: [
+    [
+      "Adresse",
+      (c) => (
+        <>
+          {texte(c.donnees.adresse)}
+          {c.donnees.noms ? (
+            <small>{texte(c.donnees.noms)}</small>
+          ) : (
+            <small className="signal">Aucun nom dans la capture</small>
+          )}
+        </>
+      ),
+    ],
+    [
+      "Ports",
+      (c) => (
+        <>
+          {texte(c.donnees.ports)}
+          <small>
+            {Number(c.donnees.connexions).toLocaleString("fr")}{" "}
+            {c.donnees.connexions === 1 ? "connexion" : "connexions"}, sens {texte(c.donnees.sens)}
+          </small>
+        </>
+      ),
+    ],
+    ["Machines", (c) => texte(c.donnees.machines)],
+    [
+      "Volume",
+      (c) => (
+        <>
+          Envoyé : {octets(c.donnees.octets_envoyes)}
+          <small>Reçu : {octets(c.donnees.octets_recus)}</small>
+        </>
+      ),
+    ],
+    [
+      "Période",
+      (c) => (
+        <>
+          {instant(c.donnees.premiere)}
+          <small>{instant(c.donnees.derniere)}</small>
+        </>
+      ),
+    ],
+  ],
   certificat: [
     ["Vu le", (c) => instant(c.date)],
     ["Certificat", (c) => <Echange type="certificat" donnees={c.donnees} />],
@@ -549,6 +614,10 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
           " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
         {type === "fichier_disque" &&
           " Un fichier effacé reste visible tant que sa place n'a pas resservi."}
+        {type === "machine" &&
+          " Ce que la capture dit de chaque machine : adresses attribuées et sessions ouvertes."}
+        {type === "adresse_externe" &&
+          " Les adresses que rien ne nomme dans la capture sont en tête : un programme les a contactées directement, ou leur nom a été demandé avant la capture."}
         {type === "alerte" &&
           " Une alerte est un indice à vérifier. Les plus graves sont en tête."}
       </p>
