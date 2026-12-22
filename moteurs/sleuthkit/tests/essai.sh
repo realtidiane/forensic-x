@@ -78,7 +78,6 @@ FIN
 python3 -I - "$poste/constats.jsonl" <<'FIN'
 import json, sys
 lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
-reglages = {c["donnees"]["nom"]: c["donnees"]["valeur"] for c in lus if c["type"] == "reglage_windows"}
 lus = {c["type"]: (c["date"], c["donnees"]) for c in lus}
 _, tache = lus["tache_planifiee"]
 assert (tache["nom"], tache["arguments"]) == ("Copie du soir", "-tout"), tache
@@ -98,6 +97,7 @@ FIN
 python3 -I - "$poste/constats.jsonl" <<'FIN'
 import json, sys
 lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+reglages = {c["donnees"]["nom"]: c["donnees"]["valeur"] for c in lus if c["type"] == "reglage_windows"}
 lus = {c["type"]: (c["date"], c["donnees"]) for c in lus}
 copie, quand = r"C:\Users\Awa\copie.exe", "2020-09-19T02:34:20"
 date, lance = lus["execution_programme"]
