@@ -1,0 +1,10 @@
+#!/bin/sh
+# Contrôle tous les commits absents du serveur, y compris les fichiers supprimés ensuite.
+racine=$(git rev-parse --show-toplevel) || exit 1
+while read -r _ objet _ _; do
+    case "$objet" in *[!0]*) ;; *) continue ;; esac
+    python3 "$racine/outils/controle_depot.py" "$objet" --not --remotes || {
+        echo "Envoi refusé : retirez ces fichiers de l'historique." >&2
+        exit 1
+    }
+done
