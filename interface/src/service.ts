@@ -114,6 +114,19 @@ export interface ConstatDate extends Constat {
   date: string;
 }
 
+export interface ResumeAlertes {
+  gravites: { gravite: string; nombre: number }[];
+  machines: { machine: string; nombre: number }[];
+  regles: {
+    regle: string;
+    gravite: string;
+    nombre: number;
+    machines: number;
+    premiere: string | null;
+    derniere: string | null;
+  }[];
+}
+
 export interface Anomalie {
   code: string;
   message: string;

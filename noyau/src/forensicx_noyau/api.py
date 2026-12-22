@@ -40,7 +40,19 @@ RECHERCHE = (
     "(%(texte)s = '' OR strpos(lower(donnees::text), lower(%(json)s)) > 0 AND EXISTS ("
     "SELECT FROM jsonb_each_text(donnees) v WHERE strpos(lower(v.value), lower(%(texte)s)) > 0))"
 )
+# Un journal Windows nomme l'ordinateur, une capture réseau l'adresse d'origine.
+MACHINE = "coalesce(donnees->>'ordinateur', donnees->>'origine', '')"
+GRAVITES = "ARRAY['critical', 'high', 'medium', 'low']"
+# Un filtre absent laisse tout passer. Il ne sert que pour les alertes.
+FILTRES_ALERTES = (
+    "(%(gravite)s::text IS NULL OR donnees->>'gravite' = %(gravite)s)"
+    f" AND (%(machine)s::text IS NULL OR {MACHINE} = %(machine)s)"
+    " AND (%(regle)s::text IS NULL OR donnees->>'regle' = %(regle)s)"
+)
+MACHINES_MAX = 1000
 Motif = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+Recherche = Annotated[str, StringConstraints(max_length=200)]
+Filtre = Annotated[str, StringConstraints(max_length=2000)] | None
 Outil = Literal["volatility", "hayabusa", "plaso", "zeek", "suricata"]
 
 
@@ -131,20 +143,29 @@ def demander(corps: NouvelleAnalyse, acces: Jeton, ctx: Ctx, conn: Conn) -> dict
     return {"id": identifiant}
 
 
-@api.get("/analyses/{analyse_id}/constats")
-def constats(
-    analyse_id: UUID, type: TypeConstat,
-    acces: Jeton, ctx: Ctx, conn: Conn,
-    recherche: Annotated[str, StringConstraints(max_length=200)] = "", page: int = 0,
-) -> dict:  # fmt: skip
+def _verifier_analyse(analyse_id: UUID, acces: str, ctx: Contexte, conn) -> None:
     ligne = conn.execute(
         "SELECT affaire_id FROM noyau.analyse WHERE id = %s", (analyse_id,)
     ).fetchone()
     if ligne is None:
         raise HTTPException(404, "Introuvable.")
     ctx.registre.verifier_acces(ligne[0], acces)
-    filtre = f" FROM noyau.constat WHERE analyse_id = %(id)s AND type = %(type)s AND {RECHERCHE}"
-    champs = {"id": analyse_id, "type": type} | _page(recherche, page)
+
+
+@api.get("/analyses/{analyse_id}/constats")
+def constats(
+    analyse_id: UUID, type: TypeConstat,
+    acces: Jeton, ctx: Ctx, conn: Conn,
+    recherche: Recherche = "", page: int = 0,
+    gravite: Filtre = None, machine: Filtre = None, regle: Filtre = None,
+) -> dict:  # fmt: skip
+    _verifier_analyse(analyse_id, acces, ctx, conn)
+    filtre = (
+        " FROM noyau.constat WHERE analyse_id = %(id)s AND type = %(type)s"
+        f" AND {FILTRES_ALERTES} AND {RECHERCHE}"
+    )
+    champs = {"id": analyse_id, "type": type, "gravite": gravite, "machine": machine}
+    champs |= {"regle": regle} | _page(recherche, page)
     total = conn.execute(f"SELECT count(*){filtre}", champs).fetchone()[0]
     lignes = conn.cursor(row_factory=dict_row).execute(
         f"SELECT numero, date, type_date, sources, donnees{filtre}"  # noqa: S608
@@ -154,12 +175,47 @@ def constats(
     return {"total": total, "par_page": PAR_PAGE, "constats": lignes.fetchall()}
 
 
+@api.get("/analyses/{analyse_id}/alertes")
+def resumer_alertes(
+    analyse_id: UUID, acces: Jeton, ctx: Ctx, conn: Conn,
+    recherche: Recherche = "", gravite: Filtre = None, machine: Filtre = None,
+) -> dict:  # fmt: skip
+    """Nombre d'alertes par gravité, par machine et par règle. Aucune n'est écartée : les totaux
+    par gravité et par machine comptent toute l'analyse, ceux des règles suivent les filtres."""
+    _verifier_analyse(analyse_id, acces, ctx, conn)
+    alertes = " FROM noyau.constat WHERE analyse_id = %(id)s AND type = 'alerte'"
+    champs = {"id": analyse_id, "gravite": gravite, "machine": machine, "regle": None}
+    champs |= _page(recherche, 0) | {"machines_max": MACHINES_MAX}
+    ordre = f"array_position({GRAVITES}, donnees->>'gravite')"
+    lignes = conn.cursor(row_factory=dict_row)
+    return {
+        "gravites": lignes.execute(
+            f"SELECT donnees->>'gravite' AS gravite, count(*) AS nombre{alertes}"
+            f" GROUP BY 1, {ordre} ORDER BY {ordre}",
+            champs,
+        ).fetchall(),
+        "machines": lignes.execute(
+            f"SELECT {MACHINE} AS machine, count(*) AS nombre{alertes}"
+            " GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %(machines_max)s",
+            champs,
+        ).fetchall(),
+        "regles": lignes.execute(
+            "SELECT donnees->>'regle' AS regle, donnees->>'gravite' AS gravite,"
+            " count(*) AS nombre, min(date) AS premiere, max(date) AS derniere,"
+            f" count(DISTINCT {MACHINE}) AS machines"
+            f"{alertes} AND {FILTRES_ALERTES} AND {RECHERCHE}"
+            f" GROUP BY 1, 2, {ordre} ORDER BY {ordre}, nombre DESC, regle",
+            champs,
+        ).fetchall(),
+    }
+
+
 @api.get("/chronologie")
 def chronologie(
     affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn,
     debut: AwareDatetime | None = None, fin: AwareDatetime | None = None,
     outil: Outil | None = None,
-    recherche: Annotated[str, StringConstraints(max_length=200)] = "", page: int = 0,
+    recherche: Recherche = "", page: int = 0,
 ) -> dict:  # fmt: skip
     """Les constats datés de toutes les analyses d'une affaire, du plus ancien au plus récent."""
     ctx.registre.verifier_acces(affaire, acces)

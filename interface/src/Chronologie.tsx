@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { adresse, Echange, Evenement, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
 import { Erreur } from "./composants";
+import { lireInstant } from "./format";
 import { appeler, type ConstatDate, type Preuve } from "./service";
 
 interface Reponse {
@@ -11,9 +12,6 @@ interface Reponse {
   constats: ConstatDate[];
 }
 
-/** Un champ « date et heure » n'a pas de fuseau : ici, il est toujours en UTC. */
-const enUtc = (local: string) => (local ? new Date(`${local}Z`).toISOString() : "");
-
 /** Tous les constats datés de l'affaire, toutes preuves et tous outils confondus. */
 export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Preuve[] }) {
   const [filtres, setFiltres] = useState({ recherche: "", outil: "", debut: "", fin: "" });
@@ -21,6 +19,12 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   const [vue, setVue] = useState<Reponse>();
   const [erreur, setErreur] = useState<string>();
   const noms = new Map(preuves.map((p) => [p.id, p.nom]));
+  const debut = lireInstant(filtres.debut);
+  const fin = lireInstant(filtres.fin, true);
+  const fausses = (["debut", "fin"] as const).filter(
+    (champ) => filtres[champ].trim() && !{ debut, fin }[champ],
+  );
+  const invalide = fausses.length > 0;
   const actifs = Object.values(filtres).some(Boolean);
 
   const filtrer = (champ: keyof typeof filtres) => (e: { target: { value: string } }) => {
@@ -29,15 +33,17 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   };
 
   useEffect(() => {
+    // Une date en cours de frappe ne change pas encore le tableau.
+    if (invalide) return;
     let actuel = true;
     const minuterie = setTimeout(() => {
       const demande = new URLSearchParams({ affaire, page: String(page) });
-      const { recherche, outil, debut, fin } = filtres;
+      const { recherche, outil } = filtres;
       for (const [cle, valeur] of Object.entries({
         recherche,
         outil,
-        debut: enUtc(debut),
-        fin: enUtc(fin),
+        debut,
+        fin,
       }))
         if (valeur) demande.set(cle, valeur);
       appeler<Reponse>("GET", `/chronologie?${demande}`).then(
@@ -49,19 +55,25 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
       actuel = false;
       clearTimeout(minuterie);
     };
-  }, [affaire, filtres, page]);
+  }, [affaire, filtres.recherche, filtres.outil, debut, fin, invalide, page]);
 
   return (
     <section aria-label="Chronologie de l'affaire">
       <div className="filtres">
-        <label>
-          Du{" "}
-          <input type="datetime-local" step="1" value={filtres.debut} onChange={filtrer("debut")} />
-        </label>
-        <label>
-          au{" "}
-          <input type="datetime-local" step="1" value={filtres.fin} onChange={filtrer("fin")} />
-        </label>
+        {(["debut", "fin"] as const).map((champ) => (
+          <label key={champ}>
+            {champ === "debut" ? "Du" : "au"}{" "}
+            <input
+              type="text"
+              className="date"
+              placeholder="jj/mm/aaaa hh:mm"
+              value={filtres[champ]}
+              aria-invalid={fausses.includes(champ)}
+              aria-describedby="format-date"
+              onChange={filtrer(champ)}
+            />
+          </label>
+        ))}
         <label>
           Source{" "}
           <select value={filtres.outil} onChange={filtrer("outil")}>
@@ -78,6 +90,9 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
           <input type="search" value={filtres.recherche} onChange={filtrer("recherche")} />
         </label>
       </div>
+      <p id="format-date" className={invalide ? "erreur" : "aide"}>
+        Dates en UTC : jj/mm/aaaa, puis l'heure si besoin. Exemple : 11/09/2020 12:10.
+      </p>
       <Erreur message={erreur} />
       {vue && vue.total === 0 && (
         <p className="vide">

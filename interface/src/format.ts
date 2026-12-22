@@ -42,3 +42,25 @@ const actions: Record<string, string> = {
 };
 
 export const nommerAction = (code: string) => actions[code] ?? code;
+
+/** Lit une date tapée en « jj/mm/aaaa hh:mm:ss », toujours en UTC ; l'heure est facultative.
+ * `fin` : une date moins précise couvre toute sa durée, donc s'arrête au début de la suivante.
+ * Rend undefined si la date n'existe pas. */
+export function lireInstant(saisie: string, fin = false): string | undefined {
+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ ,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(saisie.trim());
+  if (!m) return undefined;
+  const [jour = 0, mois = 0, annee = 0, heure = 0, minute = 0, seconde = 0] = m
+    .slice(1)
+    .map((x) => Number(x ?? 0));
+  const date = new Date(0);
+  date.setUTCFullYear(annee, mois - 1, jour);
+  date.setUTCHours(heure, minute, seconde);
+  // JavaScript reporte un 31/02 au mois suivant : la date relue doit être celle qui a été tapée.
+  if (
+    date.getUTCDate() !== jour || date.getUTCMonth() !== mois - 1 ||
+    date.getUTCHours() !== heure || date.getUTCMinutes() !== minute
+  )
+    return undefined;
+  if (fin) date.setTime(date.getTime() + (m[6] ? 1 : m[4] ? 60 : 86_400) * 1000);
+  return date.toISOString();
+}

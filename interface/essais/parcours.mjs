@@ -225,8 +225,17 @@ try {
     await ligne.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
     etape("journaux analysés");
     await fatou.getByRole("button", { name: "Alertes (14054)" }).waitFor();
+    const gravites = fatou.getByRole("group", { name: "Gravité" }).getByRole("button");
+    await gravites.first().waitFor();
+    // Les totaux par gravité, espaces des milliers retirées, font le total des alertes.
+    const nombres = (await gravites.allInnerTexts()).map((x) => Number(x.replace(/\D/g, "")));
+    assert.equal(nombres.reduce((a, b) => a + b), 14054);
+    await fatou.getByRole("status").filter({ hasText: /^14\D054 alertes/ }).waitFor();
+    await photo(fatou, "alertes-par-regle", false);
     await fatou.getByLabel("Chercher").fill("mimikatz");
-    await fatou.getByText("Critique").or(fatou.getByText("Élevée")).first().waitFor();
+    await fatou.getByRole("button", { name: /fois : .*Mimikatz/i }).first().click();
+    await fatou.getByRole("button", { name: "Revenir aux règles" }).waitFor();
+    await fatou.getByRole("region", { name: "Tableau des résultats" }).waitFor();
     await photo(fatou, "alertes", false);
     await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
     const dates = fatou.getByRole("listitem").filter({ hasText: "Plaso" });
@@ -234,8 +243,8 @@ try {
     etape("événements datés");
     await fatou.getByRole("button", { name: "Événements (57015)" }).waitFor();
     await fatou.getByRole("tab", { name: "Chronologie" }).click();
-    await fatou.getByLabel("Du").fill("2020-09-11T12:10");
-    await fatou.getByLabel("au", { exact: true }).fill("2020-09-11T12:11");
+    await fatou.getByLabel("Du").fill("11/09/2020 12:10");
+    await fatou.getByLabel("au", { exact: true }).fill("11/09/2020 12:10");
     // Alerte d'Hayabusa et événement daté par Plaso, dans le même tableau.
     const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
     await tableau.getByText("Mimikatz Kirbi File Creation").waitFor();
@@ -294,8 +303,8 @@ try {
     await fatou.getByText("SQL").first().waitFor();
     await photo(fatou, "reseau-alertes", false);
     await fatou.getByRole("tab", { name: "Chronologie" }).click();
-    await fatou.getByLabel("Du").fill("2024-10-28T19:50");
-    await fatou.getByLabel("au", { exact: true }).fill("2024-10-28T19:52");
+    await fatou.getByLabel("Du").fill("28/10/2024 19:50");
+    await fatou.getByLabel("au", { exact: true }).fill("28/10/2024 19:51");
     const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
     await tableau.getByText("UNION+SELECT").first().waitFor();
     await tableau.getByText(/^Alerte/).first().waitFor();

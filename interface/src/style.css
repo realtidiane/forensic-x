@@ -123,7 +123,9 @@ progress { width: 14rem; accent-color: var(--action); }
 .sous-titre { margin-top: 1rem; }
 .filtres { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1.5rem; margin: 1rem 0 0.75rem; }
 .filtres input { width: 16rem; }
-.filtres input[type="datetime-local"], .filtres select { width: auto; }
+.filtres input.date { width: 11.5rem; }
+.filtres select { width: auto; }
+[aria-invalid="true"] { border-color: var(--incident); }
 .defilement { overflow-x: auto; margin: 0.5rem 0 1rem; }
 table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 th, td { padding: 0.4rem 0.9rem 0.4rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait); }
@@ -167,3 +169,6 @@ td small { display: block; white-space: normal; overflow-wrap: anywhere; color: 
   .chaine li { grid-template-columns: 1fr; gap: 0; }
   .chaine li > code { padding-left: 1.5rem; }
 }
+.filtres.alertes { justify-content: flex-start; }
+.filtres.alertes select { max-width: 18rem; }
+td.nombre, th.nombre { text-align: right; font-variant-numeric: tabular-nums; }
