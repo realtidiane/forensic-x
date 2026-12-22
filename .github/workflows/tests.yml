@@ -95,6 +95,7 @@ jobs:
       - run: |
           cmp volatility/src/moteur_volatility/echange.py hayabusa/src/moteur_hayabusa/echange.py
           cmp volatility/src/moteur_volatility/echange.py plaso/src/moteur_plaso/echange.py
+          cmp volatility/src/moteur_volatility/echange.py sleuthkit/src/moteur_sleuthkit/echange.py
           cmp volatility/src/moteur_volatility/echange.py suricata/src/moteur_suricata/echange.py
           cmp volatility/src/moteur_volatility/echange.py zeek/src/moteur_zeek/echange.py
         working-directory: moteurs
@@ -113,6 +114,17 @@ jobs:
         working-directory: moteurs/zeek
       - run: ./tests/essai.sh
         working-directory: moteurs/zeek
+  moteur-sleuthkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install uv
+      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+        working-directory: moteurs/sleuthkit
+      - run: sudo apt-get update -q && sudo apt-get install -qy ewf-tools
+      - run: ./tests/essai.sh
+        working-directory: moteurs/sleuthkit
   moteur-suricata:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

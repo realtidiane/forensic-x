@@ -28,7 +28,7 @@ Version 1. Toutes les dates sont en UTC, au format ISO 8601.
 
 | Champ | Contenu |
 | --- | --- |
-| `type` | `processus`, `connexion`, `systeme`, `alerte`, `evenement`, ou un type réseau (voir plus bas) |
+| `type` | `processus`, `connexion`, `systeme`, `alerte`, `evenement`, ou un type réseau ou disque (voir plus bas) |
 | `date`, `type_date` | Date principale et sa signification, ou `null` |
 | `sources` | Fichier brut et numéro de ligne de chaque valeur, à partir de 0 |
 | `donnees` | Valeurs de l'outil, sans interprétation |
@@ -51,6 +51,14 @@ Le moteur Zeek rend un constat par ligne des journaux de Zeek : `flux` (une conn
 autres protocoles. Leur `type_date` vaut `capture`. `origine`, `port_origine`, `destination`,
 `port_destination` et `connexion` relient les constats d'une même connexion. Un `echange` porte le
 nom du `journal` et ses valeurs en texte dans `details`.
+
+Le moteur The Sleuth Kit rend trois types. Une `partition` porte `debut` (en secteurs), `octets`,
+`description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`
+porte `chemin`, `nature`, `efface`, `entree_reutilisee`, `octets`, `cree_le`, `modifie_le`, `lu_le`,
+`change_le`, `partition` et `entree`, et sous NTFS les dates du nom, `nom_cree_le` et
+`nom_modifie_le`. Sa date principale est sa création, à défaut sa dernière modification. Si les deux
+diffèrent, une `modification_fichier` place aussi la seconde dans la chronologie. `heure_locale` dit
+que les dates sont à l'heure de l'ordinateur, sans fuseau connu : le `+00:00` n'y veut rien dire.
 
 Une analyse rend au plus un million de constats, 1 Mo par ligne.
 

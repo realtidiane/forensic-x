@@ -1,0 +1,26 @@
+# Moteur disque : The Sleuth Kit
+
+Lance The Sleuth Kit 4.15.0 sur une image de disque et rend, au
+[format commun](../../docs/format-analyses.md), ses partitions et ses fichiers, effacés compris.
+
+**Entrée** : une image brute (`.dd`, `.img`, `.raw`) ou une image E01 en un seul morceau.
+
+## Ce que l'analyste doit savoir
+
+- Le moteur lit les noms, les tailles et les dates. Il n'extrait aucun fichier.
+- Un fichier effacé est visible tant que son entrée existe. Si l'entrée a resservi, sa taille et
+  ses dates sont celles d'un autre fichier : le constat le dit.
+- Un vrai fichier dont le nom finit par « (deleted) » paraît effacé : The Sleuth Kit écrit les deux
+  de la même façon.
+- Un volume FAT ou exFAT garde l'heure de l'ordinateur sans son fuseau. Ses dates sont rendues
+  telles qu'écrites, donc pas en UTC.
+- Sous NTFS, un fichier a deux jeux de dates. Celles du nom (`nom_cree_le`, `nom_modifie_le`) se
+  falsifient moins facilement que les autres : un écart mérite un regard.
+- Un volume chiffré (BitLocker, LUKS), LVM ou APFS n'est pas lu, et l'analyse est « incomplète ».
+- Les disques virtuels VMDK et VHD ne sont pas pris : un VMDK peut désigner d'autres fichiers à
+  ouvrir, donc la copie d'une autre affaire.
+
+## Essais
+
+    uv run pytest
+    tests/essai.sh        # avec Docker : compare à The Sleuth Kit lancé seul

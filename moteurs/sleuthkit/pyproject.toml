@@ -1,0 +1,25 @@
+[project]
+name = "moteur-sleuthkit"
+version = "0.1.0"
+description = "Moteur disque de FORENSIC-X : lance The Sleuth Kit et convertit ses listes"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+moteur-sleuthkit = "moteur_sleuthkit.moteur:principal"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
