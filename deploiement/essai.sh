@@ -6,7 +6,12 @@ cd "$(dirname "$0")"
 [ ! -e .env ] || { echo "Déjà installé ici : l'essai ne touche pas à une installation existante." >&2; exit 1; }
 docker=docker; [ -w /var/run/docker.sock ] || docker="sudo docker"
 
-./gerer.py preparer --donnees "${1:-prive/donnees}"
+if [ -n "$($docker volume ls -q --filter label=com.docker.compose.project=forensicx)" ]; then
+    echo "Des volumes forensicx existent déjà : l'essai les effacerait. Arrêt." >&2; exit 1
+fi
+
+donnees=${1:-donnees}
+./gerer.py preparer --donnees "$donnees"
 $docker compose up -d --build --wait --quiet-pull
 
 provisoires="{"
@@ -40,3 +45,36 @@ if $docker compose exec -T registre python3 -c \
     echo "Le registre peut joindre Internet." >&2; exit 1
 fi
 echo "Installation vérifiée."
+
+# Sauvegarde, puis perte de la machine : seuls prive/ et le support de sauvegarde restent.
+support=$(mktemp -d)
+registre() {
+    $docker compose exec -T registre sh -c \
+        'PGPASSWORD="$(cat /run/secrets/base_registre_service)" exec forensicx-registre "$@"' -- "$@"
+}
+machine_neuve() {
+    $docker compose down -v 2>/dev/null
+    rm -rf "$donnees" .env
+    ./gerer.py preparer --donnees "$donnees" >/dev/null
+}
+./sauvegarde.py creer "$support"
+ancien=$(ls "$support/etats")
+registre ouvrir-affaire --reference APRES --intitule "Après la première sauvegarde" --responsable awa --acteur essai
+registre sceller
+sleep 1
+./sauvegarde.py creer --complet "$support"
+
+machine_neuve
+if ./sauvegarde.py restaurer --etat "$ancien" "$support" | tee /tmp/retour; then
+    echo "Un retour en arrière n'a pas été signalé." >&2; exit 1
+fi
+grep -q journal_recul /tmp/retour
+
+machine_neuve
+./sauvegarde.py restaurer "$support"
+./gerer.py lister-comptes | grep -q '^fatou : Fatou Sarr, analyste$'
+if ./sauvegarde.py restaurer "$support" 2>/dev/null; then
+    echo "Une restauration a remplacé un registre existant." >&2; exit 1
+fi
+rm -rf "$support"
+echo "Sauvegarde et restauration vérifiées."

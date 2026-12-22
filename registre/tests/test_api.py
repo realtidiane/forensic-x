@@ -3,7 +3,7 @@ import time
 
 import jwt
 import pytest
-from conftest import RECEPTION
+from conftest import RECEPTION, modifier
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from psycopg_pool import ConnectionPool
@@ -28,7 +28,7 @@ def jeton(identifiant="awa", *roles, cle=CLE, algorithme="RS256", **champs):
 
 
 @pytest.fixture
-def client(admin, dsn, coffre, dossier_cles, scelles_externes, tmp_path):
+def ouvrir(admin, dsn, coffre, dossier_cles, scelles_externes, tmp_path):
     def ouvrir():
         return Contexte(
             pool=ConnectionPool(
@@ -43,6 +43,11 @@ def client(admin, dsn, coffre, dossier_cles, scelles_externes, tmp_path):
             cle_scelle=cles.lire_cle_scelle(dossier_cles / "scelle.cle"),
         )  # fmt: skip
 
+    return ouvrir
+
+
+@pytest.fixture
+def client(ouvrir):
     with TestClient(creer_application(ouvrir)) as c:
         yield c
 
@@ -218,3 +223,18 @@ def test_erreurs_lisibles(comptes, dossier):
 def test_scelle_impossible_est_signale(comptes, dossier, scelles_externes):
     scelles_externes.rename(scelles_externes.with_name("debranche"))
     assert "pas scellée" in deposer(comptes["gard"], dossier)["avertissement"]
+
+
+def test_retour_en_arriere_signale_au_demarrage(ouvrir, client, comptes, dossier, admin):
+    def alerte():
+        with TestClient(creer_application(ouvrir)) as redemarre:
+            return Compte(redemarre, "audi", "auditeur")("GET", "/moi", 200)["alerte"]
+
+    assert alerte() is False
+    deposer(comptes["gard"], dossier)
+    modifier(
+        admin,
+        "DELETE FROM registre.entree_journal WHERE sequence ="
+        " (SELECT max(sequence) FROM registre.entree_journal)",
+    )
+    assert alerte() is True

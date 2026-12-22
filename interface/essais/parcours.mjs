@@ -4,7 +4,7 @@
 // et fatou (analyste).
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { mkdirSync } from "node:fs";
+import { createReadStream, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -17,8 +17,20 @@ assert(MOT_DE_PASSE, "FORENSICX_ESSAI_MOT_DE_PASSE est requis");
 if (IMAGES) mkdirSync(IMAGES, { recursive: true });
 
 const reference = `ESSAI-${randomBytes(3).toString("hex")}`;
+// FORENSICX_ESSAI_FICHIER : un gros fichier fictif, pour mesurer au lieu du petit par défaut.
+const GROS = process.env.FORENSICX_ESSAI_FICHIER;
 const contenu = randomBytes(3_000_000);
-const empreinte = createHash("sha256").update(contenu).digest("hex");
+const calcul = createHash("sha256");
+for await (const bloc of GROS ? createReadStream(GROS, { highWaterMark: 1 << 22 }) : [contenu])
+  calcul.update(bloc);
+const empreinte = calcul.digest("hex");
+const fichier = GROS ?? {
+  name: "poste-comptabilite.raw",
+  mimeType: "application/octet-stream",
+  buffer: contenu,
+};
+const debut = Date.now();
+const etape = (nom) => console.log(`${((Date.now() - debut) / 1000).toFixed(1)} s : ${nom}`);
 
 function codeUnique(secret, decalage = 0) {
   const compteur = Buffer.alloc(8);
@@ -28,7 +40,9 @@ function codeUnique(secret, decalage = 0) {
   return String((h.readUInt32BE(p) & 0x7fffffff) % 1_000_000).padStart(6, "0");
 }
 
-const navigateur = await chromium.launch();
+const navigateur = await chromium.launch({
+  args: process.env.FORENSICX_ESSAI_ARGS?.split(";") ?? [],
+});
 
 async function connecter(nom) {
   const contexte = await navigateur.newContext({
@@ -38,7 +52,7 @@ async function connecter(nom) {
     deviceScaleFactor: 2,
   });
   const page = await contexte.newPage();
-  page.setDefaultTimeout(20_000);
+  page.setDefaultTimeout(GROS ? 1_800_000 : 20_000);
   page.erreurs = [];
   page.on("pageerror", (e) => page.erreurs.push(e.message));
   await page.goto(URL_SITE);
@@ -100,11 +114,7 @@ try {
   await moussa.getByRole("link", { name: reference }).click();
   await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
   const remplir = async (sha256) => {
-    await moussa.getByLabel("Fichier", { exact: true }).setInputFiles({
-      name: "poste-comptabilite.raw",
-      mimeType: "application/octet-stream",
-      buffer: contenu,
-    });
+    await moussa.getByLabel("Fichier", { exact: true }).setInputFiles(fichier);
     await moussa.getByLabel("Empreinte SHA-256").fill(sha256);
     await moussa.getByLabel("Nature").fill("Mémoire vive");
     await moussa.getByLabel("Remise par").fill("Service informatique");
@@ -120,12 +130,15 @@ try {
   await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
   await moussa.getByRole("alert").waitFor();
   await photo(moussa, "depot-refuse");
+  etape("dépôt refusé");
   await remplir(empreinte);
   await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
   await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
+  etape("dépôt accepté");
   await moussa.getByLabel(`SHA-256 ${empreinte}`).waitFor();
   await moussa.getByRole("button", { name: "Vérifier l'original" }).click();
   await moussa.getByText("original intact").waitFor();
+  etape("original vérifié");
 
   await fatou.reload();
   await fatou.getByRole("link", { name: reference }).click();
@@ -133,6 +146,7 @@ try {
   await fatou.getByRole("button", { name: "Créer une copie de travail" }).click();
   await motif(fatou, "Créer la copie", "Analyse de la mémoire");
   await fatou.getByText("Copie de travail créée et vérifiée.").waitFor();
+  etape("copie créée");
   await photo(fatou, "preuves");
   await fatou.getByRole("button", { name: "Détruire la copie" }).click();
   await photo(fatou, "motif");

@@ -18,8 +18,8 @@ il est créé par la passerelle. À la première connexion, chacun choisit son m
 enregistre un code à usage unique dans une application d'authentification du téléphone.
 
 `preparer --donnees DOSSIER --scelles DOSSIER` place le coffre et les scellés ailleurs, par
-exemple sur un disque chiffré. `prive/` contient les clés : gardez-en une copie hors du PC. Sans
-`coffre.cle`, aucune preuve n'est lisible.
+exemple sur un disque chiffré. `prive/` contient les clés et les mots de passe des services :
+gardez-en une copie hors du PC. Sans elle, aucune preuve n'est lisible.
 
 | Rôle | Peut |
 | --- | --- |
@@ -30,6 +30,29 @@ exemple sur un disque chiffré. `prive/` contient les clés : gardez-en une copi
 
 Autres commandes : `./gerer.py lister-comptes`, `desactiver-compte`, `reinitialiser-compte`
 (mot de passe ou téléphone perdu). L'administration de Keycloak n'est pas ouverte sur le réseau.
+
+## Sauvegarde
+
+```bash
+./sauvegarde.py creer /media/odus/SAUVEGARDE          # ajoute un état, n'efface rien
+./sauvegarde.py creer --complet /media/odus/SAUVEGARDE  # relit aussi les originaux déjà copiés
+```
+
+Le support doit être chiffré : les originaux le sont déjà, mais pas les noms des affaires et des
+personnes. Les copies de travail ne sont pas sauvegardées. Le dossier `prive/`
+non plus : gardez-le ailleurs, il est indispensable pour restaurer.
+
+Pour restaurer sur une machine neuve, remettez votre copie de `prive/` dans `deploiement/`
+(`chmod 700` sur le dossier, `chmod 600` sur les fichiers `.cle`), puis :
+
+```bash
+./gerer.py preparer
+./sauvegarde.py restaurer /media/odus/SAUVEGARDE
+```
+
+La restauration refuse de remplacer un registre qui contient déjà quelque chose. Elle finit par
+relire tous les originaux. Si un scellé plus récent que l'état restauré existe, le contrôle le
+signale : c'est voulu, des entrées manquent.
 
 ## Réseaux
 

@@ -170,8 +170,11 @@ def sante(conn: Conn) -> dict:
 
 
 @api.get("/moi")
-def moi(p: Connecte) -> dict:
-    return {"identifiant": p.identifiant, "nom": p.nom, "sujet": p.sujet, "roles": sorted(p.roles)}
+def moi(p: Connecte, request: Request) -> dict:
+    return {
+        "identifiant": p.identifiant, "nom": p.nom, "sujet": p.sujet, "roles": sorted(p.roles),
+        "alerte": request.app.state.alerte,
+    }  # fmt: skip
 
 
 @api.get("/utilisateurs")
@@ -185,14 +188,14 @@ def affaires(r: Reg, p: Connecte) -> list[dict]:
 
 
 @api.post("/affaires", status_code=201)
-def ouvrir_affaire(corps: NouvelleAffaire, conn: Conn, r: Reg, p: Responsable) -> dict:
+def ouvrir_affaire(corps: NouvelleAffaire, ctx: Ctx, conn: Conn, r: Reg, p: Responsable) -> dict:
     with conn.transaction():
         identifiant = r.ouvrir_affaire(
             reference=corps.reference, intitule=corps.intitule, responsable=p.identifiant,
             acteur=p.acteur,
         )  # fmt: skip
         membres.ajouter(conn, identifiant, p.sujet, acteur=p.acteur)
-    return {"id": identifiant}
+    return {"id": identifiant, "avertissement": _sceller(ctx, conn)}
 
 
 def affaire_lisible(affaire_id: UUID, conn: Conn, p: Connecte) -> UUID:
@@ -336,12 +339,22 @@ def _interrompu(request: Request, erreur: ClientDisconnect) -> JSONResponse:
     return JSONResponse({"detail": "Envoi interrompu."}, 400)
 
 
+def _alerte_au_demarrage(ctx: Contexte) -> bool:
+    """Un retour à un instantané de la machine se voit dès le démarrage, grâce aux scellés."""
+    with ctx.pool.connection() as conn:
+        anomalies = scelles.verifier(conn, ctx.scelles, ctx.cle_scelle.public_key())
+    for a in anomalies:
+        journal_technique.error("Au démarrage : [%s] %s", a.code, a.message)
+    return bool(anomalies)
+
+
 def creer_application(ouvrir: Callable[[], Contexte]) -> FastAPI:
     @asynccontextmanager
     async def cycle(app: FastAPI):
         ctx = ouvrir()
         with ctx.pool:
             app.state.contexte = ctx
+            app.state.alerte = _alerte_au_demarrage(ctx)
             app.state.receptions = {}
             app.state.limite_depots = anyio.CapacityLimiter(2)
             yield

@@ -45,6 +45,7 @@ services:
       FORENSICX_SCELLES: /donnees/scelles
       FORENSICX_CLE_COFFRE: /cles/coffre.cle
       FORENSICX_CLE_SCELLE: /cles/scelle.cle
+      FORENSICX_CLE_SCELLE_PUBLIQUE: /cles/scelle.pub
       FORENSICX_EMETTEUR: ${FORENSICX_URL}/realms/forensicx
       FORENSICX_CLES_EMETTEUR: http://comptes:8080/realms/forensicx/protocol/openid-connect/certs
     secrets: [base_registre_service]

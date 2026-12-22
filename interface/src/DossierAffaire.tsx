@@ -49,8 +49,9 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
     setErreur(undefined);
     setSucces(undefined);
     try {
-      await action();
+      const resultat = (await action()) as { avertissement?: string | null } | undefined;
       setSucces(message);
+      setErreur(resultat?.avertissement ?? undefined);
     } catch (e) {
       setErreur((e as Error).message);
     }

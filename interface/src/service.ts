@@ -7,6 +7,7 @@ export interface Moi {
   nom: string;
   sujet: string;
   roles: Role[];
+  alerte: boolean;
 }
 
 export interface Personne {

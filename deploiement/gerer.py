@@ -16,10 +16,12 @@ MOTS_DE_PASSE = PRIVE / "mots-de-passe"
 ROLES = ("gardien", "analyste", "responsable", "auditeur")
 
 
+def commande_docker() -> list[str]:
+    return ["docker"] if os.access("/var/run/docker.sock", os.W_OK) else ["sudo", "docker"]
+
+
 def docker(*args: str, entree: str | None = None, capture: bool = False) -> str:
-    acces_direct = os.access("/var/run/docker.sock", os.W_OK)
-    commande = [*([] if acces_direct else ["sudo"]), "docker", *args]
-    fini = subprocess.run(commande, cwd=ICI, input=entree, text=True,  # noqa: S603
+    fini = subprocess.run([*commande_docker(), *args], cwd=ICI, input=entree, text=True,  # noqa: S603
                           stdout=subprocess.PIPE if capture else None,
                           stderr=subprocess.PIPE if capture else None)  # fmt: skip
     if fini.returncode:
@@ -65,8 +67,9 @@ def preparer(a: argparse.Namespace) -> None:
                "forensicx-registre", "creer-cles", "/prive/cles")  # fmt: skip
     (ICI / ".env").write_text("".join(f"{k}={v}\n" for k, v in reglages.items()))
     print(
-        f"Prêt. Copiez {PRIVE} sur un support gardé hors du PC : sans coffre.cle, aucune preuve"
-        " n'est lisible.\nLancement : sudo docker compose up -d --build --wait"
+        f"Prêt. Copiez {PRIVE} en entier sur un support gardé hors du PC. Sans ce dossier, aucune"
+        " preuve n'est lisible et aucune sauvegarde n'est utilisable.\n"
+        "Lancement : sudo docker compose up -d --build --wait"
     )
     if a.scelles is None:
         print("Attention : les scellés sont sur le même disque que le registre. Pour une affaire"
@@ -139,7 +142,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__)
     s = p.add_subparsers(required=True)
     c = s.add_parser("preparer", help="créer les clés, les mots de passe et les dossiers")
-    c.add_argument("--donnees", type=Path, default=ICI / "prive" / "donnees")
+    c.add_argument("--donnees", type=Path, default=ICI / "donnees")
     c.add_argument("--scelles", type=Path, help="dossier d'un support externe")
     c.add_argument("--hote", default="localhost", help="nom tapé dans le navigateur")
     c.add_argument("--ecoute", default="127.0.0.1", help="adresse où le service est ouvert")
