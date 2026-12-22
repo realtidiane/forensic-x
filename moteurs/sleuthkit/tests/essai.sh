@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Compare le conteneur, sans réseau, à The Sleuth Kit lancé seul sur des images publiques.
+# Il faut : docker, python3, curl, unzip, ewfacquirestream (paquet ewf-tools).
+# DOSSIER garde les téléchargements.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+T=${DOSSIER:-$(mktemp -d)}
+NOM=forensicx-essai-sleuthkit-$$
+trap 'docker rm -f $NOM >/dev/null 2>&1 || true; [ -n "${DOSSIER:-}" ] || rm -rf "$T"' EXIT
+mkdir -p "$T"/{copies,demandes,resultats,direct}
+./tests/images_publiques.sh "$T/copies"
+[ -f "$T/copies/ntfs.E01" ] ||
+  ewfacquirestream -q -t "$T/copies/ntfs" <"$T/copies/7-ntfs-undel.dd" >/dev/null
+docker build -q -t forensicx-moteur-sleuthkit .
+avant=$(sha256sum "$T"/copies/*)
+
+demarrer() {
+  docker run --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL \
+    --security-opt no-new-privileges --memory 4g --cpus 2 --pids-limit 64 --tmpfs /tmp:size=64m "$@"
+}
+seul() { demarrer --rm -v "$T/copies:/copies:ro" forensicx-moteur-sleuthkit "$@"; }
+demarrer -d --name $NOM -v "$T/copies:/copies:ro" -v "$T/demandes:/demandes:ro" \
+  -v "$T/resultats:/resultats" forensicx-moteur-sleuthkit >/dev/null
+
+for image in "$T"/copies/*; do
+  nom=$(basename "$image")
+  echo "== $nom"
+  mkdir -p "$T/direct/$nom"
+  # Les partitions, lues par mmls seul. Aucune : l'image est un seul volume.
+  debuts=$(seul mmls -aM "/copies/$nom" 2>/dev/null | awk '$1 ~ /^[0-9]+:$/ {print $3 + 0}' || true)
+  for debut in ${debuts:-0}; do
+    seul fls -r -m / -o "$debut" "/copies/$nom" >"$T/direct/$nom/$debut.body"
+  done
+  id=$(cat /proc/sys/kernel/random/uuid)
+  printf '{"version": 1, "fichier": "%s", "sha256": "%s"}' "$nom" \
+    "$(sha256sum "$image" | cut -d' ' -f1)" >"$T/demandes/$id.partiel"
+  mv "$T/demandes/$id.partiel" "$T/demandes/$id.json"
+  etat=$T/resultats/$id/etat.json
+  for _ in $(seq 60); do
+    [ ! -f "$etat" ] || grep -q '"etat": "en_cours"' "$etat" || break
+    sleep 1
+  done
+  grep -q '"etat": "terminee"' "$etat" || { cat "$etat"; docker logs $NOM >&2; exit 1; }
+  grep '"message"' "$etat"
+  python3 -I tests/comparer.py "$T/resultats/$id" "$T/direct/$nom"
+done
+[ "$(sha256sum "$T"/copies/*)" = "$avant" ]
+echo "Images inchangées."
+[ "$(docker exec $NOM ls /sys/class/net)" = lo ]
+echo "== Essai réussi"

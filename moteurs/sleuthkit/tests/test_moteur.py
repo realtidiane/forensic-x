@@ -1,0 +1,188 @@
+import hashlib
+import json
+import uuid
+
+import pytest
+
+from moteur_sleuthkit import moteur
+from moteur_sleuthkit.echange import Dossiers, parcourir
+
+IDENTIFIANT = str(uuid.uuid4())
+FAUX = """#!/bin/sh
+# Remplace un outil : rend la sortie préparée pour la partition demandée.
+[ "$1" != -V ] || { echo "The Sleuth Kit ver 4.15.0"; exit 0; }
+outil=$(basename "$0")
+debut=0
+while [ $# -gt 0 ]; do [ "$1" != -o ] || debut=$2; shift; done
+sortie="$(dirname "$0")/$outil-$debut"
+[ -f "$sortie" ] || { echo "Cannot determine file system type" >&2; exit 1; }
+cat "$sortie"
+[ ! -f "$sortie.code" ] || exit "$(cat "$sortie.code")"
+"""
+TABLE = """DOS Partition Table
+Offset Sector: 0
+Units are in 512-byte sectors
+
+      Slot      Start        End          Length       Description
+002:  000:000   0000000063   0000052415   0000052353   DOS FAT16 (0x04)
+003:  000:001   0000052416   0000104831   0000052416   NTFS / exFAT (0x07)
+"""
+NTFS = "File System Type: NTFS\nVolume Name: SYSTEME\n"
+FAT = "File System Type: FAT16\nVolume Label (Root Directory): CLE  \n"
+
+
+def ligne(chemin, entree="30-128-3", mode="r/rrwxrwxrwx", dates="40|30|20|10"):
+    return f"0|{chemin}|{entree}|{mode}|0|0|12|{dates}\n"
+
+
+@pytest.fixture
+def d(tmp_path):
+    dossiers = Dossiers(*(tmp_path / n for n in ("copies", "demandes", "resultats")))
+    for dossier in vars(dossiers).values():
+        dossier.mkdir()
+    return dossiers
+
+
+@pytest.fixture
+def analyser(d, tmp_path):
+    outils = tmp_path / "outils"
+    outils.mkdir()
+    for nom in ("mmls", "fsstat", "fls"):
+        (outils / nom).write_text(FAUX)
+        (outils / nom).chmod(0o755)
+
+    def _analyser(sorties, contenu=b"x" * 1024):
+        for nom, texte in sorties.items():
+            (outils / nom).write_text(texte)
+        (d.copies / "disque.dd").write_bytes(contenu)
+        demande = {
+            "version": 1, "fichier": "disque.dd", "sha256": hashlib.sha256(contenu).hexdigest(),
+        }  # fmt: skip
+        (d.demandes / f"{IDENTIFIANT}.json").write_text(json.dumps(demande))
+        parcourir(d, moteur.SleuthKit(outils).analyser)
+        resultat = d.resultats / IDENTIFIANT
+        constats = resultat / "constats.jsonl"
+        return (
+            json.loads((resultat / "etat.json").read_text()),
+            [json.loads(x) for x in constats.read_text().splitlines()] if constats.exists() else [],
+        )
+
+    return _analyser
+
+
+def fichiers(analyser, *lignes):
+    etat, constats = analyser({"fsstat-0": NTFS, "fls-0": "".join(lignes)})
+    return etat, [c for c in constats if c["type"] == "fichier_disque"]
+
+
+def test_partitions_et_volumes(analyser):
+    etat, constats = analyser({
+        "mmls-0": TABLE, "fsstat-63": FAT, "fls-63": ligne("/a.txt"),
+        "fsstat-52416": NTFS, "fls-52416": ligne("/b.txt") + ligne("/c.txt (deleted)"),
+    })  # fmt: skip
+    assert etat["etat"] == "terminee"
+    assert "Volumes lus : 2. Éléments : 3, dont 1 effacés." in etat["message"]
+    assert "fuseau" in etat["message"]
+    cle, disque = [c for c in constats if c["type"] == "partition"]
+    assert cle["donnees"]["systeme"] == "FAT16" and cle["donnees"]["nom"] == "CLE"
+    assert cle["donnees"]["octets"] == 52353 * 512 and cle["sources"][0]["ligne"] == 5
+    assert disque["donnees"]["debut"] == 52416
+    a, b, c = [c for c in constats if c["type"] == "fichier_disque"]
+    assert a["sources"] == [{"fichier": "bruts/fichiers-63.body", "ligne": 0}]
+    assert a["donnees"]["heure_locale"] and not b["donnees"]["heure_locale"]
+    assert c["donnees"]["chemin"] == "/c.txt" and c["donnees"]["efface"]
+
+
+def test_dates(analyser):
+    _, (f,) = fichiers(analyser, ligne("/a", dates="40|30|20|10"))
+    assert f["date"] == "1970-01-01T00:00:10+00:00" and f["type_date"] == "creation"
+    assert f["donnees"]["lu_le"].endswith("40+00:00")
+    assert f["donnees"]["modifie_le"].endswith("30+00:00")
+    assert f["donnees"]["change_le"].endswith("20+00:00")
+
+
+@pytest.mark.parametrize("dates", ["0|0|0|0", "-1|-1|-1|-1", "9|999999999999999|9|0"])
+def test_dates_absentes_ou_impossibles(analyser, dates):
+    _, (f,) = fichiers(analyser, ligne("/a", dates=dates))
+    assert f["date"] is None and f["type_date"] is None
+
+
+def test_modification_dans_la_chronologie(analyser):
+    _, constats = analyser({
+        "fsstat-0": NTFS,
+        "fls-0": ligne("/change", dates="0|30|0|10") + ligne("/jamais", dates="0|10|0|10")
+        + ligne("/sans-creation", dates="0|30|0|0"),
+    })  # fmt: skip
+    (seule,) = [c for c in constats if c["type"] == "modification_fichier"]
+    assert seule["donnees"]["chemin"] == "/change" and seule["date"].endswith("30+00:00")
+
+
+def test_nom_ntfs_joint_a_son_fichier(analyser):
+    _, (a, flux, seul) = fichiers(
+        analyser,
+        ligne("/a ($FILE_NAME) (deleted)", "30-48-2", dates="0|5|0|7"),
+        ligne("/a (deleted)"),
+        ligne("/a:cache (deleted)", "30-128-4"),
+        ligne("/seul ($FILE_NAME)", "31-48-2"),
+    )
+    assert [s["ligne"] for s in a["sources"]] == [0, 1] and a["donnees"]["efface"]
+    assert a["donnees"]["nom_cree_le"].endswith("07+00:00")
+    assert a["donnees"]["nom_modifie_le"].endswith("05+00:00")
+    assert flux["donnees"]["chemin"] == "/a:cache" and flux["donnees"]["nom_cree_le"] is None
+    assert seul["donnees"]["chemin"] == "/seul" and len(seul["sources"]) == 1
+
+
+def test_nom_hostile(analyser):
+    _, (a, b, c) = fichiers(
+        analyser,
+        ligne("/a|1|r/r|0|0|0|1|1|1|1.txt"),
+        ligne("/faux ($FILE_NAME)", "30-128-3"),
+        ligne("/" + "x" * 50_000),
+    )
+    assert a["donnees"]["chemin"] == "/a|1|r/r|0|0|0|1|1|1|1.txt"
+    assert b["donnees"]["chemin"] == "/faux ($FILE_NAME)"
+    assert len(c["donnees"]["chemin"]) == moteur.CHEMIN_MAX
+
+
+def test_entree_reutilisee_et_elements_virtuels(analyser):
+    _, constats = fichiers(
+        analyser, ligne("/a (deleted-realloc)"), ligne("/$MBR", "9", "v/v---------"),
+        ligne("/$OrphanFiles", "10", "V/V---------"), ligne("/d (deleted)", "11", "-/drwxr-xr-x"),
+    )  # fmt: skip
+    assert [c["donnees"]["chemin"] for c in constats] == ["/a", "/d"]
+    assert constats[0]["donnees"]["entree_reutilisee"]
+    assert constats[1]["donnees"]["nature"] == "dossier"
+
+
+def test_partition_illisible(analyser):
+    etat, constats = analyser({"mmls-0": TABLE, "fsstat-63": FAT, "fls-63": ligne("/a")})
+    assert etat["etat"] == "partielle" and "NTFS / exFAT (0x07)" in etat["message"]
+    systemes = [c["donnees"]["systeme"] for c in constats if c["type"] == "partition"]
+    assert systemes == ["FAT16", None]
+
+
+def test_partition_sans_fichiers_attendus(analyser):
+    table = TABLE.replace("NTFS / exFAT (0x07)", "Linux Swap / Solaris x86 (0x82)")
+    etat, _ = analyser({"mmls-0": table, "fsstat-63": FAT, "fls-63": ligne("/a")})
+    assert etat["etat"] == "terminee"
+
+
+def test_volume_abime(analyser):
+    etat, constats = analyser({"fsstat-0": NTFS, "fls-0": ligne("/a"), "fls-0.code": "1"})
+    assert etat["etat"] == "partielle" and "abîmés" in etat["message"] and len(constats) == 3
+
+
+def test_rien_a_lire(analyser):
+    etat, constats = analyser({})
+    assert etat["etat"] == "echouee" and "E01" in etat["message"] and not constats
+
+
+def test_taille_inconnue_pour_e01(analyser):
+    _, constats = analyser({"fsstat-0": NTFS, "fls-0": ligne("/a")}, b"EVF\x09\r\n\xff\0")
+    assert constats[0]["donnees"]["octets"] is None
+
+
+def test_maximum_annonce(analyser, monkeypatch):
+    monkeypatch.setattr(moteur, "CONSTATS_MAX", 2)
+    etat, constats = analyser({"fsstat-0": NTFS, "fls-0": ligne("/a") * 3})
+    assert etat["etat"] == "partielle" and len(constats) == 2 and "Seuls 2" in etat["message"]

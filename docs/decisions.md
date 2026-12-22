@@ -36,3 +36,7 @@
 | 2026-12-22 | L'export est refusé si un manifeste diffère de l'empreinte inscrite au journal | Un résultat changé après coup ne doit pas sortir sans alerte |
 | 2026-12-22 | L'adaptateur Volatility 3 est recopié dans son propre dépôt privé, `forensic-x-volatility` ; ce dépôt garde l'original | Un tiers peut recevoir l'adaptateur sans le reste. Le retirer d'ici demanderait une clé de plus à la VM et à la CI, sans gain en usage interne. À retirer avant de fournir FORENSIC-X à des tiers |
 | 2026-12-22 | L'analyse des disques se développe dans la VM, avec de petites images publiques, sans attendre le SSD | Demande du responsable. Le SSD et les supports externes concernent les vraies affaires |
+| 2026-12-22 | Le moteur disque liste les fichiers et n'en extrait aucun | Un fichier extrait peut être piégé ; `tsk_recover` a eu une faille d'écriture hors du dossier (CVE-2026-40024). L'extraction attend la partie malware |
+| 2026-12-22 | Images brutes et E01 en un morceau ; ni VMDK ni VHD | Un disque VMDK peut désigner d'autres fichiers à ouvrir, donc la copie d'une autre affaire |
+| 2026-12-22 | Les dates d'un volume FAT sont marquées « heure de l'ordinateur » | FAT n'enregistre pas le fuseau ; les présenter en UTC serait faux |
+| 2026-12-22 | Un fichier est dans la chronologie à sa création et à sa dernière modification ; ses autres dates sont dans sa fiche | Un fichier copié garde son ancienne date de modification : seule la création dit quand il est arrivé |

@@ -1,0 +1,295 @@
+"""Moteur disque : liste les partitions et les fichiers d'une image avec The Sleuth Kit."""
+
+import re
+import subprocess
+from collections.abc import Iterator
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from importlib.metadata import version
+from itertools import chain, islice
+from pathlib import Path
+
+from .echange import Bilan, Echec, lancer, servir
+
+CONSTATS_MAX = 1_000_000
+PARTITIONS_MAX = 128
+CHEMIN_MAX = 4_000
+DATE_MAX = 253_402_300_799  # Fin de l'an 9999.
+# Attribut de NTFS qui porte le nom du fichier, avec ses propres dates.
+ATTRIBUT_NOM = "48"
+SANS_FICHIERS = re.compile(r"swap|reserved|bios boot", re.IGNORECASE)
+PARTITION = re.compile(r"^\d+:\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(.*)$")
+SECTEUR = re.compile(r"^Units are in (\d+)-byte sectors", re.MULTILINE)
+SYSTEME = re.compile(r"^File System Type: *(.+?) *$", re.MULTILINE)
+VOLUME = re.compile(r"^(?:Volume Name|Volume Label \(Root Directory\)): *(.+?) *$", re.MULTILINE)
+SUFFIXE = re.compile(r" \((deleted|deleted-realloc)\)$")
+NOM_NTFS = " ($FILE_NAME)"
+NATURES = {"r": "fichier", "d": "dossier", "l": "lien"}
+
+
+@dataclass(frozen=True)
+class Partition:
+    debut: int
+    secteurs: int | None
+    secteur: int
+    description: str
+
+    @property
+    def nom(self) -> str:
+        return f"fichiers-{self.debut}"
+
+
+@dataclass(frozen=True)
+class Volume:
+    """Une partition dont le système de fichiers est reconnu."""
+
+    partition: Partition
+    systeme: str
+    nom: str | None
+    complet: bool
+
+    @property
+    def heure_locale(self) -> bool:
+        return self.systeme.upper().startswith(("FAT", "EXFAT"))
+
+
+def lire_partitions(sortie: str, taille: int | None) -> list[tuple[int | None, Partition]]:
+    """Partitions rendues par mmls, avec leur ligne. Sans table, l'image est un seul volume."""
+    secteur = int(m[1]) if (m := SECTEUR.search(sortie)) else 512
+    trouvees = [
+        (numero, Partition(int(m[2]), int(m[4]), secteur, m[5].strip()))
+        for numero, ligne in enumerate(sortie.splitlines())
+        if (m := PARTITION.match(ligne))
+    ]
+    secteurs = None if taille is None else taille // 512
+    return trouvees or [(None, Partition(0, secteurs, 512, "Image sans table de partitions"))]
+
+
+def taille_du_disque(copie: Path) -> int | None:
+    """None pour une image E01 : elle est compressée, et sa taille n'est pas celle du disque."""
+    with copie.open("rb") as f:
+        return None if f.read(3) == b"EVF" else copie.stat().st_size
+
+
+def _date(valeur: str) -> str | None:
+    """Zéro veut dire « pas de date » pour The Sleuth Kit."""
+    secondes = int(valeur) if valeur.isdecimal() else 0
+    return datetime.fromtimestamp(secondes, UTC).isoformat() if 0 < secondes <= DATE_MAX else None
+
+
+@dataclass(frozen=True)
+class Ligne:
+    numero: int
+    chemin: str
+    est_un_nom: bool
+    suppression: str | None
+    entree: str
+    mode: str
+    champs: list[str]
+
+
+def decouper(numero: int, ligne: str) -> Ligne | None:
+    """Une ligne de fls : MD5|chemin|entrée|mode|uid|gid|taille|accès|modif.|changement|création.
+
+    Le chemin vient de la preuve et peut contenir « | » : les autres champs se comptent de la fin.
+    """
+    debut, *champs = ligne.rstrip("\n").rsplit("|", 9)
+    if len(champs) != 9 or "|" not in debut:
+        return None
+    chemin = debut.split("|", 1)[1]
+    entree, mode, *reste = champs
+    suppression = m[1] if (m := SUFFIXE.search(chemin)) else None
+    chemin = SUFFIXE.sub("", chemin, count=1)
+    numeros = entree.split("-")
+    est_un_nom = len(numeros) == 3 and numeros[1] == ATTRIBUT_NOM and chemin.endswith(NOM_NTFS)
+    return Ligne(
+        numero, chemin.removesuffix(NOM_NTFS) if est_un_nom else chemin, est_un_nom, suppression,
+        entree, mode, reste,
+    )  # fmt: skip
+
+
+def _constat(volume: Volume, ligne: Ligne, nom: Ligne | None) -> dict:
+    uid, gid, taille, *dates = ligne.champs
+    acces, modification, changement, creation = map(_date, dates)
+    genre = ligne.mode[:1] if ligne.mode[:1] != "-" else ligne.mode[2:3]
+    donnees = {
+        "chemin": ligne.chemin[:CHEMIN_MAX],
+        "nature": NATURES.get(genre, "autre"),
+        "efface": ligne.suppression is not None,
+        # L'entrée d'un fichier effacé a resservi : taille et dates sont celles d'un autre fichier.
+        "entree_reutilisee": ligne.suppression == "deleted-realloc",
+        "octets": int(taille) if taille.isdecimal() else None,
+        "cree_le": creation, "modifie_le": modification, "lu_le": acces, "change_le": changement,
+        "nom_cree_le": _date(nom.champs[6]) if nom else None,
+        "nom_modifie_le": _date(nom.champs[4]) if nom else None,
+        "heure_locale": volume.heure_locale,
+        "partition": volume.partition.debut, "entree": ligne.entree, "droits": ligne.mode,
+        "uid": uid, "gid": gid,
+    }  # fmt: skip
+    fichier = f"bruts/{volume.partition.nom}.body"
+    # Un nom sans contenu lisible est sa propre ligne.
+    lignes = sorted({x.numero for x in (nom, ligne) if x})
+    return {
+        "type": "fichier_disque",
+        "date": creation or modification,
+        "type_date": "creation" if creation else "modification" if modification else None,
+        "sources": [{"fichier": fichier, "ligne": n} for n in lignes],
+        "donnees": donnees,
+    }
+
+
+def lire_fichiers(bruts: Path, volume: Volume) -> Iterator[dict]:
+    """Un constat par fichier. Sous NTFS, la ligne du nom précède celle du fichier : elle s'y joint.
+
+    Les éléments virtuels (type « v »), ajoutés par The Sleuth Kit, ne sont pas sur le disque.
+    """
+    nom = None
+    chemin = bruts / f"{volume.partition.nom}.body"
+    with chemin.open(encoding="utf-8", errors="replace", newline="\n") as f:
+        for numero, texte in enumerate(f):
+            ligne = decouper(numero, texte)
+            if ligne is None or ligne.mode[:1].lower() == "v":
+                continue
+            suite = (
+                nom
+                and not ligne.est_un_nom
+                and nom.chemin == ligne.chemin
+                and nom.entree.split("-")[0] == ligne.entree.split("-")[0]
+            )
+            if nom and not suite:
+                yield _constat(volume, nom, nom)
+            if not ligne.est_un_nom:
+                yield _constat(volume, ligne, nom if suite else None)
+            nom = ligne if ligne.est_un_nom else None
+    if nom:
+        yield _constat(volume, nom, nom)
+
+
+def lire_modifications(bruts: Path, volume: Volume) -> Iterator[dict]:
+    """Second constat daté pour la chronologie, quand un fichier a changé après sa création."""
+    for constat in lire_fichiers(bruts, volume):
+        d = constat["donnees"]
+        if constat["type_date"] == "creation" and d["modifie_le"] not in (None, d["cree_le"]):
+            gardees = ("chemin", "nature", "efface", "entree_reutilisee", "octets", "heure_locale")
+            yield constat | {
+                "type": "modification_fichier", "date": d["modifie_le"],
+                "type_date": "modification", "donnees": {nom: d[nom] for nom in gardees},
+            }  # fmt: skip
+
+
+def _partition(numero: int | None, p: Partition, volume: Volume | None) -> dict:
+    source = (
+        {"fichier": "bruts/partitions.txt", "ligne": numero}
+        if numero is not None
+        else {"fichier": f"bruts/volume-{p.debut}.txt", "ligne": 0}
+    )
+    return {
+        "type": "partition", "date": None, "type_date": None, "sources": [source],
+        "donnees": {
+            "debut": p.debut, "secteurs": p.secteurs, 
+            "octets": None if p.secteurs is None else p.secteurs * p.secteur,
+            "description": p.description, "systeme": volume.systeme if volume else None,
+            "nom": volume.nom if volume else None,
+            "lue_en_entier": volume.complet if volume else None,
+        },
+    }  # fmt: skip
+
+
+@dataclass(frozen=True)
+class SleuthKit:
+    dossier: Path = Path("/usr/local/bin")
+
+    def _version(self) -> str:
+        sortie = subprocess.run(  # noqa: S603
+            [self.dossier / "fls", "-V"], capture_output=True, text=True, timeout=30, check=True
+        )
+        return sortie.stdout.split()[-1]
+
+    def _lancer(self, sortie: str, outil: str, arguments: list[str], bruts: Path) -> dict:
+        execution = lancer(sortie, self.dossier / outil, arguments, bruts)
+        (bruts / f"{sortie}.json").rename(bruts / f"{sortie}.{'body' if outil == 'fls' else 'txt'}")
+        return execution
+
+    def _ouvrir(self, copie: Path, bruts: Path, p: Partition) -> tuple[list[dict], Volume | None]:
+        """Reconnaît le système de fichiers d'une partition, puis liste ses fichiers."""
+        place = ["-o", str(p.debut), "-b", str(p.secteur)]
+        executions = [self._lancer(f"volume-{p.debut}", "fsstat", [*place, str(copie)], bruts)]
+        texte = (bruts / f"volume-{p.debut}.txt").read_text(encoding="utf-8", errors="replace")
+        systeme = SYSTEME.search(texte)
+        if executions[0]["code"] != 0 or not systeme:
+            return executions, None
+        # -r : tous les dossiers. -m / : chemins complets, avec les quatre dates.
+        executions.append(self._lancer(p.nom, "fls", ["-r", "-m", "/", *place, str(copie)], bruts))
+        nom = VOLUME.search(texte)
+        return executions, Volume(
+            p, systeme[1], nom[1] if nom else None, executions[1]["code"] == 0
+        )
+
+    def analyser(self, copie: Path, bruts: Path) -> Bilan:
+        # -aM : seulement les partitions, sans les zones libres ni les tables elles-mêmes.
+        executions = [self._lancer("partitions", "mmls", ["-aM", str(copie)], bruts)]
+        sortie = (bruts / "partitions.txt").read_text(encoding="utf-8", errors="replace")
+        partitions = lire_partitions(sortie, taille_du_disque(copie))
+        volumes: list[Volume] = []
+        inconnues, constats = [], []
+        for numero, p in partitions[:PARTITIONS_MAX]:
+            faites, volume = self._ouvrir(copie, bruts, p)
+            executions += faites
+            constats.append(_partition(numero, p, volume))
+            if volume:
+                volumes.append(volume)
+            elif not SANS_FICHIERS.search(p.description):
+                inconnues.append(p)
+        if not volumes:
+            raise Echec(
+                "Aucun système de fichiers reconnu. Il faut une image de disque brute ou E01."
+                " Un disque chiffré, ou une image E01 en plusieurs morceaux, ne se lit pas ici."
+            )
+        nombre = sum(1 for v in volumes for _ in lire_fichiers(bruts, v))
+        effaces = sum(c["donnees"]["efface"] for v in volumes for c in lire_fichiers(bruts, v))
+        suite = chain(
+            constats,
+            chain.from_iterable(lire_fichiers(bruts, v) for v in volumes),
+            chain.from_iterable(lire_modifications(bruts, v) for v in volumes),
+        )
+        entier = (
+            not inconnues
+            and all(v.complet for v in volumes)
+            and len(partitions) <= PARTITIONS_MAX
+            and nombre <= CONSTATS_MAX
+        )
+        return Bilan(
+            "terminee" if entier else "partielle",
+            _message(nombre, effaces, volumes, inconnues, len(partitions)),
+            islice(suite, CONSTATS_MAX),
+            {
+                "outil": "The Sleuth Kit", "version": self._version(),
+                "moteur": version("moteur-sleuthkit"), "commandes": executions,
+                "partitions": len(partitions), "volumes_lus": len(volumes), "fichiers": nombre,
+            },
+        )  # fmt: skip
+
+
+def _message(
+    nombre: int, effaces: int, volumes: list[Volume], inconnues: list[Partition], partitions: int
+) -> str:
+    phrases = [f"Volumes lus : {len(volumes)}. Éléments : {nombre}, dont {effaces} effacés."]
+    if inconnues:
+        noms = ", ".join(p.description for p in inconnues[:5])
+        phrases.append(f"Partitions illisibles, peut-être chiffrées : {len(inconnues)} ({noms}).")
+    if abimes := sum(not v.complet for v in volumes):
+        phrases.append(f"Volumes abîmés, lus en partie : {abimes}. Des fichiers peuvent manquer.")
+    if partitions > PARTITIONS_MAX:
+        phrases.append(f"Seules {PARTITIONS_MAX} partitions sur {partitions} ont été lues.")
+    if nombre > CONSTATS_MAX:
+        phrases.append(f"Seuls {CONSTATS_MAX} constats sont ici ; le reste est dans les bruts.")
+    if any(v.heure_locale for v in volumes):
+        phrases.append(
+            "Un volume FAT garde l'heure de l'ordinateur sans son fuseau : ses dates ne sont pas"
+            " en UTC."
+        )
+    return " ".join(phrases)[:2000]
+
+
+def principal() -> None:
+    servir(SleuthKit().analyser)
