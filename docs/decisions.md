@@ -10,3 +10,4 @@
 | 2026-12-22 | Mot de passe et code à usage unique exigés par le parcours de connexion de Keycloak | Le réglage d'origine n'exige plus de code si la personne supprime le sien |
 | 2026-12-22 | Administration de Keycloak fermée sur le réseau, comptes gérés par `gerer.py` sur le serveur | Le compte d'administration n'a pas de second facteur |
 | 2026-12-22 | Le journal garde le nom de la personne qui reçoit ou perd un accès | L'identifiant technique seul ne se lit pas dans un procès-verbal |
+| 2026-12-22 | Personne ne modifie son propre nom ni ne supprime son code | Le nom figure dans le journal ; la page de compte de Keycloak est fermée |

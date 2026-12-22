@@ -20,6 +20,13 @@ Enregistre les originaux, les garde chiffrés et rend toute altération visible.
 `forensicx-registre COMMANDE --help` donne les options. Codes de retour : 0 sans erreur,
 1 erreur, 2 anomalie trouvée par `controler`.
 
+## API
+
+`uvicorn --factory forensicx_registre.api:application` sert l'interface web. Elle ajoute deux
+réglages : `FORENSICX_EMETTEUR`, l'adresse publique du royaume Keycloak, et
+`FORENSICX_CLES_EMETTEUR`, l'adresse interne de ses clés publiques. Aucune route ne renvoie le
+contenu d'une preuve.
+
 ## Configuration
 
 | Variable | Valeur |

@@ -95,5 +95,23 @@
       ]
     }
   ],
-  "browserFlow": "connexion-forensicx"
+  "browserFlow": "connexion-forensicx",
+  "requiredActions": [
+    {
+      "alias": "CONFIGURE_TOTP",
+      "name": "Enregistrer un code à usage unique",
+      "providerId": "CONFIGURE_TOTP",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 10
+    },
+    {
+      "alias": "UPDATE_PASSWORD",
+      "name": "Changer le mot de passe",
+      "providerId": "UPDATE_PASSWORD",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 20
+    }
+  ]
 }

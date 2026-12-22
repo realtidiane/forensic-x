@@ -30,7 +30,7 @@ else
 fi
 
 # Ce qui ne doit pas être joignable depuis la passerelle.
-for chemin in /admin/ /realms/master/ /metrics /health/ready; do
+for chemin in /admin/ /realms/master/ /realms/forensicx/account/ /metrics /health/ready; do
     code=$(curl -sk -o /dev/null -w '%{http_code}' "https://localhost:8443$chemin")
     [ "$code" = 404 ] || { echo "$chemin répond $code au lieu de 404" >&2; exit 1; }
 done

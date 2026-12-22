@@ -18,6 +18,11 @@ https://{$FORENSICX_HOTE}:8443 {
 		reverse_proxy registre:8000
 	}
 
+	# Personne ne change son propre nom : il figure dans le journal et les droits d'accès.
+	handle /realms/forensicx/account* {
+		respond 404
+	}
+
 	@connexion path /realms/forensicx/* /resources/*
 	handle @connexion {
 		reverse_proxy comptes:8080
