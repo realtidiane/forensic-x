@@ -122,7 +122,8 @@ grep -q journal_recul /tmp/retour
 machine_neuve
 ./sauvegarde.py restaurer "$support"
 ./gerer.py lister-comptes | grep -q '^fatou : Fatou Sarr, analyste$'
-diff <($docker compose exec -T base-noyau psql -U noyau -Atc 'SELECT sha256_manifeste FROM noyau.analyse' | sort) \
+# L'analyse arrêtée pendant le parcours n'a pas de manifeste.
+diff <($docker compose exec -T base-noyau psql -U noyau -Atc 'SELECT sha256_manifeste FROM noyau.analyse WHERE sha256_manifeste IS NOT NULL' | sort) \
     <(sha256sum "$donnees"/analyses/*/resultats/*/manifeste.json | cut -d' ' -f1 | sort)
 if ./sauvegarde.py restaurer "$support" 2>/dev/null; then
     echo "Une restauration a remplacé un registre existant." >&2; exit 1
