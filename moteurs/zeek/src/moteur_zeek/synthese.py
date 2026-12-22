@@ -16,6 +16,14 @@ SOURCES_MAX = 50
 LISTE_MAX = 20
 ADRESSES_MAX = 100_000
 RENDUES_MAX = 10_000
+# Ports où chaque protocole est attendu : ailleurs, il est signalé.
+USUELS = {
+    "http": ({80, 8000, 8008, 8080, 8888, 3128}, "HTTP"),
+    "ssl": ({443, 465, 563, 636, 853, 989, 990, 993, 995, 3269, 5061, 5223, 5228, 5229, 5230,
+             8443}, "session chiffrée"),
+    "ssh": ({22}, "SSH"), "rdp": ({3389}, "Bureau à distance"), "dns": ({53, 5353}, "DNS"),
+    "ftp": ({21}, "FTP"), "smtp": ({25, 465, 587}, "SMTP"),
+}  # fmt: skip
 
 
 def _lignes(bruts: Path, journal: str) -> Iterator[tuple[int, dict]]:
@@ -151,7 +159,8 @@ def _noms(bruts: Path) -> dict[str, set[str]]:
 
 
 def adresses_externes(bruts: Path) -> list[dict]:
-    """Une ligne par adresse d'Internet. Celles que rien ne nomme sont en tête."""
+    """Une ligne par adresse d'Internet. Celles que rien ne nomme, ou dont un protocole n'est pas
+    sur un port habituel, sont en tête."""
     fiches: dict[str, _Fiche] = {}
     totaux: dict[str, dict] = {}
     for numero, x in _lignes(bruts, "conn"):
@@ -166,6 +175,7 @@ def adresses_externes(bruts: Path) -> list[dict]:
             fiches[adresse] = _Fiche()
             totaux[adresse] = {
                 "connexions": 0, "envoyes": 0, "recus": 0, "premiere": x["ts"], "derniere": x["ts"],
+                "duree": 0,
             }  # fmt: skip
         fiche, total = fiches[adresse], totaux[adresse]
         total["connexions"] += 1
@@ -174,23 +184,34 @@ def adresses_externes(bruts: Path) -> list[dict]:
         total["recus"] += aller if entrant else retour
         total["premiere"] = min(total["premiere"], x["ts"])
         total["derniere"] = max(total["derniere"], x["ts"])
+        total["duree"] = max(total["duree"], x.get("duration") or 0)
         fiche.noter("sens", "entrant" if entrant else "sortant", "conn", numero)
         fiche.noter("machines", machine, "conn", numero)
         service = f" {x['service']}" if x.get("service") else ""
         fiche.noter("ports", f"{x['id.resp_p']}/{x.get('proto')}{service}", "conn", numero)
+        for protocole in str(x.get("service") or "").split(","):
+            ports, libelle = USUELS.get(protocole, ((), None))
+            if libelle and x["id.resp_p"] not in ports:
+                fiche.noter("inhabituel", f"{libelle} sur le port {x['id.resp_p']}", "conn", numero)
     noms = _noms(bruts) if fiches else {}
-    ordre = sorted(fiches, key=lambda a: (a in noms, -totaux[a]["envoyes"] - totaux[a]["recus"], a))
+
+    def rang(a: str) -> tuple:
+        ordinaire = a in noms and not fiches[a].valeurs.get("inhabituel")
+        return ordinaire, -totaux[a]["envoyes"] - totaux[a]["recus"], a
+
+    ordre = sorted(fiches, key=rang)
     constats = []
     for adresse in ordre[:RENDUES_MAX]:
         fiche, total = fiches[adresse], totaux[adresse]
         for nom in sorted(noms.get(adresse, ())):
             fiche.valeurs["noms"][nom] = None
         constats.append(fiche.constat("adresse_externe", {
-            "adresse": adresse, "noms": fiche.lister("noms"), "sens": fiche.lister("sens"),
+            "adresse": adresse, "noms": fiche.lister("noms"),
+            "inhabituel": fiche.lister("inhabituel"), "sens": fiche.lister("sens"),
             "machines": fiche.lister("machines"), "ports": fiche.lister("ports"),
             "connexions": total["connexions"], "octets_envoyes": total["envoyes"],
             "octets_recus": total["recus"], "premiere": total["premiere"],
-            "derniere": total["derniere"],
+            "derniere": total["derniere"], "duree_max_s": total["duree"],
         }))  # fmt: skip
     return constats
 

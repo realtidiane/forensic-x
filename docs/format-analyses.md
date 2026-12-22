@@ -59,7 +59,7 @@ nom du `journal` et ses valeurs en texte dans `details`.
 Il ajoute deux types tirés de plusieurs journaux, sans date. Une `machine` porte `adresse`, `nom`,
 `mac`, `domaine`, `comptes` (sessions accordées par Kerberos ou NTLM) et `personnes` (noms complets
 que cette machine a demandés au domaine). Une `adresse_externe` porte `adresse`, `noms`, `ports`,
-`sens`, `machines`, `connexions`, `octets_envoyes`, `octets_recus`, `premiere` et `derniere` ;
+`inhabituel` (protocole hors de ses ports usuels), `duree_max_s`, `sens`, `machines`, `connexions`, `octets_envoyes`, `octets_recus`, `premiere` et `derniere` ;
 `noms` vaut `null` si ni le DNS, ni une session chiffrée, ni une page web ne la nomme.
 `octets_envoyes` se lit toujours depuis la machine du réseau surveillé. Leurs `sources` donnent au
 plus 50 lignes.

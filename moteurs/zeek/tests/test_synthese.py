@@ -62,6 +62,24 @@ def test_machine_reunie(tmp_path):
     assert {"fichier": "bruts/comptes.log", "ligne": 0} in machine["sources"]
 
 
+def test_protocole_sur_un_port_inhabituel(tmp_path):
+    """Un nom ne suffit pas à écarter une adresse : NetSupport parle HTTP sur le port 443."""
+
+    def flux(destination, port, service, duree=1.5):
+        return extremites("10.0.0.5", destination, port) | {"service": service, "duration": duree}
+
+    ecrire(
+        tmp_path,
+        conn=[flux("8.8.8.8", 443, "ssl"), flux("93.152.1.1", 443, "http", 7337.5)],
+        dns=[extremites("10.0.0.5") | {"query": n, "answers": [a]}
+             for n, a in (("a.test", "8.8.8.8"), ("b.test", "93.152.1.1"))],
+    )  # fmt: skip
+    pirate, banal = (c["donnees"] for c in adresses_externes(tmp_path))
+    assert (pirate["adresse"], pirate["noms"]) == ("93.152.1.1", "b.test")
+    assert (pirate["inhabituel"], pirate["duree_max_s"]) == ("HTTP sur le port 443", 7337.5)
+    assert banal["inhabituel"] is None
+
+
 def test_adresses_sans_nom_en_tete(tmp_path):
     def flux(destination, port, recus, origine="10.0.0.5"):
         return extremites(origine, destination, port) | {"orig_bytes": 10, "resp_bytes": recus}

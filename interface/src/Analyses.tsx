@@ -435,6 +435,9 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
             {Number(c.donnees.connexions).toLocaleString("fr")}{" "}
             {c.donnees.connexions === 1 ? "connexion" : "connexions"}, sens {texte(c.donnees.sens)}
           </small>
+          {texte(c.donnees.inhabituel) && (
+            <small className="signal">Inhabituel : {texte(c.donnees.inhabituel)}</small>
+          )}
         </>
       ),
     ],
@@ -454,6 +457,11 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
         <>
           {instant(c.donnees.premiere)}
           <small>{instant(c.donnees.derniere)}</small>
+          {Number(c.donnees.duree_max_s) >= 3600 && (
+            <small>
+              Connexion la plus longue : {(Number(c.donnees.duree_max_s) / 3600).toFixed(1).replace(".", ",")} h
+            </small>
+          )}
         </>
       ),
     ],
@@ -617,7 +625,7 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
         {type === "machine" &&
           " Ce que la capture dit de chaque machine : adresses attribuées et sessions ouvertes."}
         {type === "adresse_externe" &&
-          " Les adresses que rien ne nomme dans la capture sont en tête : un programme les a contactées directement, ou leur nom a été demandé avant la capture."}
+          " En tête, les adresses sans nom dans la capture ou jointes de façon inhabituelle. C'est un indice à vérifier, pas une preuve : leur nom a pu être demandé avant la capture."}
         {type === "alerte" &&
           " Une alerte est un indice à vérifier. Les plus graves sont en tête."}
       </p>
