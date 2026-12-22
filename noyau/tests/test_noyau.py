@@ -55,6 +55,7 @@ def test_acces(client, analyse, repondre, suivi):
     for methode, chemin, options in [
         ("GET", f"/api/analyses?affaire={AFFAIRE}", {}),
         ("GET", f"/api/analyses/{analyse}/constats?type=processus", {}),
+        ("GET", f"/api/analyses/{analyse}/alertes", {}),
         ("GET", f"/api/chronologie?affaire={AFFAIRE}", {}),
         ("POST", "/api/analyses", {"json": corps}),
         ("POST", "/api/exports", {"json": {"affaire_id": str(AFFAIRE), "motif": "x"}}),
@@ -100,6 +101,53 @@ def test_recherche_et_pages(client, suivi, analyse, repondre):
     assert len(lire(client, analyse, page=1)["constats"]) == 50
     assert lire(client, analyse, recherche="P24%")["total"] == 1
     assert lire(client, analyse, recherche="nom")["total"] == 0
+
+
+def test_resume_des_alertes(client, suivi, analyse, repondre):
+    def alerte(regle, gravite, heure=9, **lieu):
+        date = f"2025-03-06T{heure:02}:00:00+00:00"
+        return constat("alerte", regle=regle, gravite=gravite, **lieu) | {"date": date}
+
+    repondre(
+        alerte("Vol de mots de passe", "critical", ordinateur="PC1"),
+        alerte("Service", "high", 11, ordinateur="PC1"),
+        alerte("Service", "high", 8, ordinateur="PC2"),
+        alerte("Service", "low", ordinateur="PC2"),
+        alerte("Injection SQL", "high", origine="192.0.2.1"),
+        alerte("Sans machine", "low"),
+        constat(),
+    )
+    suivi.avancer()
+
+    def resumer(**filtres):
+        r = client.get(f"/api/analyses/{analyse}/alertes", params=filtres)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    vue = resumer()
+    assert [(g["gravite"], g["nombre"]) for g in vue["gravites"]] == [
+        ("critical", 1), ("high", 3), ("low", 2),
+    ]  # fmt: skip
+    machines = {m["machine"]: m["nombre"] for m in vue["machines"]}
+    assert machines == {"PC1": 2, "PC2": 2, "192.0.2.1": 1, "": 1}
+    assert vue["regles"][1] == {
+        "regle": "Service", "gravite": "high", "nombre": 2, "machines": 2,
+        "premiere": "2025-03-06T08:00:00Z", "derniere": "2025-03-06T11:00:00Z",
+    }  # fmt: skip
+    # Chaque alerte est dans une règle et une seule, et la liste filtrée a le même nombre.
+    assert sum(r["nombre"] for r in vue["regles"]) == 6
+    for r in vue["regles"]:
+        filtres = {"type": "alerte", "regle": r["regle"], "gravite": r["gravite"]}
+        assert lire(client, analyse, **filtres)["total"] == r["nombre"]
+
+    pc2 = resumer(machine="PC2")
+    assert [(r["regle"], r["gravite"]) for r in pc2["regles"]] == [
+        ("Service", "high"), ("Service", "low"),
+    ]  # fmt: skip
+    assert pc2["gravites"] == vue["gravites"]
+    assert resumer(gravite="critical", machine="PC2")["regles"] == []
+    assert lire(client, analyse, type="alerte", machine="")["total"] == 1
+    assert [r["regle"] for r in resumer(recherche="injection")["regles"]] == ["Injection SQL"]
 
 
 def test_recherche_caracteres_speciaux(client, suivi, analyse, repondre):

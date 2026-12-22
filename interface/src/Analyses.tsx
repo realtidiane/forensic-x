@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { FiltresAlertes, ReglesAlertes, type Tri, triVide } from "./Alertes";
 import { Empreinte, Erreur } from "./composants";
 import { formaterDate, formaterInstant, formaterTaille } from "./format";
 import { type Analyse, appeler, type Constat, type Preuve, type TypeConstat, type TypeReseau } from "./service";
@@ -112,7 +113,9 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
     () => vues.find(([code]) => analyse.constats?.[code])?.[0] ?? "processus",
   );
   const [recherche, setRecherche] = useState("");
+  const [tri, setTri] = useState<Tri>(triVide);
   const [page, setPage] = useState(0);
+  const parRegle = type === "alerte" && tri.vue === "regles";
   const [resultat, setResultat] = useState<{
     type: TypeConstat;
     total: number;
@@ -122,9 +125,15 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
   const [erreur, setErreur] = useState<string>();
 
   useEffect(() => {
+    if (parRegle) return;
     let actuel = true;
     const minuterie = setTimeout(() => {
       const filtres = new URLSearchParams({ type, recherche, page: String(page) });
+      if (type === "alerte")
+        for (const cle of ["gravite", "machine", "regle"] as const) {
+          const valeur = tri[cle];
+          if (valeur !== null) filtres.set(cle, valeur);
+        }
       appeler<{ total: number; par_page: number; constats: Constat[] }>(
         "GET",
         `/analyses/${analyse.id}/constats?${filtres}`,
@@ -137,7 +146,7 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
       actuel = false;
       clearTimeout(minuterie);
     };
-  }, [analyse.id, type, recherche, page]);
+  }, [analyse.id, type, recherche, page, parRegle, tri]);
 
   return (
     <section aria-label={`Résultats pour ${nom}`}>
@@ -177,9 +186,37 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
           />
         </label>
       </div>
-      <Erreur message={erreur} />
-      {resultat && <Tableau type={resultat.type} constats={resultat.constats} />}
-      {resultat && <Pages {...resultat} page={page} aller={setPage} />}
+      {type === "alerte" && (
+        <FiltresAlertes
+          analyse={analyse.id}
+          tri={tri}
+          changer={(suite) => {
+            setTri({ ...tri, ...suite });
+            setPage(0);
+          }}
+        />
+      )}
+      {parRegle ? (
+        <ReglesAlertes
+          analyse={analyse.id}
+          recherche={recherche}
+          tri={tri}
+          ouvrir={(regle, gravite) => {
+            setTri({ ...tri, vue: "liste", regle, gravite });
+            setPage(0);
+          }}
+        />
+      ) : (
+        <>
+          <Erreur message={erreur} />
+          {resultat?.type === type && (
+            <>
+              <Tableau type={resultat.type} constats={resultat.constats} />
+              <Pages {...resultat} page={page} aller={setPage} />
+            </>
+          )}
+        </>
+      )}
       {analyse.sha256_manifeste && (
         <div className="pied">
           <p className="aide">
