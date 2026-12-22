@@ -26,6 +26,7 @@ Valeur = Annotated[str, StringConstraints(max_length=40_000)] | int | float | bo
 TypeConstat = Literal[
     "processus", "connexion", "systeme", "alerte", "evenement",
     "echange_web", "nom_demande", "session_tls", "certificat", "fichier", "echange", "flux",
+    "partition", "fichier_disque", "modification_fichier",
 ]  # fmt: skip
 
 

@@ -17,6 +17,7 @@ export const outils: Record<string, string> = {
   volatility: "Volatility 3",
   hayabusa: "Hayabusa",
   plaso: "Plaso",
+  sleuthkit: "The Sleuth Kit",
   suricata: "Suricata",
   zeek: "Zeek",
 };
@@ -99,6 +100,9 @@ const vues: [TypeConstat, string][] = [
   ["processus", "Processus"],
   ["connexion", "Connexions"],
   ["systeme", "Système"],
+  ["fichier_disque", "Fichiers du disque"],
+  ["modification_fichier", "Modifications"],
+  ["partition", "Partitions"],
   ["echange_web", "Pages web"],
   ["nom_demande", "Noms demandés"],
   ["session_tls", "Sessions chiffrées"],
@@ -343,6 +347,36 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Journal", (c) => <small>{texte(c.donnees.journal)}</small>],
   ],
   systeme: [],
+  partition: [
+    ["Début (secteur)", (c) => Number(c.donnees.debut).toLocaleString("fr")],
+    ["Taille", (c) => (c.donnees.octets === null ? "Inconnue" : octets(c.donnees.octets))],
+    ["Description", (c) => texte(c.donnees.description)],
+    [
+      "Contenu",
+      (c) =>
+        c.donnees.systeme ? (
+          <>
+            {texte(c.donnees.systeme)}
+            <small>{texte(c.donnees.nom) || "Sans nom"}</small>
+            {c.donnees.lue_en_entier === false && (
+              <small className="signal">Abîmée : lue en partie</small>
+            )}
+          </>
+        ) : (
+          "Non reconnu"
+        ),
+    ],
+  ],
+  fichier_disque: [
+    ["Fichier", (c) => <FichierDisque donnees={c.donnees} />],
+    ["Créé", (c) => <DateFichier valeur={c.donnees.cree_le} nom={c.donnees.nom_cree_le} />],
+    ["Modifié", (c) => <DateFichier valeur={c.donnees.modifie_le} nom={c.donnees.nom_modifie_le} />],
+    ["Lu", (c) => instant(c.donnees.lu_le)],
+  ],
+  modification_fichier: [
+    ["Modifié", (c) => instant(c.date)],
+    ["Fichier", (c) => <FichierDisque donnees={c.donnees} />],
+  ],
   certificat: [
     ["Vu le", (c) => instant(c.date)],
     ["Certificat", (c) => <Echange type="certificat" donnees={c.donnees} />],
@@ -440,6 +474,28 @@ export function Echange({ type, donnees: d }: { type: TypeReseau; donnees: Const
   }
 }
 
+const natures: Record<string, string> = { dossier: "Dossier", lien: "Lien", autre: "Élément spécial" };
+
+export const FichierDisque = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <code>{texte(d.chemin)}</code>
+    <small>{natures[texte(d.nature)] ?? octets(d.octets)}</small>
+    {d.efface === true && <small className="signal">Effacé</small>}
+    {d.entree_reutilisee === true && (
+      <small className="signal">Entrée réutilisée : la taille et les dates sont celles d'un autre fichier</small>
+    )}
+    {d.heure_locale === true && <small>Heure de l'ordinateur, pas en UTC</small>}
+  </>
+);
+
+/** Sous NTFS, le nom du fichier a ses propres dates, plus difficiles à falsifier. */
+const DateFichier = ({ valeur, nom }: { valeur: unknown; nom: unknown }) => (
+  <>
+    {instant(valeur)}
+    {typeof nom === "string" && nom !== valeur && <small>Date du nom : {instant(nom)}</small>}
+  </>
+);
+
 export const Evenement = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>
     {texte(d.source)}, événement {texte(d.evenement)}
@@ -474,6 +530,8 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
         Heures en UTC.
         {type === "processus" &&
           " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
+        {type === "fichier_disque" &&
+          " Un fichier effacé reste visible tant que sa place n'a pas resservi."}
         {type === "alerte" &&
           " Une alerte est un indice à vérifier. Les plus graves sont en tête."}
       </p>

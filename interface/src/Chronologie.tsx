@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, Echange, Evenement, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
+import { adresse, Echange, Evenement, FichierDisque, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
 import { Erreur } from "./composants";
 import { lireInstant } from "./format";
 import { appeler, type ConstatDate, type Preuve } from "./service";
@@ -98,7 +98,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
         <p className="vide">
           {actifs
             ? "Aucun résultat avec ces filtres."
-            : "Rien à dater pour l'instant. Analysez une capture de mémoire, des journaux ou une capture réseau depuis l'onglet Preuves."}
+            : "Rien à dater pour l'instant. Analysez une capture de mémoire, des journaux, une capture réseau ou un disque depuis l'onglet Preuves."}
         </p>
       )}
       {vue && vue.total > 0 && (
@@ -186,6 +186,14 @@ function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
             {texte(d.ordinateur)}
             {type_date === "ecriture" && ". Date d'écriture, différente de la date de l'événement"}
           </small>
+        </>
+      );
+    case "fichier_disque":
+    case "modification_fichier":
+      return (
+        <>
+          {type_date === "creation" ? "Fichier créé" : "Fichier modifié"}
+          <FichierDisque donnees={d} />
         </>
       );
     case "echange_web":

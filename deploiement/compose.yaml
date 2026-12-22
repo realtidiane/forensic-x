@@ -155,6 +155,15 @@ services:
       - ${FORENSICX_ANALYSES}/zeek/demandes:/demandes:ro
       - ${FORENSICX_ANALYSES}/zeek/resultats:/resultats
 
+  moteur-sleuthkit:
+    <<: [*durci, *moteur]
+    build: ../moteurs/sleuthkit
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${FORENSICX_COPIES}:/copies:ro
+      - ${FORENSICX_ANALYSES}/sleuthkit/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/sleuthkit/resultats:/resultats
+
   moteur-suricata:
     <<: [*durci, *moteur]
     build: ../moteurs/suricata
