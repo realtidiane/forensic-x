@@ -89,10 +89,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - run: cmp volatility/src/moteur_volatility/echange.py hayabusa/src/moteur_hayabusa/echange.py
+      - run: |
+          cmp volatility/src/moteur_volatility/echange.py hayabusa/src/moteur_hayabusa/echange.py
+          cmp volatility/src/moteur_volatility/echange.py plaso/src/moteur_plaso/echange.py
         working-directory: moteurs
       - run: pipx install uv
       - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
         working-directory: moteurs/hayabusa
       - run: ./tests/essai.sh
         working-directory: moteurs/hayabusa
+  moteur-plaso:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx install uv
+      - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+        working-directory: moteurs/plaso
+      - run: ./tests/essai.sh
+        working-directory: moteurs/plaso

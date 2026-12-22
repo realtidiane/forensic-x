@@ -1,0 +1,169 @@
+import { type ReactNode, useEffect, useState } from "react";
+import { adresse, Evenement, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
+import { Erreur } from "./composants";
+import { appeler, type ConstatDate, type Preuve } from "./service";
+
+interface Reponse {
+  total: number;
+  par_page: number;
+  premier: string | null;
+  dernier: string | null;
+  constats: ConstatDate[];
+}
+
+/** Un champ « date et heure » n'a pas de fuseau : ici, il est toujours en UTC. */
+const enUtc = (local: string) => (local ? new Date(`${local}Z`).toISOString() : "");
+
+/** Tous les constats datés de l'affaire, toutes preuves et tous outils confondus. */
+export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Preuve[] }) {
+  const [filtres, setFiltres] = useState({ recherche: "", outil: "", debut: "", fin: "" });
+  const [page, setPage] = useState(0);
+  const [vue, setVue] = useState<Reponse>();
+  const [erreur, setErreur] = useState<string>();
+  const noms = new Map(preuves.map((p) => [p.id, p.nom]));
+  const actifs = Object.values(filtres).some(Boolean);
+
+  const filtrer = (champ: keyof typeof filtres) => (e: { target: { value: string } }) => {
+    setFiltres({ ...filtres, [champ]: e.target.value });
+    setPage(0);
+  };
+
+  useEffect(() => {
+    let actuel = true;
+    const minuterie = setTimeout(() => {
+      const demande = new URLSearchParams({ affaire, page: String(page) });
+      const { recherche, outil, debut, fin } = filtres;
+      for (const [cle, valeur] of Object.entries({
+        recherche,
+        outil,
+        debut: enUtc(debut),
+        fin: enUtc(fin),
+      }))
+        if (valeur) demande.set(cle, valeur);
+      appeler<Reponse>("GET", `/chronologie?${demande}`).then(
+        (r) => actuel && (setVue(r), setErreur(undefined)),
+        (e: Error) => actuel && setErreur(e.message),
+      );
+    }, 300);
+    return () => {
+      actuel = false;
+      clearTimeout(minuterie);
+    };
+  }, [affaire, filtres, page]);
+
+  return (
+    <section aria-label="Chronologie de l'affaire">
+      <div className="filtres">
+        <label>
+          Du{" "}
+          <input type="datetime-local" step="1" value={filtres.debut} onChange={filtrer("debut")} />
+        </label>
+        <label>
+          au{" "}
+          <input type="datetime-local" step="1" value={filtres.fin} onChange={filtrer("fin")} />
+        </label>
+        <label>
+          Source{" "}
+          <select value={filtres.outil} onChange={filtrer("outil")}>
+            <option value="">Toutes</option>
+            {Object.entries(outils).map(([code, nom]) => (
+              <option key={code} value={code}>
+                {nom}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Chercher{" "}
+          <input type="search" value={filtres.recherche} onChange={filtrer("recherche")} />
+        </label>
+      </div>
+      <Erreur message={erreur} />
+      {vue && vue.total === 0 && (
+        <p className="vide">
+          {actifs
+            ? "Aucun résultat avec ces filtres."
+            : "Rien à dater pour l'instant. Analysez une capture de mémoire ou des journaux depuis l'onglet Preuves."}
+        </p>
+      )}
+      {vue && vue.total > 0 && (
+        <>
+          <p className="aide">
+            Heures en UTC. Du {instant(vue.premier)} au {instant(vue.dernier)}. Ces dates viennent
+            des machines analysées : leur horloge a pu être fausse ou modifiée.
+          </p>
+          <div className="defilement" tabIndex={0} role="region" aria-label="Tableau chronologique">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Constat</th>
+                  <th scope="col">Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vue.constats.map((c) => (
+                  <tr key={`${c.analyse_id}-${c.numero}`}>
+                    <td>{instant(c.date)}</td>
+                    <td>{decrire(c)}</td>
+                    <td>
+                      {noms.get(c.preuve_id)}
+                      <small>
+                        {nommerOutil(c.outil)}, constat {c.numero}
+                      </small>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pages {...vue} page={page} aller={setPage} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
+  switch (type) {
+    case "alerte":
+      return (
+        <>
+          <span className={`gravite ${texte(d.gravite)}`}>Alerte {gravite(d.gravite).toLowerCase()}</span>{" "}
+          {texte(d.regle)}
+          <small>
+            {texte(d.ordinateur)}, {texte(d.canal)}, événement {texte(d.evenement)}
+          </small>
+        </>
+      );
+    case "processus":
+      return (
+        <>
+          Processus démarré : {texte(d.nom)} ({texte(d.pid)})
+          <code>{texte(d.ligne_de_commande)}</code>
+        </>
+      );
+    case "connexion":
+      return (
+        <>
+          Connexion {texte(d.protocole)} de {texte(d.processus)} ({texte(d.pid)})
+          <small>
+            {adresse(d.adresse_locale, d.port_local)} vers{" "}
+            {adresse(d.adresse_distante, d.port_distant)}
+          </small>
+        </>
+      );
+    case "evenement":
+      return (
+        <>
+          <Evenement donnees={d} />
+          <small>
+            {texte(d.ordinateur)}
+            {type_date === "ecriture" && ". Date d'écriture, différente de la date de l'événement"}
+          </small>
+        </>
+      );
+    default:
+      return <code>{JSON.stringify(d)}</code>;
+  }
+}

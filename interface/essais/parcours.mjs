@@ -209,7 +209,10 @@ try {
     await motif(fatou, "Créer la copie", "Analyse des journaux");
     await preuve.getByRole("button", { name: "Analyser les journaux" }).click();
     await motif(fatou, "Lancer l'analyse", "Traces d'attaque");
-    await fatou.getByText("Analyse demandée.").waitFor();
+    await preuve.getByText("Hayabusa : analyse en cours").waitFor();
+    await preuve.getByRole("button", { name: "Dater les événements" }).click();
+    await motif(fatou, "Lancer l'analyse", "Suite des événements");
+    await preuve.getByText("Plaso : analyse en cours").waitFor();
     await fatou.getByRole("tab", { name: "Analyses" }).click();
     const ligne = fatou.getByRole("listitem").filter({ hasText: "Hayabusa" });
     await ligne.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
@@ -218,11 +221,24 @@ try {
     await fatou.getByLabel("Chercher").fill("mimikatz");
     await fatou.getByText("Critique").or(fatou.getByText("Élevée")).first().waitFor();
     await photo(fatou, "alertes", false);
+    await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
+    const dates = fatou.getByRole("listitem").filter({ hasText: "Plaso" });
+    await dates.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 600_000 });
+    etape("événements datés");
+    await fatou.getByRole("button", { name: "Événements (57015)" }).waitFor();
+    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    await fatou.getByLabel("Du").fill("2020-09-11T12:10");
+    await fatou.getByLabel("au", { exact: true }).fill("2020-09-11T12:11");
+    // Alerte d'Hayabusa et événement daté par Plaso, dans le même tableau.
+    const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
+    await tableau.getByText("Mimikatz Kirbi File Creation").waitFor();
+    await tableau.getByText("Microsoft-Windows-Sysmon, événement 11").first().waitFor();
+    await photo(fatou, "chronologie", false);
   }
 
   await moussa.getByRole("link", { name: "Contrôler le registre" }).click();
   await moussa.getByRole("button", { name: "Contrôler et relire les originaux" }).click();
-  await moussa.getByText("Aucune anomalie.").waitFor();
+  await moussa.getByText("Aucune anomalie.").waitFor({ timeout: 180_000 });
   await photo(moussa, "controle");
 
   // Deuxième connexion : le code est exigé, et un code faux est refusé.

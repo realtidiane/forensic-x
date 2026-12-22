@@ -49,6 +49,9 @@ Rien à préparer. Déposez un journal `.evtx`, ou une archive `.zip` du dossier
 `C:\Windows\System32\winevt\Logs`. Les règles de détection datent de la version d'Hayabusa installée :
 elles se mettent à jour avec la plateforme.
 
+« Dater les événements » lance Plaso, qui relève aussi les événements anodins. Prévoyez sur le disque
+cinq fois la taille des journaux.
+
 ## Mise à jour
 
 ```bash

@@ -28,7 +28,7 @@ Version 1. Toutes les dates sont en UTC, au format ISO 8601.
 
 | Champ | Contenu |
 | --- | --- |
-| `type` | `processus`, `connexion`, `systeme` ou `alerte` |
+| `type` | `processus`, `connexion`, `systeme`, `alerte` ou `evenement` |
 | `date`, `type_date` | Date principale et sa signification, ou `null` |
 | `sources` | Fichier brut et numéro de ligne de chaque valeur, à partir de 0 |
 | `donnees` | Valeurs de l'outil, sans interprétation |
@@ -37,5 +37,11 @@ Une `alerte` porte dans `donnees` : `gravite` (`critical`, `high`, `medium` ou `
 `id_regle`, `auteurs_de_la_regle`, `techniques` (ATT&CK), `ordinateur`, `canal`, `evenement`,
 `enregistrement`, `journal` et `details`. Les plus graves sont en tête. Une valeur absente vaut
 `null` : une règle qui réunit plusieurs événements n'a pas de numéro d'enregistrement.
+
+Un `evenement` porte dans `donnees` : `source`, `evenement`, `enregistrement`, `ordinateur`,
+`utilisateur` (SID), `journal`, `resume`, `valeurs` et `recupere`. `type_date` vaut `creation` ou
+`ecriture`.
+
+Une analyse rend au plus un million de constats, 1 Mo par ligne.
 
 Le contenu d'une preuve est hostile : ces valeurs s'affichent toujours comme du texte.

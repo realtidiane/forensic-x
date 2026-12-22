@@ -10,12 +10,14 @@ import os
 import stat
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, BinaryIO, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, ValidationError
 
-TAILLE_MAX = 128 * 1024 * 1024
-CONSTATS_MAX = 200_000
+TAILLE_MAX = 64 * 1024 * 1024
+CONSTATS_MAX = 1_000_000
+CONSTATS_TAILLE_MAX = 8 * 1024**3
+LIGNE_MAX = 1024 * 1024
 
 Court = Annotated[str, StringConstraints(max_length=500)]
 Valeur = Annotated[str, StringConstraints(max_length=40_000)] | int | float | bool | None
@@ -42,15 +44,15 @@ class Source(BaseModel):
 
 
 class Constat(BaseModel):
-    type: Literal["processus", "connexion", "systeme", "alerte"]
+    type: Literal["processus", "connexion", "systeme", "alerte", "evenement"]
     date: AwareDatetime | None
     type_date: Court | None
     sources: Annotated[list[Source], Field(min_length=1, max_length=100)]
     donnees: Annotated[dict[Court, Valeur], Field(max_length=100)]
 
 
-def lire_fichier(racine: Path, *chemin: str) -> bytes | None:
-    """Contenu d'un vrai fichier, sans suivre aucun lien. None s'il n'existe pas."""
+def ouvrir(racine: Path, *chemin: str) -> BinaryIO | None:
+    """Ouvre un vrai fichier, sans suivre aucun lien. None s'il n'existe pas."""
     dossier = os.open(racine, os.O_RDONLY | os.O_DIRECTORY)
     try:
         for partie in chemin[:-1]:
@@ -68,7 +70,14 @@ def lire_fichier(racine: Path, *chemin: str) -> bytes | None:
     if not stat.S_ISREG(os.fstat(fd).st_mode):
         os.close(fd)
         raise ResultatInvalide(f"{chemin[-1]} n'est pas un fichier ordinaire.")
-    with os.fdopen(fd, "rb") as f:
+    return os.fdopen(fd, "rb")
+
+
+def lire_fichier(racine: Path, *chemin: str) -> bytes | None:
+    fichier = ouvrir(racine, *chemin)
+    if fichier is None:
+        return None
+    with fichier as f:
         contenu = f.read(TAILLE_MAX + 1)
     if len(contenu) > TAILLE_MAX:
         raise ResultatInvalide(f"{chemin[-1]} est trop gros.")
@@ -112,12 +121,18 @@ def lire_manifeste(racine: Path, analyse: str) -> tuple[Manifeste, str] | None:
 
 
 def lire_constats(racine: Path, analyse: str, manifeste: Manifeste) -> Iterator[Constat]:
-    contenu = lire_fichier(racine, analyse, "constats.jsonl")
-    if contenu is None:
+    """Lit au fil de l'eau. L'empreinte n'est connue qu'à la fin : l'appelant annule tout si elle
+    est fausse."""
+    fichier = ouvrir(racine, analyse, "constats.jsonl")
+    if fichier is None:
         raise ResultatInvalide("Les constats sont absents.")
-    if hashlib.sha256(contenu).hexdigest() != manifeste.sha256_sorties.get("constats.jsonl"):
+    empreinte, taille, nombre = hashlib.sha256(), 0, 0
+    with fichier as f:
+        while ligne := f.readline(LIGNE_MAX + 1):
+            empreinte.update(ligne)
+            taille, nombre = taille + len(ligne), nombre + 1
+            if len(ligne) > LIGNE_MAX or taille > CONSTATS_TAILLE_MAX or nombre > CONSTATS_MAX:
+                raise ResultatInvalide("Le moteur a produit trop de constats.")
+            yield lire(Constat, ligne)
+    if empreinte.hexdigest() != manifeste.sha256_sorties.get("constats.jsonl"):
         raise ResultatInvalide("Les constats diffèrent de l'empreinte du manifeste.")
-    for numero, ligne in enumerate(contenu.splitlines()):
-        if numero >= CONSTATS_MAX:
-            raise ResultatInvalide("Le moteur a produit trop de constats.")
-        yield lire(Constat, ligne)

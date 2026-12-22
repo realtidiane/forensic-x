@@ -67,7 +67,7 @@ export interface Entree {
   empreinte: string;
 }
 
-export type TypeConstat = "processus" | "connexion" | "systeme" | "alerte";
+export type TypeConstat = "processus" | "connexion" | "systeme" | "alerte" | "evenement";
 
 export interface Analyse {
   id: string;
@@ -87,8 +87,17 @@ export interface Analyse {
 export interface Constat {
   numero: number;
   date: string | null;
+  type_date: string | null;
   sources: { fichier: string; ligne: number }[];
   donnees: Record<string, string | number | boolean | null>;
+}
+
+export interface ConstatDate extends Constat {
+  analyse_id: string;
+  preuve_id: string;
+  outil: string;
+  type: TypeConstat;
+  date: string;
 }
 
 export interface Anomalie {

@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import threading
+from collections import Counter
 from pathlib import Path
 
 import psycopg
@@ -85,16 +86,23 @@ class Suivi:
         manifeste, sha256 = lu
         if manifeste.sha256_entree != a["sha256"]:
             raise ResultatInvalide("Le manifeste concerne un autre fichier.")
+        nombres: Counter = Counter()
         with conn.transaction():
             with conn.cursor().copy(
                 "COPY noyau.constat (analyse_id, numero, type, date, type_date, sources, donnees)"
                 " FROM STDIN"
             ) as copie:
                 for numero, c in enumerate(resultats.lire_constats(racine, nom, manifeste), 1):
+                    nombres[c.type] += 1
                     copie.write_row((
                         a["id"], numero, c.type, c.date, c.type_date,
                         Jsonb([s.model_dump() for s in c.sources]), Jsonb(c.donnees),
                     ))  # fmt: skip
+            if nombres:
+                conn.execute(
+                    "UPDATE noyau.analyse SET constats = %s WHERE id = %s",
+                    (Jsonb(nombres), a["id"]),
+                )
             self._finir(conn, a, etat.etat, etat.message, manifeste.version, sha256)
 
     def _finir(self, conn, a: dict, etat: str, message: str, version: str, sha256) -> None:
