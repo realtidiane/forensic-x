@@ -59,7 +59,7 @@ async function connecter(nom) {
     deviceScaleFactor: 2,
   });
   const page = await contexte.newPage();
-  page.setDefaultTimeout(GROS ? 1_800_000 : 20_000);
+  page.setDefaultTimeout(GROS ? 600_000 : 20_000);
   page.erreurs = [];
   page.on("pageerror", (e) => page.erreurs.push(e.message));
   // Sans Internet, une seule ressource extérieure bloquerait la page.
@@ -175,7 +175,7 @@ try {
     await fatou.getByLabel("Chercher").fill("mpcmdrun");
     await fatou.getByText("3 résultats", { exact: true }).waitFor();
     await fatou.getByLabel("Chercher").fill("");
-    await fatou.getByRole("button", { name: "Connexions (108)" }).click();
+    await fatou.getByRole("button", { name: "Connexions (84)" }).click();
     await fatou.getByRole("columnheader", { name: "Adresse distante" }).waitFor();
     await photo(fatou, "connexions");
     await fatou.getByRole("button", { name: "Système (1)" }).click();
