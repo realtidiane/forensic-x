@@ -76,3 +76,5 @@
 | 2026-12-22 | Les règles de corrélation sont dans le code, pas dans une table modifiable | Écart avec le dossier. Une règle changée à l'écran changerait des liens déjà jugés ; ici, chaque changement est relu, daté et versionné |
 | 2026-12-22 | L'avis sur un lien n'existe que dans le journal, avec l'empreinte du lien | Il ne s'efface pas, et on sait sur quoi il portait. Même choix que pour l'horloge |
 | 2026-12-22 | Un nom de processus coupé par Windows est complété si un seul programme de l'affaire convient | La mémoire n'en garde que 14 caractères : `coreupdater.ex` n'aurait jamais rejoint son fichier. Le lien le signale |
+| 2026-12-22 | L'empreinte des programmes d'un disque est calculée, sauf les bibliothèques de Windows | Sans elle, rien ne prouvait que le fichier téléchargé était celui du disque. 1 305 programmes en 67 s sur le cas 001 ; les bibliothèques ajouteraient 3,7 Go à lire |
+| 2026-12-22 | Un disque et ses propres journaux ne forment pas un lien ; une adresse jointe par son nom non plus | Sur le cas 001, 38 liens proposés deviennent 15, sans perdre l'attaque. Les autres restent consultables |

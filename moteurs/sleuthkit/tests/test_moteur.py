@@ -302,13 +302,14 @@ def test_programmes_identifies(analyser, d):
         "fsstat-0": NTFS, "icat-0": "MZ programme",
         "fls-0": ligne("/Windows/System32/a.EXE", "30-128-3") + ligne("/Users/b.dll", "31-128-1")
         + ligne("/Windows/System32/c.dll", "32-128-1") + ligne("/Windows/WinSxS/d.exe", "33-128-1")
+        + ligne("/Users/lien.dll", "31-128-1")
         + ligne("/Users/e.exe (deleted)", "34-128-1") + ligne("/Users/f.txt", "35-128-1"),
     }  # fmt: skip
     etat, constats = analyser(sorties)
     assert etat["etat"] == "terminee" and "par leur empreinte : 2." in etat["message"]
     lus = {c["donnees"]["chemin"]: c for c in constats if c["donnees"].get("sha256")}
-    # Hors de Windows d'abord.
-    assert list(lus) == ["/Windows/System32/a.EXE", "/Users/b.dll"]
+    assert list(lus) == ["/Windows/System32/a.EXE", "/Users/b.dll", "/Users/lien.dll"]
+    # Deux chemins mènent au même fichier. Hors de Windows d'abord, d'où la ligne 1 et non 0.
     a = lus["/Windows/System32/a.EXE"]
     assert a["donnees"]["sha256"] == hashlib.sha256(b"MZ programme").hexdigest()
     assert a["sources"][-1] == {"fichier": "bruts/empreintes.txt", "ligne": 1}

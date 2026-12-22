@@ -32,8 +32,11 @@ def choisir(fichiers: Iterable[dict]) -> list[dict]:
     """Programmes à lire, ceux qui sont hors de Windows d'abord.
 
     Les bibliothèques de Windows sont écartées : des milliers, soit des gigaoctets à relire."""
-    choisis = [
-        {"partition": d["partition"], "entree": d["entree"], "chemin": d["chemin"]}
+    # Un même fichier peut avoir plusieurs chemins (liens physiques) : il n'est lu qu'une fois.
+    choisis = {
+        (d["partition"], d["entree"]): {
+            nom: d[nom] for nom in ("partition", "entree", "chemin")
+        }
         for d in fichiers
         if d["nature"] == "fichier" and not d["efface"] and 0 < (d["octets"] or 0) <= OCTETS_MAX
         and not RESERVE.match(d["chemin"])
@@ -41,8 +44,8 @@ def choisir(fichiers: Iterable[dict]) -> list[dict]:
             PROGRAMME.search(d["chemin"])
             or BIBLIOTHEQUE.search(d["chemin"]) and not DE_WINDOWS.match(d["chemin"])
         )
-    ]  # fmt: skip
-    return sorted(choisis, key=lambda d: bool(DE_WINDOWS.match(d["chemin"])))
+    }  # fmt: skip
+    return sorted(choisis.values(), key=lambda d: bool(DE_WINDOWS.match(d["chemin"])))
 
 
 def calculer(icat: str, copie: str, secteur: int, d: dict) -> str | None:
