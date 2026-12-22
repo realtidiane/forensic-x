@@ -1,0 +1,32 @@
+name: tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  registre:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      FORENSICX_TEST_BASE: postgresql://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: python3 outils/controle_depot.py HEAD
+      - run: pipx install uv
+      - run: uv sync --locked
+        working-directory: registre
+      - run: uv run ruff check . && uv run ruff format --check .
+        working-directory: registre
+      - run: uv run pytest -q
+        working-directory: registre
