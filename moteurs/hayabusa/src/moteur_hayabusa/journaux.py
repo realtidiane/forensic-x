@@ -11,6 +11,7 @@ BLOC_ENTETE = 4096
 BLOC = 65536
 FICHIERS_MAX = 5000
 TAILLE_MAX = 20 * 1024**3
+NOM_MAX = 200
 
 
 def preparer(copie: Path, travail: Path) -> dict[str, str]:
@@ -46,7 +47,7 @@ def _extraire(copie: Path, travail: Path) -> dict[str, str]:
             # Le nom vient de l'archive : il ne sert jamais de chemin.
             dossier = travail / f"{numero:04}"
             dossier.mkdir()
-            noms[dossier.name] = str(PurePosixPath(membre.filename))
+            noms[dossier.name] = str(PurePosixPath(membre.filename))[-NOM_MAX:]
             with archive.open(membre) as source, (dossier / "journal.evtx").open("xb") as cible:
                 # La taille annoncée peut mentir : seuls les octets écrits comptent.
                 while bloc := source.read(1024 * 1024):

@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, ValidationError
 
-TAILLE_MAX = 64 * 1024 * 1024
+TAILLE_MAX = 128 * 1024 * 1024
 CONSTATS_MAX = 200_000
 
 Court = Annotated[str, StringConstraints(max_length=500)]

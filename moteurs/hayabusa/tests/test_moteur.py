@@ -156,3 +156,10 @@ def test_gravite_inconnue_gardee(analyser):
 def test_details_tres_longs(analyser):
     _, constats = analyser(evtx(), alertes=[alerte(AllFieldInfo={"Cmd": "A" * 50_000})])
     assert len(constats[0]["donnees"]["details"]) < 2100
+
+
+def test_noms_tres_longs(analyser, tmp_path):
+    membres = [(f"{'x' * 3000}/{n}.evtx", b"mauvais") for n in range(9)]
+    etat, _ = analyser(archive(tmp_path, *membres), "logs.zip")
+    assert etat["etat"] == "partielle"
+    assert "0.evtx" in etat["message"] and len(etat["message"]) < 2000
