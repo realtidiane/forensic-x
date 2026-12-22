@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Empreinte, Erreur } from "./composants";
-import { formaterDate, formaterInstant } from "./format";
-import { type Analyse, appeler, type Constat, type Preuve, type TypeConstat } from "./service";
+import { formaterDate, formaterInstant, formaterTaille } from "./format";
+import { type Analyse, appeler, type Constat, type Preuve, type TypeConstat, type TypeReseau } from "./service";
 
 const etats: Record<Analyse["etat"], string> = {
   en_attente: "En attente",
@@ -12,7 +12,13 @@ const etats: Record<Analyse["etat"], string> = {
 };
 export const nommerEtat = (code: string) =>
   (etats[code as Analyse["etat"]] ?? code).toLowerCase();
-export const outils: Record<string, string> = { volatility: "Volatility 3", hayabusa: "Hayabusa", plaso: "Plaso" };
+export const outils: Record<string, string> = {
+  volatility: "Volatility 3",
+  hayabusa: "Hayabusa",
+  plaso: "Plaso",
+  suricata: "Suricata",
+  zeek: "Zeek",
+};
 export const nommerOutil = (code: string) => outils[code] ?? code;
 
 /** Suit les analyses d'une affaire. Le reste du dossier reste utilisable si le noyau est arrêté. */
@@ -92,6 +98,13 @@ const vues: [TypeConstat, string][] = [
   ["processus", "Processus"],
   ["connexion", "Connexions"],
   ["systeme", "Système"],
+  ["echange_web", "Pages web"],
+  ["nom_demande", "Noms demandés"],
+  ["session_tls", "Sessions chiffrées"],
+  ["certificat", "Certificats"],
+  ["fichier", "Fichiers"],
+  ["echange", "Autres échanges"],
+  ["flux", "Connexions réseau"],
 ];
 
 function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fermer: () => void }) {
@@ -269,15 +282,21 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ],
     [
       "Origine",
-      (c) => (
-        <>
-          {texte(c.donnees.ordinateur)}
-          <small>
-            {texte(c.donnees.canal)}, événement {texte(c.donnees.evenement)}
-          </small>
-          <small>{texte(c.donnees.journal)}</small>
-        </>
-      ),
+      (c) =>
+        c.donnees.origine ? (
+          <>
+            <Extremites donnees={c.donnees} />
+            <small>Paquet {texte(c.donnees.paquet)} de la capture</small>
+          </>
+        ) : (
+          <>
+            {texte(c.donnees.ordinateur)}
+            <small>
+              {texte(c.donnees.canal)}, événement {texte(c.donnees.evenement)}
+            </small>
+            <small>{texte(c.donnees.journal)}</small>
+          </>
+        ),
     ],
   ],
   evenement: [
@@ -287,7 +306,102 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Journal", (c) => <small>{texte(c.donnees.journal)}</small>],
   ],
   systeme: [],
+  certificat: [
+    ["Vu le", (c) => instant(c.date)],
+    ["Certificat", (c) => <Echange type="certificat" donnees={c.donnees} />],
+  ],
+  ...(Object.fromEntries(
+    (["echange_web", "nom_demande", "session_tls", "fichier", "echange", "flux"] as const).map(
+      (type) => [
+        type,
+        [
+          ["Date", (c: Constat) => instant(c.date)],
+          ["Contenu", (c: Constat) => <Echange type={type} donnees={c.donnees} />],
+          ["De, vers", (c: Constat) => <Extremites donnees={c.donnees} />],
+        ],
+      ],
+    ),
+  ) as Record<Exclude<TypeReseau, "certificat">, [string, (c: Constat) => ReactNode][]>),
 };
+
+export const Extremites = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    {adresse(d.origine, d.port_origine)}
+    <small>vers {adresse(d.destination, d.port_destination)}</small>
+  </>
+);
+
+const octets = (valeur: unknown) => (typeof valeur === "number" ? formaterTaille(valeur) : "volume inconnu");
+
+/** Ce qui a circulé, en une phrase. Les valeurs exactes sont dans l'export et les sorties brutes. */
+export function Echange({ type, donnees: d }: { type: TypeReseau; donnees: Constat["donnees"] }) {
+  switch (type) {
+    case "echange_web":
+      return (
+        <>
+          {texte(d.methode)} {texte(d.hote)}
+          {d.statut !== null && `, réponse ${texte(d.statut)}`}
+          <code>{texte(d.adresse)}</code>
+          <small>{texte(d.logiciel)}</small>
+        </>
+      );
+    case "nom_demande":
+      return (
+        <>
+          {texte(d.nom)} ({texte(d.genre)})
+          <small>{texte(d.reponses) || texte(d.code) || "Sans réponse"}</small>
+        </>
+      );
+    case "session_tls":
+      return (
+        <>
+          {texte(d.serveur) || "Serveur non annoncé"}
+          <small>
+            {texte(d.version)}
+            {d.etablie === false && ", session non établie"}
+          </small>
+        </>
+      );
+    case "certificat":
+      return (
+        <>
+          {texte(d.sujet)}
+          <small>Émis par {texte(d.emetteur)}</small>
+          <small>
+            Valable du {instant(d.valable_du)} au {instant(d.valable_au)}
+          </small>
+          <code>SHA-256 {texte(d.empreinte)}</code>
+        </>
+      );
+    case "fichier":
+      return (
+        <>
+          {texte(d.nom) || "Sans nom"}, {texte(d.genre) || "genre inconnu"}, {octets(d.octets)}
+          {Number(d.octets_manquants) > 0 && (
+            <small className="signal">Incomplet : son empreinte n'est pas celle du fichier d'origine</small>
+          )}
+          <code>SHA-256 {texte(d.sha256) || "non calculé"}</code>
+        </>
+      );
+    case "flux":
+      return (
+        <>
+          {texte(d.protocole).toUpperCase()}
+          {texte(d.service) && `, ${texte(d.service)}`}
+          <small>
+            Envoyé : {octets(d.octets_envoyes)}. Reçu : {octets(d.octets_recus)}.
+          </small>
+        </>
+      );
+    case "echange":
+      return (
+        <>
+          {texte(d.journal)}
+          <code>{texte(d.details)}</code>
+        </>
+      );
+  }
+}
 
 export const Evenement = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>

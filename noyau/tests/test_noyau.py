@@ -229,7 +229,9 @@ def test_export(client, suivi, analyse, repondre, registre, analyses):
     assert [x["donnee ppid"] for x in lignes] == ["", "2"]
     assert lignes[0]["sources"] == "bruts/windows.pslist.json:0"
     assert tableau("journal.csv")[0]["motif"] == "'=1+1"
-    assert sorted(p.name for p in analyses.iterdir()) == ["hayabusa", "plaso", "volatility"]
+    assert sorted(p.name for p in analyses.iterdir()) == [
+        "hayabusa", "plaso", "suricata", "volatility", "zeek",
+    ]  # fmt: skip
 
 
 def test_export_refuse(client, suivi, analyse, repondre, registre):

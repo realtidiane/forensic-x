@@ -23,7 +23,7 @@ from starlette.background import BackgroundTask
 
 from . import export
 from .registre import Refus, Registre
-from .resultats import ResultatInvalide
+from .resultats import ResultatInvalide, TypeConstat
 from .suivi import Suivi
 
 SCHEMA = Path(__file__).with_name("schema.sql")
@@ -41,7 +41,7 @@ RECHERCHE = (
     "SELECT FROM jsonb_each_text(donnees) v WHERE strpos(lower(v.value), lower(%(texte)s)) > 0))"
 )
 Motif = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
-Outil = Literal["volatility", "hayabusa", "plaso"]
+Outil = Literal["volatility", "hayabusa", "plaso", "zeek", "suricata"]
 
 
 def _page(recherche: str, page: int) -> dict:
@@ -133,7 +133,7 @@ def demander(corps: NouvelleAnalyse, acces: Jeton, ctx: Ctx, conn: Conn) -> dict
 
 @api.get("/analyses/{analyse_id}/constats")
 def constats(
-    analyse_id: UUID, type: Literal["processus", "connexion", "systeme", "alerte", "evenement"],
+    analyse_id: UUID, type: TypeConstat,
     acces: Jeton, ctx: Ctx, conn: Conn,
     recherche: Annotated[str, StringConstraints(max_length=200)] = "", page: int = 0,
 ) -> dict:  # fmt: skip

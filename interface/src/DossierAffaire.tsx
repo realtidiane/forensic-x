@@ -41,6 +41,18 @@ const analysesPossibles = {
     consequence:
       "Plaso relève chaque événement, même anodin, pour l'onglet Chronologie. Comptez plusieurs minutes et cinq fois la taille des journaux sur le disque.",
   },
+  suricata: {
+    bouton: "Chercher des attaques",
+    question: "Chercher des attaques dans la capture réseau ?",
+    consequence:
+      "Suricata compare la capture à des règles connues. Un échange chiffré ou une attaque récente peut lui échapper.",
+  },
+  zeek: {
+    bouton: "Décrire les échanges",
+    question: "Décrire tous les échanges de la capture réseau ?",
+    consequence:
+      "Zeek relève les connexions, les noms demandés, les pages web et les fichiers transportés, même anodins.",
+  },
 };
 type Outil = keyof typeof analysesPossibles;
 
@@ -261,7 +273,11 @@ function FichePreuve(props: {
           "Copie de travail créée et vérifiée.",
         ),
     });
-  const adaptees: Outil[] = /\.(evtx|zip)$/i.test(p.nom) ? ["hayabusa", "plaso"] : ["volatility"];
+  const adaptees: Outil[] = /\.(evtx|zip)$/i.test(p.nom)
+    ? ["hayabusa", "plaso"]
+    : /\.(pcap|pcapng|cap)$/i.test(p.nom)
+      ? ["suricata", "zeek"]
+      : ["volatility"];
   const analyser = (copie: Copie, outil: Outil) =>
     props.demander({
       ...analysesPossibles[outil],

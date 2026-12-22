@@ -146,6 +146,24 @@ services:
       - ${FORENSICX_ANALYSES}/plaso/demandes:/demandes:ro
       - ${FORENSICX_ANALYSES}/plaso/resultats:/resultats
 
+  moteur-zeek:
+    <<: [*durci, *moteur]
+    build: ../moteurs/zeek
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${FORENSICX_COPIES}:/copies:ro
+      - ${FORENSICX_ANALYSES}/zeek/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/zeek/resultats:/resultats
+
+  moteur-suricata:
+    <<: [*durci, *moteur]
+    build: ../moteurs/suricata
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${FORENSICX_COPIES}:/copies:ro
+      - ${FORENSICX_ANALYSES}/suricata/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/suricata/resultats:/resultats
+
   base-comptes:
     <<: *durci
     image: postgres:18
