@@ -1,0 +1,50 @@
+"""Client du registre, seul juge des accès et seul à écrire dans le journal."""
+
+from uuid import UUID
+
+import httpx2
+
+
+class Refus(Exception):
+    """Réponse du registre à transmettre telle quelle."""
+
+    def __init__(self, code: int, detail: str):
+        super().__init__(detail)
+        self.code, self.detail = code, detail
+
+
+class Registre:
+    def __init__(self, client: httpx2.Client, secret: str):
+        self._client = client
+        self._secret = secret
+
+    def _appeler(self, methode: str, chemin: str, entetes: dict, corps: dict | None = None):
+        try:
+            r = self._client.request(methode, chemin, headers=entetes, json=corps)
+        except httpx2.HTTPError as e:
+            raise Refus(503, "Le registre ne répond pas. Réessayez dans un instant.") from e
+        if r.is_success:
+            return r.json() if r.content else None
+        try:
+            detail = r.json()["detail"]
+        except (ValueError, KeyError, TypeError):
+            detail = None
+        raise Refus(r.status_code, detail if isinstance(detail, str) else "Demande refusée.")
+
+    def verifier_acces(self, affaire_id: UUID, autorisation: str) -> None:
+        self._appeler("GET", f"/api/affaires/{affaire_id}", {"Authorization": autorisation})
+
+    def demander(
+        self, copie_id: UUID, analyse_id: UUID, outil: str, motif: str, autorisation: str
+    ) -> dict:
+        corps = {"analyse_id": str(analyse_id), "outil": outil, "motif": motif}
+        return self._appeler(
+            "POST", f"/api/copies/{copie_id}/analyses", {"Authorization": autorisation}, corps
+        )
+
+    def conclure(self, analyse_id: UUID, etat: str, version: str, sha256: str | None) -> None:
+        corps = {"etat": etat, "version": version, "sha256_manifeste": sha256}
+        self._appeler(
+            "POST", f"/interne/analyses/{analyse_id}/fin",
+            {"X-Forensicx-Secret": self._secret}, corps,
+        )  # fmt: skip

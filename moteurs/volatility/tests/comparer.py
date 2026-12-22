@@ -19,9 +19,10 @@ def lire(commande):
 
 def processus_directs(commande):
     return Counter(
-        (p["PID"], p["PPID"], p["ImageFileName"], p["CreateTime"], p["ExitTime"], p["Offset(V)"])
+        (p["PID"], p["PPID"], p["ImageFileName"], p["CreateTime"], p["ExitTime"],
+         hex(p["Offset(V)"]))
         for p in lire(commande)
-    )
+    )  # fmt: skip
 
 
 def processus_constates(fichier):

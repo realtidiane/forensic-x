@@ -7,6 +7,7 @@ Plateforme d'investigation numérique à usage interne. Code propriétaire.
 | Dossier | Contenu | État |
 | --- | --- | --- |
 | `registre/` | Registre des preuves, coffre chiffré, journal chaîné, scellés, API | Phase 1, lots 1 et 2 |
+| `noyau/` | [Analyses et constats](noyau/README.md) | Phase 2, lot 2 |
 | `interface/` | Interface web | Phase 1, lot 2 |
 | `deploiement/` | [Installation](deploiement/README.md), comptes et rôles, essai complet | Phase 1, lot 2 |
 | `moteurs/volatility/` | [Moteur mémoire](moteurs/volatility/README.md), indépendant du reste | Phase 2, lot 1 |

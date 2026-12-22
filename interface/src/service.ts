@@ -67,6 +67,30 @@ export interface Entree {
   empreinte: string;
 }
 
+export type TypeConstat = "processus" | "connexion" | "systeme";
+
+export interface Analyse {
+  id: string;
+  preuve_id: string;
+  copie_id: string;
+  outil: string;
+  motif: string;
+  demandee_le: string;
+  etat: "en_attente" | "en_cours" | "terminee" | "partielle" | "echouee";
+  message: string;
+  finie_le: string | null;
+  version: string;
+  sha256_manifeste: string | null;
+  constats: Partial<Record<TypeConstat, number>> | null;
+}
+
+export interface Constat {
+  numero: number;
+  date: string | null;
+  sources: { fichier: string; ligne: number }[];
+  donnees: Record<string, string | number | boolean | null>;
+}
+
 export interface Anomalie {
   code: string;
   message: string;

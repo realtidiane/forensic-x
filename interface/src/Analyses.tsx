@@ -1,0 +1,288 @@
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { Empreinte, Erreur } from "./composants";
+import { formaterDate, formaterInstant } from "./format";
+import { type Analyse, appeler, type Constat, type Preuve, type TypeConstat } from "./service";
+
+const etats: Record<Analyse["etat"], string> = {
+  en_attente: "En attente",
+  en_cours: "En cours",
+  terminee: "Terminée",
+  partielle: "Incomplète",
+  echouee: "Échec",
+};
+export const nommerEtat = (code: string) =>
+  (etats[code as Analyse["etat"]] ?? code).toLowerCase();
+export const nommerOutil = (code: string) => (code === "volatility" ? "Volatility 3" : code);
+
+/** Suit les analyses d'une affaire. Le reste du dossier reste utilisable si le noyau est arrêté. */
+export function useAnalyses(affaire: string) {
+  const [analyses, setAnalyses] = useState<Analyse[]>([]);
+  const [erreur, setErreur] = useState<string>();
+  const charger = useCallback(async () => {
+    try {
+      setAnalyses(await appeler<Analyse[]>("GET", `/analyses?affaire=${affaire}`));
+      setErreur(undefined);
+    } catch (e) {
+      setErreur((e as Error).message);
+    }
+  }, [affaire]);
+  useEffect(() => void charger(), [charger]);
+
+  const actives = analyses.some((a) => !a.finie_le);
+  useEffect(() => {
+    if (!actives) return;
+    const minuterie = setInterval(() => void charger(), 3000);
+    return () => clearInterval(minuterie);
+  }, [actives, charger]);
+  return { analyses, erreur, charger };
+}
+
+export function Analyses(props: { analyses: Analyse[]; preuves: Preuve[]; erreur?: string }) {
+  const [ouverte, setOuverte] = useState<string>();
+  const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
+  const analyse = props.analyses.find((a) => a.id === ouverte);
+
+  if (analyse)
+    return (
+      <Resultats
+        analyse={analyse}
+        nom={noms.get(analyse.preuve_id) ?? ""}
+        fermer={() => setOuverte(undefined)}
+      />
+    );
+  return (
+    <>
+      <Erreur message={props.erreur} />
+      {props.analyses.length === 0 && !props.erreur && (
+        <p className="vide">
+          Aucune analyse. Un analyste en lance une depuis une copie de travail, dans l'onglet
+          Preuves.
+        </p>
+      )}
+      <ul className="analyses">
+        {props.analyses.map((a) => (
+          <li key={a.id}>
+            <div>
+              <h2>{noms.get(a.preuve_id)}</h2>
+              <p>
+                {nommerOutil(a.outil)} {a.version}, demandée le {formaterDate(a.demandee_le)}
+              </p>
+              <p>{a.motif}</p>
+              {a.message && <p className={a.etat === "echouee" ? "erreur" : "aide"}>{a.message}</p>}
+            </div>
+            <div className="suite">
+              <strong role="status">{etats[a.etat]}</strong>
+              {a.constats && (
+                <button className="discret" onClick={() => setOuverte(a.id)}>
+                  Voir les résultats
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+const vues: [TypeConstat, string][] = [
+  ["processus", "Processus"],
+  ["connexion", "Connexions"],
+  ["systeme", "Système"],
+];
+
+function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fermer: () => void }) {
+  const [type, setType] = useState<TypeConstat>("processus");
+  const [recherche, setRecherche] = useState("");
+  const [page, setPage] = useState(0);
+  const [resultat, setResultat] = useState<{
+    type: TypeConstat;
+    total: number;
+    par_page: number;
+    constats: Constat[];
+  }>();
+  const [erreur, setErreur] = useState<string>();
+
+  useEffect(() => {
+    let actuel = true;
+    const minuterie = setTimeout(() => {
+      const filtres = new URLSearchParams({ type, recherche, page: String(page) });
+      appeler<{ total: number; par_page: number; constats: Constat[] }>(
+        "GET",
+        `/analyses/${analyse.id}/constats?${filtres}`,
+      ).then(
+        (r) => actuel && (setResultat({ ...r, type }), setErreur(undefined)),
+        (e: Error) => actuel && setErreur(e.message),
+      );
+    }, 200);
+    return () => {
+      actuel = false;
+      clearTimeout(minuterie);
+    };
+  }, [analyse.id, type, recherche, page]);
+
+  const pages = resultat ? Math.max(1, Math.ceil(resultat.total / resultat.par_page)) : 1;
+  return (
+    <section aria-label={`Résultats pour ${nom}`}>
+      <button className="discret" onClick={fermer}>
+        Toutes les analyses
+      </button>
+      <h2 className="sous-titre">{nom}</h2>
+      <p>
+        {nommerOutil(analyse.outil)} {analyse.version}, {nommerEtat(analyse.etat)} le{" "}
+        {analyse.finie_le && formaterDate(analyse.finie_le)}. {analyse.message}
+      </p>
+      <div className="filtres">
+        <div role="group" aria-label="Type de résultat" className="boutons">
+          {vues.map(([code, libelle]) => (
+            <button
+              key={code}
+              className={code === type ? undefined : "discret"}
+              aria-pressed={code === type}
+              onClick={() => {
+                setType(code);
+                setPage(0);
+              }}
+            >
+              {libelle} ({analyse.constats?.[code] ?? 0})
+            </button>
+          ))}
+        </div>
+        <label>
+          Chercher{" "}
+          <input
+            type="search"
+            value={recherche}
+            onChange={(e) => {
+              setRecherche(e.target.value);
+              setPage(0);
+            }}
+          />
+        </label>
+      </div>
+      <Erreur message={erreur} />
+      {resultat && <Tableau type={resultat.type} constats={resultat.constats} />}
+      {resultat && (
+        <div className="boutons">
+          <span role="status">
+            {resultat.total} {resultat.total > 1 ? "résultats" : "résultat"}
+            {pages > 1 && `, page ${page + 1} sur ${pages}`}
+          </span>
+          {pages > 1 && (
+            <>
+              <button className="discret" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                Page précédente
+              </button>
+              <button
+                className="discret"
+                disabled={page + 1 >= pages}
+                onClick={() => setPage(page + 1)}
+              >
+                Page suivante
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {analyse.sha256_manifeste && (
+        <div className="pied">
+          <p className="aide">
+            Empreinte du manifeste, inscrite au journal. Le manifeste contient celle de chaque
+            sortie brute.
+          </p>
+          <Empreinte sha256={analyse.sha256_manifeste} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+const texte = (valeur: unknown) => (valeur === null || valeur === undefined ? "" : String(valeur));
+const instant = (valeur: unknown) => (typeof valeur === "string" ? formaterInstant(valeur) : "");
+const adresse = (hote: unknown, port: unknown) => {
+  const nom = texte(hote);
+  return nom && `${nom.includes(":") ? `[${nom}]` : nom}:${texte(port)}`;
+};
+
+const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
+  processus: [
+    ["PID", (c) => texte(c.donnees.pid)],
+    ["Parent", (c) => texte(c.donnees.pid_parent)],
+    [
+      "Nom",
+      (c) => (
+        <>
+          {texte(c.donnees.nom)}
+          {c.donnees.dans_la_liste_active === false && (
+            <small className="signal">Absent de la liste active</small>
+          )}
+          <code>{texte(c.donnees.ligne_de_commande)}</code>
+        </>
+      ),
+    ],
+    ["Démarré", (c) => instant(c.date)],
+    ["Terminé", (c) => instant(c.donnees.fin)],
+  ],
+  connexion: [
+    ["Protocole", (c) => texte(c.donnees.protocole)],
+    ["Adresse locale", (c) => adresse(c.donnees.adresse_locale, c.donnees.port_local)],
+    ["Adresse distante", (c) => adresse(c.donnees.adresse_distante, c.donnees.port_distant)],
+    ["État", (c) => texte(c.donnees.etat)],
+    ["Processus", (c) => `${texte(c.donnees.processus)} (${texte(c.donnees.pid)})`],
+    ["Créée", (c) => instant(c.date)],
+  ],
+  systeme: [],
+};
+
+/** Le contenu vient d'une preuve, peut-être piégée : il s'affiche toujours comme du texte. */
+function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] }) {
+  if (constats.length === 0) return <p className="vide">Aucun résultat.</p>;
+  if (type === "systeme")
+    return (
+      <dl className="systeme">
+        {constats.flatMap((c) =>
+          Object.entries(c.donnees).map(([cle, valeur]) => (
+            <div key={`${c.numero}-${cle}`}>
+              <dt>{cle}</dt>
+              <dd>{texte(valeur)}</dd>
+            </div>
+          )),
+        )}
+      </dl>
+    );
+  return (
+    <>
+      <p className="aide">
+        Heures en UTC.
+        {type === "processus" &&
+          " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
+      </p>
+      <div className="defilement" tabIndex={0} role="region" aria-label="Tableau des résultats">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Constat</th>
+              {colonnes[type].map(([titre]) => (
+                <th key={titre} scope="col">
+                  {titre}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {constats.map((c) => (
+              <tr key={c.numero}>
+                <td title={c.sources.map((s) => `${s.fichier}, ligne ${s.ligne}`).join("\n")}>
+                  {c.numero}
+                </td>
+                {colonnes[type].map(([titre, valeur]) => (
+                  <td key={titre}>{valeur(c)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}

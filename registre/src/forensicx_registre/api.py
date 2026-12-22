@@ -1,5 +1,6 @@
 """API du registre. Aucune route ne renvoie le contenu d'un original ou d'une copie."""
 
+import hmac
 import logging
 import os
 import time
@@ -8,14 +9,14 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import anyio
 import psycopg
 from anyio import from_thread, to_thread
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg_pool import ConnectionPool
@@ -42,6 +43,7 @@ class Contexte:
     copies: Path
     scelles: Path
     cle_scelle: Ed25519PrivateKey
+    secret_noyau: str
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,17 @@ class NouvelleReception(BaseModel):
     autorisation: Texte
     conserver_jusqu_au: date
     sha256: Texte | None = None
+
+
+class DemandeAnalyse(Motif):
+    analyse_id: UUID
+    outil: Texte
+
+
+class FinAnalyse(BaseModel):
+    etat: Literal["terminee", "partielle", "echouee"]
+    version: Annotated[str, StringConstraints(max_length=200)]
+    sha256_manifeste: Annotated[str, StringConstraints(pattern="^[0-9a-f]{64}$")] | None
 
 
 porteur = HTTPBearer(auto_error=False)
@@ -323,11 +336,41 @@ def detruire_copie(copie_id: UUID, corps: Motif, conn: Conn, r: Reg, p: Analyste
     r.detruire_copie(copie_id, acteur=p.acteur, motif=corps.motif)
 
 
+@api.post("/copies/{copie_id}/analyses", status_code=201)
+def demander_analyse(
+    copie_id: UUID, corps: DemandeAnalyse, conn: Conn, r: Reg, p: Analyste
+) -> dict:
+    """Appelée par le noyau avec le jeton de l'analyste : le registre reste seul juge des accès."""
+    exiger_membre(conn, r.affaire_de_copie(copie_id), p)
+    return r.demander_analyse(
+        copie_id, corps.analyse_id, outil=corps.outil, acteur=p.acteur, motif=corps.motif
+    )
+
+
 @api.post("/controle")
 def controler(ctx: Ctx, conn: Conn, r: Reg, _: Controleur, complet: bool = False) -> list[dict]:
     anomalies = r.controler(relire_originaux=complet)
     anomalies += scelles.verifier(conn, ctx.scelles, ctx.cle_scelle.public_key())
     return [vars(a) for a in anomalies]
+
+
+# Hors de /api : la passerelle ne publie pas ces routes.
+interne = APIRouter(prefix="/interne")
+
+
+@interne.post("/analyses/{analyse_id}/fin", status_code=204)
+def conclure_analyse(
+    analyse_id: UUID, corps: FinAnalyse, ctx: Ctx, conn: Conn, r: Reg,
+    x_forensicx_secret: Annotated[str, Header()] = "",
+) -> None:  # fmt: skip
+    """L'analyste a pu se déconnecter : le noyau s'annonce avec un secret partagé."""
+    if not hmac.compare_digest(x_forensicx_secret.encode(), ctx.secret_noyau.encode()):
+        raise HTTPException(401, "Service inconnu.")
+    r.conclure_analyse(
+        analyse_id, acteur="noyau (service)", etat=corps.etat, version=corps.version,
+        sha256=corps.sha256_manifeste,
+    )  # fmt: skip
+    _sceller(ctx, conn)
 
 
 def _refuser(request: Request, erreur: ErreurRegistre) -> JSONResponse:
@@ -362,6 +405,7 @@ def creer_application(ouvrir: Callable[[], Contexte]) -> FastAPI:
     app = FastAPI(title="Registre FORENSIC-X", lifespan=cycle, docs_url=None, redoc_url=None,
                   openapi_url=None)  # fmt: skip
     app.include_router(api)
+    app.include_router(interne)
     app.add_exception_handler(ErreurRegistre, _refuser)
     app.add_exception_handler(ClientDisconnect, _interrompu)
     return app
@@ -382,6 +426,7 @@ def contexte_environnement() -> Contexte:
         copies=Path(e["FORENSICX_COPIES"]),
         scelles=Path(e["FORENSICX_SCELLES"]),
         cle_scelle=cles.lire_cle_scelle(Path(e["FORENSICX_CLE_SCELLE"])),
+        secret_noyau=Path(e["FORENSICX_SECRET_NOYAU"]).read_text().strip(),
     )
 
 

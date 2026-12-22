@@ -1,0 +1,35 @@
+CREATE SCHEMA IF NOT EXISTS noyau;
+
+CREATE TABLE IF NOT EXISTS noyau.analyse (
+    id uuid PRIMARY KEY,
+    affaire_id uuid NOT NULL,
+    preuve_id uuid NOT NULL,
+    copie_id uuid NOT NULL,
+    outil text NOT NULL,
+    fichier text NOT NULL,
+    sha256 text NOT NULL,
+    motif text NOT NULL,
+    demandee_le timestamptz NOT NULL DEFAULT now(),
+    etat text NOT NULL DEFAULT 'en_attente'
+        CHECK (etat IN ('en_attente', 'en_cours', 'terminee', 'partielle', 'echouee')),
+    message text NOT NULL DEFAULT '',
+    finie_le timestamptz,
+    version text NOT NULL DEFAULT '',
+    sha256_manifeste text,
+    -- Reste vide tant que le registre n'a pas inscrit la fin au journal.
+    fin_inscrite_le timestamptz
+);
+CREATE INDEX IF NOT EXISTS analyse_affaire ON noyau.analyse (affaire_id, demandee_le);
+CREATE UNIQUE INDEX IF NOT EXISTS analyse_unique_en_cours ON noyau.analyse (copie_id, outil)
+    WHERE finie_le IS NULL;
+
+CREATE TABLE IF NOT EXISTS noyau.constat (
+    analyse_id uuid NOT NULL REFERENCES noyau.analyse,
+    numero integer NOT NULL,
+    type text NOT NULL,
+    date timestamptz,
+    type_date text,
+    sources jsonb NOT NULL,
+    donnees jsonb NOT NULL,
+    PRIMARY KEY (analyse_id, numero)
+);
