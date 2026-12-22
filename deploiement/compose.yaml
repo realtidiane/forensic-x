@@ -1,0 +1,151 @@
+# Lancement : voir README.md. gerer.py crée prive/ (clés, mots de passe) et .env avant tout.
+name: forensicx
+
+x-durci: &durci
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+services:
+  base-registre:
+    <<: *durci
+    image: postgres:18
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_DB: registre
+      POSTGRES_PASSWORD_FILE: /run/secrets/base_registre_admin
+    secrets: [base_registre_admin, base_registre_service]
+    volumes:
+      - base-registre:/var/lib/postgresql
+      - ../registre/src/forensicx_registre/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql:ro
+      - ./base/2-compte-service.sh:/docker-entrypoint-initdb.d/2-compte-service.sh:ro
+    networks: [preuves]
+    mem_limit: 1g
+    healthcheck:
+      # Par TCP : pendant la création de la base, le serveur provisoire n'écoute qu'en local.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "registre"]
+      interval: 3s
+      retries: 40
+
+  registre:
+    <<: *durci
+    build: ../registre
+    user: "${FORENSICX_UID:?lancez d'abord ./gerer.py preparer}:${FORENSICX_GID}"
+    read_only: true
+    tmpfs: [/tmp]
+    entrypoint: ["/bin/sh", "-c", 'PGPASSWORD="$$(cat /run/secrets/base_registre_service)" exec "$$@"', "--"]
+    command: [uvicorn, --factory, "forensicx_registre.api:application", --host, 0.0.0.0, --port, "8000"]
+    environment:
+      FORENSICX_BASE: host=base-registre user=registre_service dbname=registre
+      FORENSICX_COFFRE: /donnees/coffre
+      FORENSICX_COPIES: /donnees/copies
+      FORENSICX_SCELLES: /donnees/scelles
+      FORENSICX_CLE_COFFRE: /cles/coffre.cle
+      FORENSICX_CLE_SCELLE: /cles/scelle.cle
+      FORENSICX_EMETTEUR: ${FORENSICX_URL}/realms/forensicx
+      FORENSICX_CLES_EMETTEUR: http://comptes:8080/realms/forensicx/protocol/openid-connect/certs
+    secrets: [base_registre_service]
+    volumes:
+      - ${FORENSICX_COFFRE}:/donnees/coffre
+      - ${FORENSICX_COPIES}:/donnees/copies
+      - ${FORENSICX_SCELLES}:/donnees/scelles
+      - ./prive/cles:/cles:ro
+    networks: [preuves, facade]
+    mem_limit: 1g
+    depends_on:
+      base-registre: { condition: service_healthy }
+      comptes: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/sante', timeout=3)"]
+      interval: 5s
+      retries: 20
+
+  base-comptes:
+    <<: *durci
+    image: postgres:18
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_DB: comptes
+      POSTGRES_USER: comptes
+      POSTGRES_PASSWORD_FILE: /run/secrets/base_comptes
+    secrets: [base_comptes]
+    volumes: ["base-comptes:/var/lib/postgresql"]
+    networks: [identites]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "comptes", "-d", "comptes"]
+      interval: 3s
+      retries: 40
+
+  comptes:
+    <<: *durci
+    build: ./comptes
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - >-
+        export KC_DB_PASSWORD="$$(cat /run/secrets/base_comptes)"
+        KC_BOOTSTRAP_ADMIN_PASSWORD="$$(cat /run/secrets/comptes_admin)";
+        exec /opt/keycloak/bin/kc.sh start --optimized --import-realm
+    environment:
+      KC_DB_URL: jdbc:postgresql://base-comptes/comptes
+      KC_DB_USERNAME: comptes
+      KC_BOOTSTRAP_ADMIN_USERNAME: administration
+      KC_HOSTNAME: ${FORENSICX_URL}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_CACHE: local
+      FORENSICX_URL: ${FORENSICX_URL}
+    secrets: [base_comptes, comptes_admin]
+    networks: [identites, facade]
+    mem_limit: 1536m
+    depends_on:
+      base-comptes: { condition: service_healthy }
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 &&
+          grep -q '"UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  passerelle:
+    <<: *durci
+    build:
+      context: ../interface
+      dockerfile: ../deploiement/passerelle.Dockerfile
+    read_only: true
+    environment:
+      FORENSICX_HOTE: ${FORENSICX_HOTE}
+    ports: ["${FORENSICX_ECOUTE}:8443:8443"]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificats:/data
+    tmpfs: [/config]
+    networks: [facade, exterieur]
+    mem_limit: 256m
+    depends_on:
+      registre: { condition: service_healthy }
+
+networks:
+  preuves: { internal: true }
+  identites: { internal: true }
+  facade: { internal: true }
+  exterieur: {}
+
+volumes:
+  base-registre:
+  base-comptes:
+  certificats:
+
+secrets:
+  base_registre_admin: { file: ./prive/mots-de-passe/base_registre_admin }
+  base_registre_service: { file: ./prive/mots-de-passe/base_registre_service }
+  base_comptes: { file: ./prive/mots-de-passe/base_comptes }
+  comptes_admin: { file: ./prive/mots-de-passe/comptes_admin }

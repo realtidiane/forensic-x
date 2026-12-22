@@ -1,0 +1,36 @@
+# Seule porte d'entrée. L'administration de Keycloak n'est pas publiée : les comptes se gèrent
+# sur le serveur, avec gerer.py.
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+https://{$FORENSICX_HOTE}:8443 {
+	tls internal
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+	}
+
+	handle /api/* {
+		reverse_proxy registre:8000
+	}
+
+	@connexion path /realms/forensicx/* /resources/*
+	handle @connexion {
+		reverse_proxy comptes:8080
+	}
+
+	@ferme path /realms/* /admin/* /metrics /health/*
+	handle @ferme {
+		respond 404
+	}
+
+	handle {
+		header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+		root * /srv
+		file_server
+	}
+}

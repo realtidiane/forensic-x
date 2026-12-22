@@ -45,6 +45,15 @@ def est_membre(conn: psycopg.Connection, affaire_id: UUID, sujet: str) -> bool:
     )
 
 
+def _designer(conn: psycopg.Connection, sujet: str) -> dict:
+    """Le nom est figé dans le journal : la table des personnes, elle, peut changer."""
+    ligne = conn.execute(
+        "SELECT identifiant, nom FROM registre.utilisateur WHERE sujet = %s", (sujet,)
+    ).fetchone()
+    identifiant, nom = ligne or (None, None)
+    return {"sujet": sujet, "identifiant": identifiant, "nom": nom}
+
+
 def ajouter(conn: psycopg.Connection, affaire_id: UUID, sujet: str, *, acteur: str) -> None:
     try:
         with conn.transaction():
@@ -54,7 +63,7 @@ def ajouter(conn: psycopg.Connection, affaire_id: UUID, sujet: str, *, acteur: s
             )
             journal.ajouter(
                 conn, acteur=acteur, action="membre_ajoute", motif="Droit d'accès à l'affaire",
-                affaire_id=affaire_id, details={"sujet": sujet},
+                affaire_id=affaire_id, details=_designer(conn, sujet),
             )  # fmt: skip
     except psycopg.errors.UniqueViolation:
         raise ErreurRegistre("Cette personne est déjà membre de l'affaire.") from None
@@ -72,5 +81,5 @@ def retirer(conn: psycopg.Connection, affaire_id: UUID, sujet: str, *, acteur: s
             raise ErreurRegistre("Cette personne n'est pas membre de l'affaire.")
         journal.ajouter(
             conn, acteur=acteur, action="membre_retire", motif="Retrait du droit d'accès",
-            affaire_id=affaire_id, details={"sujet": sujet},
+            affaire_id=affaire_id, details=_designer(conn, sujet),
         )  # fmt: skip

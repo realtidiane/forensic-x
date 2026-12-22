@@ -1,0 +1,99 @@
+{
+  "realm": "forensicx",
+  "displayName": "FORENSIC-X",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "rememberMe": false,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["fr"],
+  "defaultLocale": "fr",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "passwordPolicy": "length(12) and notUsername",
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": false,
+  "eventsEnabled": true,
+  "eventsExpiration": 31536000,
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": true,
+  "roles": {
+    "realm": [
+      { "name": "gardien", "description": "Reçoit, dépose et vérifie les preuves" },
+      { "name": "analyste", "description": "Crée et détruit les copies de travail" },
+      { "name": "responsable", "description": "Ouvre et clôture les affaires, attribue les droits" },
+      { "name": "auditeur", "description": "Lit et contrôle tout l'historique" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "forensicx-interface",
+      "name": "Interface FORENSIC-X",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "fullScopeAllowed": true,
+      "rootUrl": "${FORENSICX_URL}",
+      "baseUrl": "/",
+      "redirectUris": ["${FORENSICX_URL}/*"],
+      "webOrigins": ["${FORENSICX_URL}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${FORENSICX_URL}/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience du registre",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "forensicx-registre",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "connexion-forensicx",
+      "description": "Mot de passe et code à usage unique, toujours exigés",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10 },
+        {
+          "authenticatorFlow": true,
+          "flowAlias": "connexion-forensicx-formulaires",
+          "requirement": "ALTERNATIVE",
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "connexion-forensicx-formulaires",
+      "description": "Aucune étape n'est facultative",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 10 },
+        { "authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 20 }
+      ]
+    }
+  ],
+  "browserFlow": "connexion-forensicx"
+}

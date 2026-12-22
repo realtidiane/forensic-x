@@ -156,6 +156,8 @@ def test_parcours(client, comptes, dossier, tmp_path):
     assert comptes["audi"]("POST", "/controle?complet=true", 200) == []
     historique = comptes["audi"]("GET", f"/affaires/{dossier}/historique", 200)
     assert historique[-1]["acteur"] == "resp (id-resp) ; rôles : responsable"
+    ajouts = [e["details"]["identifiant"] for e in historique if e["action"] == "membre_ajoute"]
+    assert sorted(ajouts) == ["anal", "gard", "resp"]
 
 
 def test_roles(comptes, dossier):

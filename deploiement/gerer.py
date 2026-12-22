@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Installation et comptes de FORENSIC-X. À lancer sur le serveur, sans sudo."""
+
+import argparse
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ICI = Path(__file__).resolve().parent
+PRIVE = ICI / "prive"
+MOTS_DE_PASSE = PRIVE / "mots-de-passe"
+ROLES = ("gardien", "analyste", "responsable", "auditeur")
+
+
+def docker(*args: str, entree: str | None = None, capture: bool = False) -> str:
+    acces_direct = os.access("/var/run/docker.sock", os.W_OK)
+    commande = [*([] if acces_direct else ["sudo"]), "docker", *args]
+    fini = subprocess.run(commande, cwd=ICI, input=entree, text=True,  # noqa: S603
+                          stdout=subprocess.PIPE if capture else None,
+                          stderr=subprocess.PIPE if capture else None)  # fmt: skip
+    if fini.returncode:
+        sys.exit(f"Échec : docker {' '.join(args[:3])}\n{fini.stderr or ''}")
+    return fini.stdout or ""
+
+
+def preparer(a: argparse.Namespace) -> None:
+    if os.getuid() == 0:
+        sys.exit("Lancez cette commande avec votre compte, sans sudo.")
+    donnees = a.donnees.resolve()
+    dossiers = {
+        "FORENSICX_COFFRE": donnees / "coffre",
+        "FORENSICX_COPIES": donnees / "copies",
+        "FORENSICX_SCELLES": (a.scelles or donnees / "scelles").resolve(),
+    }
+    if any(set(str(d)) & set("\n:$'\"#") for d in dossiers.values()):
+        sys.exit("Choisissez des dossiers sans caractère spécial.")
+    reglages = {
+        "FORENSICX_HOTE": a.hote,
+        "FORENSICX_URL": f"https://{a.hote}:8443",
+        "FORENSICX_ECOUTE": a.ecoute,
+        "FORENSICX_UID": os.getuid(),
+        "FORENSICX_GID": os.getgid(),
+        **dossiers,
+    }
+    if (ICI / ".env").exists():
+        sys.exit("Déjà préparé : les clés et les réglages existants ne sont jamais remplacés.")
+
+    for dossier in (PRIVE, *dossiers.values()):
+        dossier.mkdir(mode=0o700, parents=True, exist_ok=True)
+    MOTS_DE_PASSE.mkdir(mode=0o700, exist_ok=True)
+    for nom in ("base_registre_admin", "base_registre_service", "base_comptes", "comptes_admin"):
+        fichier = MOTS_DE_PASSE / nom
+        if not fichier.exists():
+            fichier.write_text(secrets.token_urlsafe(32))
+        # Chaque service le lit sous son propre compte ; prive/ reste fermé aux autres.
+        fichier.chmod(0o444)
+    if not (PRIVE / "cles").exists():
+        docker("build", "-q", "-t", "forensicx-registre", "../registre")
+        docker("run", "--rm", "--network", "none", "--user", f"{os.getuid()}:{os.getgid()}",
+               "-v", f"{PRIVE}:/prive", "forensicx-registre",
+               "forensicx-registre", "creer-cles", "/prive/cles")  # fmt: skip
+    (ICI / ".env").write_text("".join(f"{k}={v}\n" for k, v in reglages.items()))
+    print(
+        f"Prêt. Copiez {PRIVE} sur un support gardé hors du PC : sans coffre.cle, aucune preuve"
+        " n'est lisible.\nLancement : sudo docker compose up -d --build --wait"
+    )
+    if a.scelles is None:
+        print("Attention : les scellés sont sur le même disque que le registre. Pour une affaire"
+              " réelle, indiquez --scelles sur un support externe.")  # fmt: skip
+
+
+def keycloak(*args: str, corps: dict | None = None) -> str:
+    """Le mot de passe d'administration est lu dans le conteneur, jamais passé en argument."""
+    script = (
+        'KC_CLI_PASSWORD="$(cat /run/secrets/comptes_admin)" $K config credentials --config $C'
+        " --server http://localhost:8080 --realm master --user administration >/dev/null 2>&1"
+        ' || { echo "Connexion à Keycloak refusée" >&2; exit 1; }; $K "$@" --config $C -r forensicx'
+    )
+    return docker("compose", "exec", "-T", "-e", "K=/opt/keycloak/bin/kcadm.sh",
+                  "-e", "C=/tmp/kcadm.config", "comptes", "bash", "-c", script, "--", *args,
+                  entree=json.dumps(corps) if corps else "", capture=True)  # fmt: skip
+
+
+def trouver(identifiant: str) -> str:
+    trouves = json.loads(
+        keycloak("get", "users", "-q", f"username={identifiant}", "-q", "exact=true")
+    )
+    if not trouves:
+        sys.exit(f"Compte inconnu : {identifiant}")
+    return trouves[0]["id"]
+
+
+def provisoire() -> dict:
+    return {"type": "password", "value": secrets.token_urlsafe(12), "temporary": True}
+
+
+def creer_compte(a: argparse.Namespace) -> None:
+    mot_de_passe = provisoire()
+    keycloak("create", "users", "-f", "-", corps={
+        "username": a.identifiant, "firstName": a.prenom, "lastName": a.nom, "email": a.courriel,
+        "enabled": True, "credentials": [mot_de_passe],
+    })  # fmt: skip
+    roles = [x for r in a.roles for x in ("--rolename", r)]
+    keycloak("add-roles", "--uusername", a.identifiant, *roles)
+    print(f"{a.identifiant} : mot de passe provisoire {mot_de_passe['value']}")
+
+
+def lister_comptes(_: argparse.Namespace) -> None:
+    for u in json.loads(keycloak("get", "users", "-q", "max=1000")):
+        roles = json.loads(keycloak("get", f"users/{u['id']}/role-mappings/realm"))
+        noms = ", ".join(r["name"] for r in roles if r["name"] in ROLES) or "aucun rôle"
+        etat = "" if u["enabled"] else " (désactivé)"
+        print(f"{u['username']}{etat} : {u.get('firstName')} {u.get('lastName')}, {noms}")
+
+
+def desactiver_compte(a: argparse.Namespace) -> None:
+    identifiant = trouver(a.identifiant)
+    keycloak("update", f"users/{identifiant}", "-s", "enabled=false")
+    keycloak("create", f"users/{identifiant}/logout", "-f", "-", corps={"id": identifiant})
+    print(f"{a.identifiant} est désactivé. Son dernier jeton expire au plus tard dans 5 minutes.")
+
+
+def reinitialiser_compte(a: argparse.Namespace) -> None:
+    identifiant = trouver(a.identifiant)
+    mot_de_passe = provisoire()
+    keycloak("update", f"users/{identifiant}/reset-password", "-n", "-f", "-", corps=mot_de_passe)
+    for c in json.loads(keycloak("get", f"users/{identifiant}/credentials")):
+        if c["type"] == "otp":
+            keycloak("delete", f"users/{identifiant}/credentials/{c['id']}")
+    keycloak("create", f"users/{identifiant}/logout", "-f", "-", corps={"id": identifiant})
+    print(f"{a.identifiant} : mot de passe provisoire {mot_de_passe['value']}")
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__)
+    s = p.add_subparsers(required=True)
+    c = s.add_parser("preparer", help="créer les clés, les mots de passe et les dossiers")
+    c.add_argument("--donnees", type=Path, default=ICI / "prive" / "donnees")
+    c.add_argument("--scelles", type=Path, help="dossier d'un support externe")
+    c.add_argument("--hote", default="localhost", help="nom tapé dans le navigateur")
+    c.add_argument("--ecoute", default="127.0.0.1", help="adresse où le service est ouvert")
+    c.set_defaults(action=preparer)
+    c = s.add_parser("creer-compte")
+    c.add_argument("identifiant")
+    c.add_argument("prenom")
+    c.add_argument("nom")
+    c.add_argument("courriel")
+    c.add_argument("roles", nargs="+", choices=ROLES)
+    c.set_defaults(action=creer_compte)
+    s.add_parser("lister-comptes").set_defaults(action=lister_comptes)
+    for nom, action, aide in (
+        ("desactiver-compte", desactiver_compte, "fermer l'accès, sans effacer l'historique"),
+        ("reinitialiser-compte", reinitialiser_compte, "nouveau mot de passe et nouveau code"),
+    ):
+        c = s.add_parser(nom, help=aide)
+        c.add_argument("identifiant")
+        c.set_defaults(action=action)
+    a = p.parse_args()
+    if shutil.which("docker") is None:
+        sys.exit("Docker est introuvable sur cette machine.")
+    a.action(a)
+
+
+if __name__ == "__main__":
+    main()
