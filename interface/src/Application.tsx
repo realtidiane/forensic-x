@@ -87,6 +87,13 @@ export function Application({ moi }: { moi: Moi }) {
       </nav>
 
       <main>
+        {moi.alerte && (
+          <p className="erreur" role="alert">
+            Au démarrage, le registre ne correspondait pas aux scellés externes : base restaurée ou
+            entrées supprimées. Suspendez les dépôts et prévenez la personne qui administre le
+            serveur. Un gardien ou un auditeur peut lancer « Contrôler le registre ».
+          </p>
+        )}
         {page === "nouvelle" && responsable ? (
           <NouvelleAffaire apres={charger} />
         ) : page === "controle" && controleur ? (
@@ -101,14 +108,20 @@ export function Application({ moi }: { moi: Moi }) {
   );
 }
 
+/** L'affaire est ouverte même si le scellé échoue : on reste sur la page pour le dire. */
 function NouvelleAffaire({ apres }: { apres: () => Promise<void> }) {
   const [erreur, setErreur] = useState<string>();
   async function ouvrir(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     try {
-      const { id } = await appeler<{ id: string }>("POST", "/affaires", valeurs(e.currentTarget));
+      const { id, avertissement } = await appeler<{ id: string; avertissement: string | null }>(
+        "POST",
+        "/affaires",
+        valeurs(e.currentTarget),
+      );
       await apres();
-      window.location.hash = id;
+      if (avertissement) setErreur(avertissement);
+      else window.location.hash = id;
     } catch (e) {
       setErreur((e as Error).message);
     }

@@ -31,6 +31,29 @@ exemple sur un disque chiffré. `prive/` contient les clés : gardez-en une copi
 Autres commandes : `./gerer.py lister-comptes`, `desactiver-compte`, `reinitialiser-compte`
 (mot de passe ou téléphone perdu). L'administration de Keycloak n'est pas ouverte sur le réseau.
 
+## Sauvegarde
+
+```bash
+./sauvegarde.py creer /media/odus/SAUVEGARDE          # ajoute un état, n'efface rien
+./sauvegarde.py creer --complet /media/odus/SAUVEGARDE  # relit aussi les originaux déjà copiés
+```
+
+Le support doit être chiffré : les originaux le sont déjà, mais pas les noms des affaires et des
+personnes. Les copies de travail ne sont pas sauvegardées. Les clés non plus : gardez
+`prive/cles` ailleurs.
+
+Pour restaurer sur une machine neuve, remettez vos clés dans `deploiement/prive/cles`
+(`chmod 700` sur le dossier, `chmod 600` sur les fichiers `.cle`), puis :
+
+```bash
+./gerer.py preparer
+./sauvegarde.py restaurer /media/odus/SAUVEGARDE
+```
+
+La restauration refuse de remplacer un registre qui contient déjà quelque chose. Elle finit par
+relire tous les originaux. Si un scellé plus récent que l'état restauré existe, le contrôle le
+signale : c'est voulu, des entrées manquent.
+
 ## Réseaux
 
 | Réseau | Services | Internet |

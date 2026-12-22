@@ -103,3 +103,10 @@ def scelles_externes(tmp_path):
 
 def codes(anomalies):
     return {a.code for a in anomalies}
+
+
+def modifier(admin, requete):
+    """Simule un administrateur de la base qui désactive la protection."""
+    admin.execute("ALTER TABLE registre.entree_journal DISABLE TRIGGER ajout_seul")
+    admin.execute(requete)
+    admin.execute("ALTER TABLE registre.entree_journal ENABLE TRIGGER ajout_seul")

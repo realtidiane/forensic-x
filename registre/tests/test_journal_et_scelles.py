@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 import pytest
+from conftest import modifier
 from conftest import codes
 
 from forensicx_registre import cles, journal, scelles
@@ -11,13 +12,6 @@ from forensicx_registre.erreurs import ErreurIntegrite, ErreurRegistre
 def ecrire(conn, nombre=3):
     for i in range(nombre):
         journal.ajouter(conn, acteur="é'\"\\", action="test", motif=f"n° {i}", details={"i": i})
-
-
-def modifier(admin, requete):
-    """Simule un administrateur de la base qui désactive la protection."""
-    admin.execute("ALTER TABLE registre.entree_journal DISABLE TRIGGER ajout_seul")
-    admin.execute(requete)
-    admin.execute("ALTER TABLE registre.entree_journal ENABLE TRIGGER ajout_seul")
 
 
 @pytest.fixture

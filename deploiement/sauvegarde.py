@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Sauvegarde et restauration de FORENSIC-X. À lancer sur le serveur, sans sudo.
+
+Le support doit être chiffré : les originaux le sont déjà, mais pas les noms des affaires, des
+personnes et des fichiers. Les clés ne sont jamais copiées avec les sauvegardes.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import sys
+from datetime import UTC, datetime
+from pathlib import Path
+
+from gerer import ICI, PRIVE, commande_docker, docker
+
+BASES = {"registre": ("base-registre", "postgres"), "comptes": ("base-comptes", "comptes")}
+BLOC = 4 * 1024 * 1024
+
+
+def reglages() -> dict[str, str]:
+    try:
+        lignes = (ICI / ".env").read_text().splitlines()
+    except FileNotFoundError:
+        sys.exit("Rien n'est installé ici : lancez d'abord ./gerer.py preparer.")
+    return dict(ligne.split("=", 1) for ligne in lignes)
+
+
+def empreinte(chemin: Path) -> str:
+    calcul = hashlib.sha256()
+    with chemin.open("rb") as f:
+        # Relit le support, et non la mémoire du système.
+        os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+        while bloc := f.read(BLOC):
+            calcul.update(bloc)
+    return calcul.hexdigest()
+
+
+def synchroniser(dossier: Path) -> None:
+    fd = os.open(dossier, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def copier(source: Path, cible: Path) -> str:
+    """Copie puis relit. La cible n'apparaît sous son nom que si elle est complète."""
+    partiel = cible.with_name(cible.name + ".partiel")
+    partiel.unlink(missing_ok=True)
+    calcul = hashlib.sha256()
+    with source.open("rb") as lecture, partiel.open("xb") as ecriture:
+        while bloc := lecture.read(BLOC):
+            calcul.update(bloc)
+            ecriture.write(bloc)
+        ecriture.flush()
+        os.fsync(ecriture.fileno())
+    if empreinte(partiel) != calcul.hexdigest():
+        partiel.unlink()
+        sys.exit(f"La relecture de {cible.name} diffère : support de sauvegarde défectueux ?")
+    partiel.chmod(0o400)
+    partiel.rename(cible)
+    synchroniser(cible.parent)
+    return calcul.hexdigest()
+
+
+def controler(*options: str) -> int:
+    """Lance le contrôle du registre. Renvoie 0 sans anomalie, 2 sinon."""
+    script = 'PGPASSWORD="$(cat /run/secrets/base_registre_service)" exec forensicx-registre "$@"'
+    fini = subprocess.run(  # noqa: S603
+        [*commande_docker(), "compose", "exec", "-T", "registre", "sh", "-c", script, "--",
+         "controler", *options], cwd=ICI)  # fmt: skip
+    if fini.returncode not in (0, 2):
+        sys.exit("Le contrôle du registre n'a pas pu se terminer.")
+    return fini.returncode
+
+
+def exporter_base(nom: str, cible: Path) -> None:
+    service, compte = BASES[nom]
+    with cible.open("xb") as f:
+        subprocess.run(  # noqa: S603
+            [*commande_docker(), "compose", "exec", "-T", service,
+             "pg_dump", "-U", compte, "-Fc", nom],
+            cwd=ICI, stdout=f, check=True)  # fmt: skip
+        f.flush()
+        os.fsync(f.fileno())
+
+
+def manifestes(support: Path) -> list[Path]:
+    return sorted(support.glob("etats/*/manifeste.json"))
+
+
+def creer(a: argparse.Namespace) -> int:
+    e = reglages()
+    support = a.support.resolve()
+    if not support.is_dir():
+        sys.exit(f"Support introuvable : {support}. Est-il branché ?")
+    coffre = Path(e["FORENSICX_COFFRE"]) / "originaux"
+    if support.stat().st_dev == coffre.stat().st_dev:
+        print("Attention : la sauvegarde est sur le même disque que le coffre.", file=sys.stderr)
+    for nom in ("etats", "originaux", "scelles"):
+        (support / nom).mkdir(mode=0o700, exist_ok=True)
+
+    anomalies = controler()
+    nom = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    partiel = support / "etats" / f"{nom}.partiel"
+    partiel.mkdir(mode=0o700)
+    # La base d'abord : tout original qu'elle cite est déjà dans le coffre.
+    for base in BASES:
+        exporter_base(base, partiel / f"{base}.dump")
+
+    precedents = manifestes(support)
+    connus = json.loads(precedents[-1].read_text())["originaux"] if precedents else {}
+    originaux, ajoutes = {}, 0
+    for source in sorted(coffre.glob("*.fxc")):
+        cible = support / "originaux" / source.name
+        if cible.exists() and cible.stat().st_size == source.stat().st_size:
+            originaux[source.name] = connus.get(source.name) or empreinte(cible)
+            if a.complet and not (empreinte(cible) == empreinte(source) == originaux[source.name]):
+                sys.exit(f"{source.name} diffère entre le coffre et la sauvegarde.")
+        elif cible.exists():
+            sys.exit(f"{source.name} n'a pas la même taille dans la sauvegarde. Rien n'est écrasé.")
+        else:
+            originaux[source.name] = copier(source, cible)
+            ajoutes += 1
+    for source in Path(e["FORENSICX_SCELLES"]).glob("scelle-*.json"):
+        if not (support / "scelles" / source.name).exists():
+            copier(source, support / "scelles" / source.name)
+
+    manifeste = {
+        "cree_le": datetime.now(UTC).isoformat(timespec="seconds"),
+        "bases": {b: empreinte(partiel / f"{b}.dump") for b in BASES},
+        "originaux": originaux,
+    }
+    with (partiel / "manifeste.json").open("x") as f:
+        json.dump(manifeste, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    synchroniser(partiel)
+    partiel.rename(partiel.with_suffix(""))
+    synchroniser(support / "etats")
+    print(f"Sauvegarde {nom} : {len(originaux)} originaux, dont {ajoutes} nouveaux.")
+    print(f"Les clés n'y sont pas. Vérifiez que vous gardez une copie de {PRIVE / 'cles'}.")
+    if anomalies:
+        print("Le contrôle a trouvé des anomalies avant la sauvegarde.", file=sys.stderr)
+    return anomalies
+
+
+def sql(service: str, compte: str, base: str, requete: str) -> str:
+    return docker("compose", "exec", "-T", service, "psql", "-U", compte, "-d", base,
+                  "-v", "ON_ERROR_STOP=1", "-Atc", requete, capture=True).strip()  # fmt: skip
+
+
+def restaurer(a: argparse.Namespace) -> int:
+    e = reglages()
+    support = a.support.resolve()
+    etats = {m.parent.name: m for m in manifestes(support)}
+    if not etats:
+        sys.exit(f"Aucune sauvegarde complète dans {support}.")
+    nom = a.etat or max(etats)
+    if nom not in etats:
+        sys.exit(f"Sauvegarde inconnue. Disponibles : {', '.join(etats)}")
+    manifeste = json.loads(etats[nom].read_text())
+    for base, attendue in manifeste["bases"].items():
+        if empreinte(etats[nom].parent / f"{base}.dump") != attendue:
+            sys.exit(f"La sauvegarde de la base {base} est abîmée.")
+
+    # Une restauration ne remplace jamais un registre qui contient déjà quelque chose.
+    docker("compose", "up", "-d", "--wait", "base-registre", "base-comptes")
+    if sql("base-registre", "postgres", "registre", "SELECT count(*) FROM registre.entree_journal")\
+            != "0":  # fmt: skip
+        sys.exit("Le registre installé ici n'est pas vide : restauration refusée.")
+    coffre = Path(e["FORENSICX_COFFRE"]) / "originaux"
+    coffre.mkdir(mode=0o700, exist_ok=True)
+    if {p.name for p in coffre.glob("*.fxc")} - manifeste["originaux"].keys():
+        sys.exit("Le coffre installé ici contient d'autres originaux : restauration refusée.")
+
+    for fichier, attendue in manifeste["originaux"].items():
+        cible = coffre / fichier
+        obtenue = empreinte(cible) if cible.exists() else copier(
+            support / "originaux" / fichier, cible)  # fmt: skip
+        if obtenue != attendue:
+            sys.exit(f"{fichier} est abîmé dans la sauvegarde.")
+    scelles = Path(e["FORENSICX_SCELLES"])
+    for source in (support / "scelles").glob("scelle-*.json"):
+        if not (scelles / source.name).exists():
+            copier(source, scelles / source.name)
+
+    docker("compose", "stop", "registre", "comptes")
+    for base, (service, compte) in BASES.items():
+        sql(service, compte, "template1", f'DROP DATABASE "{base}" WITH (FORCE)')
+        sql(service, compte, "template1", f'CREATE DATABASE "{base}"')
+        with (etats[nom].parent / f"{base}.dump").open("rb") as f:
+            subprocess.run(  # noqa: S603
+                [*commande_docker(), "compose", "exec", "-T", service, "pg_restore",
+                 "-U", compte, "-d", base, "--exit-on-error", "--single-transaction"],
+                cwd=ICI, stdin=f, check=True)  # fmt: skip
+    docker("compose", "up", "-d", "--build", "--wait")
+    print(f"Sauvegarde {nom} restaurée. Relecture de tous les originaux :", flush=True)
+    return controler("--complet")
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__)
+    s = p.add_subparsers(required=True)
+    c = s.add_parser("creer", help="ajouter un état ; les originaux déjà copiés sont gardés")
+    c.add_argument("support", type=Path)
+    c.add_argument("--complet", action="store_true", help="relire aussi les originaux déjà copiés")
+    c.set_defaults(action=creer)
+    c = s.add_parser("restaurer", help="remplir une installation neuve")
+    c.add_argument("support", type=Path)
+    c.add_argument("--etat", help="la plus récente par défaut")
+    c.set_defaults(action=restaurer)
+    a = p.parse_args()
+    try:
+        return a.action(a)
+    except subprocess.CalledProcessError as e:
+        sys.exit(f"Échec : {' '.join(e.cmd[:6])}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

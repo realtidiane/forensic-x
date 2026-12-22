@@ -16,10 +16,12 @@ MOTS_DE_PASSE = PRIVE / "mots-de-passe"
 ROLES = ("gardien", "analyste", "responsable", "auditeur")
 
 
+def commande_docker() -> list[str]:
+    return ["docker"] if os.access("/var/run/docker.sock", os.W_OK) else ["sudo", "docker"]
+
+
 def docker(*args: str, entree: str | None = None, capture: bool = False) -> str:
-    acces_direct = os.access("/var/run/docker.sock", os.W_OK)
-    commande = [*([] if acces_direct else ["sudo"]), "docker", *args]
-    fini = subprocess.run(commande, cwd=ICI, input=entree, text=True,  # noqa: S603
+    fini = subprocess.run([*commande_docker(), *args], cwd=ICI, input=entree, text=True,  # noqa: S603
                           stdout=subprocess.PIPE if capture else None,
                           stderr=subprocess.PIPE if capture else None)  # fmt: skip
     if fini.returncode:
