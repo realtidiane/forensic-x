@@ -51,8 +51,9 @@ def registre():
 
 @pytest.fixture
 def analyses(tmp_path):
-    for dossier in ("demandes", "resultats"):
-        (tmp_path / "volatility" / dossier).mkdir(parents=True)
+    for outil in ("volatility", "hayabusa"):
+        for dossier in ("demandes", "resultats"):
+            (tmp_path / outil / dossier).mkdir(parents=True)
     return tmp_path
 
 

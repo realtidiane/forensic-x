@@ -22,3 +22,9 @@
 | 2026-12-22 | Le noyau présente au registre le jeton de l'analyste et ne juge aucun accès | Une seule règle d'accès, à un seul endroit |
 | 2026-12-22 | La demande est au journal avant de partir au moteur ; la fin l'est avec l'empreinte du manifeste | Un résultat modifié après coup ne correspond plus au journal |
 | 2026-12-22 | Les fichiers d'un moteur sont lus comme hostiles : aucun lien suivi, tailles et formats limités | Une preuve piégée peut prendre le contrôle du moteur |
+| 2026-12-22 | OpenRelik n'est pas retenu pour Hayabusa | Un second moteur a demandé un seul adaptateur ; OpenRelik ajouterait une base, une file et des services en réseau autour des preuves |
+| 2026-12-22 | Hayabusa et ses réglages ne sont jamais modifiés ; les auteurs des règles sont affichés | Licences RPL 1.5 (publication de toute modification) et DRL 1.1 (citation des auteurs) |
+| 2026-12-22 | Les alertes d'information restent dans la sortie brute ; 20 000 alertes affichées au plus, les plus graves d'abord | Sur 599 journaux d'essai, 18 420 alertes sur 32 474 sont de simples informations |
+| 2026-12-22 | Le moteur vérifie lui-même qu'un journal n'est pas coupé | Hayabusa rend moins d'alertes, sans erreur : 173 au lieu de 9 668 à l'essai |
+| 2026-12-22 | Une seule analyse à la fois, tous moteurs confondus | Mémoire du serveur ; deux moteurs limités à 4 Go chacun |
+| 2026-12-22 | Plaso passe au lot 4 | Sa sortie ne sert qu'à la chronologie de Timesketch |

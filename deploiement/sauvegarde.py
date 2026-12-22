@@ -219,7 +219,8 @@ def restaurer(a: argparse.Namespace) -> int:
 
     copier_resultats(support / "analyses", Path(e["FORENSICX_ANALYSES"]))
 
-    docker("compose", "stop", "registre", "comptes", "noyau", "moteur-volatility")
+    moteurs = ("moteur-volatility", "moteur-hayabusa")
+    docker("compose", "stop", "registre", "comptes", "noyau", *moteurs)
     # Une sauvegarde de la phase 1 n'a pas de base du noyau : elle reste vide.
     for base in manifeste["bases"]:
         service, compte = BASES[base]

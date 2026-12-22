@@ -31,6 +31,7 @@ const fichier = GROS ?? {
 };
 // Avec une vraie capture publique, l'analyse doit réussir ; un fichier au hasard doit être refusé.
 const MEMOIRE = process.env.FORENSICX_ESSAI_MEMOIRE === "oui";
+const JOURNAUX = process.env.FORENSICX_ESSAI_JOURNAUX;
 const debut = Date.now();
 const etape = (nom) => console.log(`${((Date.now() - debut) / 1000).toFixed(1)} s : ${nom}`);
 
@@ -84,8 +85,8 @@ async function connecter(nom) {
   return { page, secret };
 }
 
-async function photo(page, nom) {
-  if (IMAGES) await page.screenshot({ path: `${IMAGES}/${nom}.png`, fullPage: true });
+async function photo(page, nom, entiere = true) {
+  if (IMAGES) await page.screenshot({ path: `${IMAGES}/${nom}.png`, fullPage: entiere });
 }
 
 async function motif(page, bouton, texte) {
@@ -115,8 +116,8 @@ try {
   await moussa.reload();
   await moussa.getByRole("link", { name: reference }).click();
   await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
-  const remplir = async (sha256) => {
-    await moussa.getByLabel("Fichier", { exact: true }).setInputFiles(fichier);
+  const remplir = async (sha256, source = fichier) => {
+    await moussa.getByLabel("Fichier", { exact: true }).setInputFiles(source);
     await moussa.getByLabel("Empreinte SHA-256").fill(sha256);
     await moussa.getByLabel("Nature").fill("Mémoire vive");
     await moussa.getByLabel("Remise par").fill("Service informatique");
@@ -195,6 +196,29 @@ try {
   await photo(fatou, "preuves-telephone");
   const largeur = await fatou.evaluate(() => document.documentElement.scrollWidth);
   assert(largeur <= 390, `La page déborde sur téléphone : ${largeur}px`);
+
+  if (JOURNAUX) {
+    await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
+    await remplir("", JOURNAUX);
+    await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
+    await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
+    await fatou.setViewportSize({ width: 1280, height: 900 });
+    await fatou.reload();
+    const preuve = fatou.getByRole("region", { name: "journaux.zip" });
+    await preuve.getByRole("button", { name: "Créer une copie de travail" }).click();
+    await motif(fatou, "Créer la copie", "Analyse des journaux");
+    await preuve.getByRole("button", { name: "Analyser les journaux" }).click();
+    await motif(fatou, "Lancer l'analyse", "Traces d'attaque");
+    await fatou.getByText("Analyse demandée.").waitFor();
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    const ligne = fatou.getByRole("listitem").filter({ hasText: "Hayabusa" });
+    await ligne.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
+    etape("journaux analysés");
+    await fatou.getByRole("button", { name: "Alertes (14054)" }).waitFor();
+    await fatou.getByLabel("Chercher").fill("mimikatz");
+    await fatou.getByText("Critique").or(fatou.getByText("Élevée")).first().waitFor();
+    await photo(fatou, "alertes", false);
+  }
 
   await moussa.getByRole("link", { name: "Contrôler le registre" }).click();
   await moussa.getByRole("button", { name: "Contrôler et relire les originaux" }).click();

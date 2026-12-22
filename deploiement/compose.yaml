@@ -9,6 +9,15 @@ x-durci: &durci
     driver: json-file
     options: { max-size: 10m, max-file: "5" }
 
+x-moteur: &moteur
+  user: "${FORENSICX_UID}:${FORENSICX_GID}"
+  init: true
+  network_mode: none
+  read_only: true
+  mem_limit: 4g
+  cpus: 2
+  pids_limit: 64
+
 services:
   base-registre:
     <<: *durci
@@ -110,21 +119,23 @@ services:
 
   # Un moteur lit des preuves hostiles : aucun réseau, et un seul dossier où écrire.
   moteur-volatility:
-    <<: *durci
+    <<: [*durci, *moteur]
     build: ../moteurs/volatility
-    user: "${FORENSICX_UID}:${FORENSICX_GID}"
-    init: true
-    network_mode: none
-    read_only: true
     tmpfs: ["/tmp:size=1g"]
     volumes:
       - ${FORENSICX_COPIES}:/copies:ro
       - ${FORENSICX_SYMBOLES}:/symboles:ro
       - ${FORENSICX_ANALYSES}/volatility/demandes:/demandes:ro
       - ${FORENSICX_ANALYSES}/volatility/resultats:/resultats
-    mem_limit: 4g
-    cpus: 2
-    pids_limit: 64
+
+  moteur-hayabusa:
+    <<: [*durci, *moteur]
+    build: ../moteurs/hayabusa
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${FORENSICX_COPIES}:/copies:ro
+      - ${FORENSICX_ANALYSES}/hayabusa/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/hayabusa/resultats:/resultats
 
   base-comptes:
     <<: *durci

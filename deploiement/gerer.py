@@ -36,7 +36,9 @@ def docker(*args: str, entree: str | None = None, capture: bool = False) -> str:
 def completer(dossiers: dict[str, Path]) -> None:
     """Crée ce qui manque, sans jamais remplacer un dossier ni un mot de passe."""
     echanges = [
-        dossiers["FORENSICX_ANALYSES"] / "volatility" / d for d in ("demandes", "resultats")
+        dossiers["FORENSICX_ANALYSES"] / moteur / d
+        for moteur in ("volatility", "hayabusa")
+        for d in ("demandes", "resultats")
     ]
     for dossier in (PRIVE, *dossiers.values(), *echanges):
         dossier.mkdir(mode=0o700, parents=True, exist_ok=True)

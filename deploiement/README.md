@@ -43,6 +43,12 @@ curl -fL -o donnees/symboles/windows.zip https://downloads.volatilityfoundation.
 
 Une version de Windows plus récente que ce lot demande sa propre table. L'analyse le signale.
 
+## Analyse des journaux Windows
+
+Rien à préparer. Déposez un journal `.evtx`, ou une archive `.zip` du dossier
+`C:\Windows\System32\winevt\Logs`. Les règles de détection datent de la version d'Hayabusa installée :
+elles se mettent à jour avec la plateforme.
+
 ## Mise à jour
 
 ```bash

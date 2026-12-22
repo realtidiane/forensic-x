@@ -6,14 +6,14 @@ import pytest
 
 from moteur_volatility import moteur
 from moteur_volatility.conversion import convertir
-from moteur_volatility.moteur import Dossiers
+from moteur_volatility.echange import Dossiers, parcourir
 
 IDENTIFIANT = str(uuid.uuid4())
 
 
 @pytest.fixture
 def d(tmp_path):
-    dossiers = Dossiers(*(tmp_path / n for n in "copies demandes resultats symboles cache".split()))
+    dossiers = Dossiers(*(tmp_path / n for n in ("copies", "demandes", "resultats")))
     for dossier in vars(dossiers).values():
         dossier.mkdir()
     (dossiers.copies / "c1").mkdir()
@@ -26,7 +26,7 @@ def demander(d, fichier="c1/m.raw", contenu=b"memoire", **champs):
         "version": 1, "fichier": fichier, "sha256": hashlib.sha256(contenu).hexdigest(),
     } | champs  # fmt: skip
     (d.demandes / f"{IDENTIFIANT}.json").write_text(json.dumps(demande))
-    moteur.parcourir(d)
+    parcourir(d, moteur.Volatility().analyser)
     return json.loads((d.resultats / IDENTIFIANT / "etat.json").read_text())
 
 
@@ -35,7 +35,7 @@ def faux_vol(monkeypatch):
     """Remplace Volatility : `reponses` associe une commande à son code et à sa sortie."""
     reponses = {c: (0, "[]", "") for c in moteur.COMMANDES}
 
-    def lancer(commande, copie, dossier, d):
+    def lancer(commande, programme, arguments, dossier):
         code, sortie, erreur = reponses[commande]
         (dossier / f"{commande}.json").write_text(sortie)
         (dossier / f"{commande}.erreurs.txt").write_text(erreur)
@@ -93,7 +93,7 @@ def test_symboles_absents(d, faux_vol):
 def test_etat_final_definitif(d, faux_vol):
     demander(d)
     faux_vol["windows.info"] = (1, "", "")
-    moteur.parcourir(d)
+    parcourir(d, moteur.Volatility().analyser)
     assert json.loads((d.resultats / IDENTIFIANT / "etat.json").read_text())["etat"] == "terminee"
 
 

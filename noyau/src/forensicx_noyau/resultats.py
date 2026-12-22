@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, ValidationError
 
-TAILLE_MAX = 64 * 1024 * 1024
+TAILLE_MAX = 128 * 1024 * 1024
 CONSTATS_MAX = 200_000
 
 Court = Annotated[str, StringConstraints(max_length=500)]
@@ -42,7 +42,7 @@ class Source(BaseModel):
 
 
 class Constat(BaseModel):
-    type: Literal["processus", "connexion", "systeme"]
+    type: Literal["processus", "connexion", "systeme", "alerte"]
     date: AwareDatetime | None
     type_date: Court | None
     sources: Annotated[list[Source], Field(min_length=1, max_length=100)]

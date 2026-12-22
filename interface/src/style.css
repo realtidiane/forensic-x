@@ -128,8 +128,11 @@ table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-varia
 th, td { padding: 0.4rem 0.9rem 0.4rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait); }
 th { white-space: nowrap; }
 td { white-space: nowrap; }
-td code { display: block; min-width: 18rem; white-space: normal; overflow-wrap: anywhere; color: var(--encre-douce); font-size: 0.875rem; }
+td code { display: block; max-height: 7rem; overflow: auto; min-width: 18rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--encre-douce); font-size: 0.875rem; }
 main > :has(table) { max-width: 90rem; }
+td small { display: block; white-space: normal; overflow-wrap: anywhere; color: var(--encre-douce); }
+.gravite { font-weight: 600; }
+.gravite.critical, .gravite.high { color: var(--incident); }
 .signal { display: block; color: var(--encre); font-weight: 600; }
 .systeme { margin: 0.75rem 0 1rem; }
 .systeme > div { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--trait); }

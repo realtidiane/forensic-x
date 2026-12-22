@@ -11,6 +11,7 @@ Plateforme d'investigation numérique à usage interne. Code propriétaire.
 | `interface/` | Interface web | Phase 1, lot 2 |
 | `deploiement/` | [Installation](deploiement/README.md), comptes et rôles, essai complet | Phase 1, lot 2 |
 | `moteurs/volatility/` | [Moteur mémoire](moteurs/volatility/README.md), indépendant du reste | Phase 2, lot 1 |
+| `moteurs/hayabusa/` | [Moteur des journaux Windows](moteurs/hayabusa/README.md), indépendant du reste | Phase 2, lot 3 |
 | `outils/` | Contrôle du dépôt avant envoi | Phase 1, lot 1 |
 | `docs/plans/` | Plans de développement | |
 
