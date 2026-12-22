@@ -145,7 +145,7 @@ def test_les_plus_graves_d_abord(analyser, monkeypatch):
     monkeypatch.setattr(moteur, "CONSTATS_MAX", 2)
     etat, constats = analyser(evtx(), alertes=[alerte("low"), alerte("low"), alerte("high")])
     assert [c["donnees"]["gravite"] for c in constats] == ["high", "low"]
-    assert "2 alertes les plus graves sur 3" in etat["message"]
+    assert "2 alertes sur 3" in etat["message"]
 
 
 def test_gravite_inconnue_gardee(analyser):
@@ -163,3 +163,17 @@ def test_noms_tres_longs(analyser, tmp_path):
     etat, _ = analyser(archive(tmp_path, *membres), "logs.zip")
     assert etat["etat"] == "partielle"
     assert "0.evtx" in etat["message"] and len(etat["message"]) < 2000
+
+
+def test_une_regle_frequente_ne_cache_pas_les_rares(analyser, monkeypatch):
+    monkeypatch.setattr(moteur, "CONSTATS_MAX", 10)
+    echecs = [alerte("high", "echec", RecordID=n) for n in range(50)]
+    rares = [alerte("low", "ajout"), alerte("medium", "tache"), alerte("medium", "tache")]
+    etat, constats = analyser(evtx(), alertes=[*echecs, *rares])
+    donnees = [c["donnees"] for c in constats]
+    assert [d["regle"] for d in donnees] == ["Règle echec"] * 7 + ["Règle tache"] * 2 + [
+        "Règle ajout"
+    ]
+    assert [d["enregistrement"] for d in donnees[:7]] == list(range(7))
+    assert "10 alertes sur 53" in etat["message"]
+    assert "d'abord : Règle echec (50 en tout)." in etat["message"]

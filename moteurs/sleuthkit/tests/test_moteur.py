@@ -1,6 +1,7 @@
 import hashlib
 import io
 import json
+import struct
 import uuid
 import zipfile
 
@@ -52,13 +53,14 @@ def d(tmp_path):
 def analyser(d, tmp_path):
     outils = tmp_path / "outils"
     outils.mkdir()
-    for nom in ("mmls", "fsstat", "fls", "icat", "usnjls"):
+    for nom in ("mmls", "fsstat", "fls", "icat"):
         (outils / nom).write_text(FAUX)
         (outils / nom).chmod(0o755)
 
     def _analyser(sorties, contenu=b"x" * 1024):
         for nom, texte in sorties.items():
-            (outils / nom).write_text(texte)
+            octets = texte if isinstance(texte, bytes) else texte.encode()
+            (outils / nom).write_bytes(octets)
         (d.copies / "disque.dd").write_bytes(contenu)
         demande = {
             "version": 1, "fichier": "disque.dd", "sha256": hashlib.sha256(contenu).hexdigest(),
@@ -317,8 +319,23 @@ def test_archive_des_journaux_reproductible(tmp_path):
     assert [c["donnees"]["nom"] for c in trouve.constats] == ["volume-0/a.evtx", "volume-0/a_.evtx"]
 
 
-def changement(raisons, nom, entree="80-2", parent="5-5", date="1600482824.5000", attributs=32):
-    return f"2.0|80|{entree}|{parent}|1|{date}|{raisons}|0|0|{attributs}|{nom}\n"
+def changement(raisons, nom, entree="80-2", parent="5-5", date=1600482824.000005, attributs=32,
+               version=2, longueur=None):  # fmt: skip
+    """Un enregistrement de $J, au format de Windows."""
+    taille = changements.REFERENCES[version]
+    lettres = nom.encode("utf-16-le")
+    debut = 8 + 2 * taille + 36
+    total = (debut + len(lettres) + 7) // 8 * 8
+    references = b"".join(
+        (int(n) | int(suite) << 48).to_bytes(taille, "little")
+        for n, suite in (x.split("-") for x in (entree, parent))
+    )
+    instant = round(date * 10**6) * 10 + changements.SECONDES_1601_1970 * 10**7
+    return (
+        struct.pack("<IHH", longueur or total, version, 0) + references
+        + struct.pack("<QQIIIIHH", 0, instant, raisons, 0, 0, attributs, len(lettres), debut)
+        + lettres
+    ).ljust(total, b"\0")  # fmt: skip
 
 
 def test_journal_des_changements(analyser):
@@ -330,11 +347,10 @@ def test_journal_des_changements(analyser):
         changement(0x1000, "vol.zip"),
         changement(0x2000, "a|b.zip", parent="40-1"),
         changement(0x2000 | ferme, "a|b.zip", parent="40-1"),
-        changement(0x200 | ferme, "a|b.zip", parent="99-1", date="1600482825.0"),
-        "ligne coupée|1\n",
+        changement(0x200 | ferme, "a|b.zip", parent="99-1", date=1600482825),
     ]
     etat, constats = analyser({
-        "fsstat-0": NTFS, "usnjls-0": "".join(lignes),
+        "fsstat-0": NTFS, "icat-0": b"".join(lignes),
         "fls-0": ligne("/Users", "40-144-1", "d/drwxrwxrwx")
         + ligne(changements.JOURNAL, "38-128-3"),
     })  # fmt: skip
@@ -353,9 +369,17 @@ def test_journal_des_changements(analyser):
     assert efface["type_date"] == "effacement" and efface["donnees"]["dossier"] is None
 
 
-def test_journal_des_changements_abime(analyser):
+@pytest.mark.parametrize(("contenu", "code"), [
+    (b"", "0"),
+    (bytes(8192), "0"),
+    (changement(0x100, "a"), "1"),
+    (changement(0x100, "a") + changement(0x100, "b", longueur=5000), "0"),
+    (changement(0x100, "a") + changement(0x100, "nom.txt", longueur=64), "0"),
+    (changement(0x100, "a") + b"\x50", "0"),
+])  # fmt: skip
+def test_journal_des_changements_vide_ou_abime(analyser, contenu, code):
     etat, _ = analyser({
-        "fsstat-0": NTFS, "usnjls-0": changement(0x100, "a"), "usnjls-0.code": "1",
+        "fsstat-0": NTFS, "icat-0": contenu, "icat-0.code": code,
         "fls-0": ligne(changements.JOURNAL, "38-128-3"),
     })  # fmt: skip
     assert etat["etat"] == "partielle" and "journal des changements" in etat["message"]
@@ -369,7 +393,7 @@ def test_dossier_dont_le_numero_a_resservi(analyser):
         changement(0x100, "perdu.txt", entree="82-1", parent="41-7"),
     ]
     _, constats = analyser({
-        "fsstat-0": NTFS, "usnjls-0": "".join(lignes),
+        "fsstat-0": NTFS, "icat-0": b"".join(lignes),
         "fls-0": ligne("/Users", "40-144-1", "d/drwxrwxrwx")
         + ligne("/Autre", "41-144-1", "d/drwxrwxrwx")
         + ligne(changements.JOURNAL, "38-128-3"),
@@ -381,3 +405,35 @@ def test_dossier_dont_le_numero_a_resservi(analyser):
     assert dossiers == {
         "ancien.txt": None, "temporaire": "/", "nouveau.txt": "/Users", "perdu.txt": None,
     }  # fmt: skip
+
+
+def test_transcription_des_deux_versions(tmp_path):
+    """Un enregistrement abîmé fait perdre la fin de sa page, pas la suite du journal."""
+    sans_nom = struct.pack("<IHH", 64, 4, 0).ljust(64, b"\1")
+    page = changement(0x100, "é\n.txt") + sans_nom + changement(0x200, "b", version=3)
+    brut, texte = tmp_path / "J", tmp_path / "J.txt"
+    brut.write_bytes(bytes(8192) + page.ljust(4096, b"\0") + changement(0x100, "c"))
+    assert changements.transcrire(brut, texte)
+    lignes = texte.read_text().splitlines()
+    assert lignes[0] == "2.0|72|80-2|5-5|0|1600482824.5000|256|0|0|32|é^.txt"
+    assert [x.split("|")[0] for x in lignes] == ["2.0", "3.0", "2.0"]
+    assert lignes[1].split("|")[2:4] == ["80-2", "5-5"]
+    brut.write_bytes((b"\xff" * 200).ljust(4096, b"\0") + changement(0x100, "c"))
+    assert not changements.transcrire(brut, texte)
+    assert texte.read_text().endswith("|c\n")
+
+
+def test_les_noms_frequents_ne_cachent_pas_les_rares(analyser, monkeypatch):
+    monkeypatch.setattr(moteur, "CONSTATS_MAX", 8)
+    frequents = [
+        changement(0x100, "store.db", entree=f"{n}-1", date=1600482824 + n) for n in range(100, 150)
+    ]
+    etat, constats = analyser({
+        "fsstat-0": NTFS, "icat-0": b"".join([changement(0x100, "vol.zip"), *frequents]),
+        "fls-0": ligne(changements.JOURNAL, "38-128-3"),
+    })  # fmt: skip
+    assert etat["etat"] == "terminee"
+    assert "notés par Windows : 51. 5 sont ici" in etat["message"]
+    lus = [c for c in constats if c["type"] == "changement_fichier"]
+    assert [c["donnees"]["entree"] for c in lus] == ["80-2", "146-1", "147-1", "148-1", "149-1"]
+    assert len(constats) == 8
