@@ -10,7 +10,7 @@ if [ -n "$($docker volume ls -q --filter label=com.docker.compose.project=forens
     echo "Des volumes forensicx existent déjà : l'essai les effacerait. Arrêt." >&2; exit 1
 fi
 
-donnees=${1:-prive/donnees}
+donnees=${1:-donnees}
 ./gerer.py preparer --donnees "$donnees"
 $docker compose up -d --build --wait --quiet-pull
 
@@ -46,7 +46,7 @@ if $docker compose exec -T registre python3 -c \
 fi
 echo "Installation vérifiée."
 
-# Sauvegarde, puis perte de la machine : seuls les clés et le support de sauvegarde restent.
+# Sauvegarde, puis perte de la machine : seuls prive/ et le support de sauvegarde restent.
 support=$(mktemp -d)
 registre() {
     $docker compose exec -T registre sh -c \
@@ -54,7 +54,7 @@ registre() {
 }
 machine_neuve() {
     $docker compose down -v 2>/dev/null
-    rm -rf "$donnees" .env prive/mots-de-passe
+    rm -rf "$donnees" .env
     ./gerer.py preparer --donnees "$donnees" >/dev/null
 }
 ./sauvegarde.py creer "$support"

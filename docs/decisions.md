@@ -15,3 +15,4 @@
 | 2026-12-22 | Le registre se compare aux scellés à chaque démarrage et affiche une alerte | Un retour à un instantané de la machine doit se voir sans attendre un contrôle |
 | 2026-12-22 | L'ouverture d'une affaire crée aussi un scellé | Sans lui, un redémarrage avant le premier dépôt déclenchait une fausse alerte |
 | 2026-12-22 | Les sauvegardes ne contiennent jamais les clés | Un support volé ne doit pas suffire à lire une preuve |
+| 2026-12-22 | `prive/` se garde en entier hors du PC, pas seulement les clés | Essai de restauration : sans le mot de passe d'administration d'origine, les comptes restaurés ne se gèrent plus |

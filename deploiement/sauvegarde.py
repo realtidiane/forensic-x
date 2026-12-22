@@ -142,7 +142,7 @@ def creer(a: argparse.Namespace) -> int:
     partiel.rename(partiel.with_suffix(""))
     synchroniser(support / "etats")
     print(f"Sauvegarde {nom} : {len(originaux)} originaux, dont {ajoutes} nouveaux.")
-    print(f"Les clés n'y sont pas. Vérifiez que vous gardez une copie de {PRIVE / 'cles'}.")
+    print(f"Les clés n'y sont pas. Vérifiez que vous gardez ailleurs une copie de {PRIVE}.")
     if anomalies:
         print("Le contrôle a trouvé des anomalies avant la sauvegarde.", file=sys.stderr)
     return anomalies

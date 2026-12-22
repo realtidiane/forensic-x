@@ -18,8 +18,8 @@ il est créé par la passerelle. À la première connexion, chacun choisit son m
 enregistre un code à usage unique dans une application d'authentification du téléphone.
 
 `preparer --donnees DOSSIER --scelles DOSSIER` place le coffre et les scellés ailleurs, par
-exemple sur un disque chiffré. `prive/` contient les clés : gardez-en une copie hors du PC. Sans
-`coffre.cle`, aucune preuve n'est lisible.
+exemple sur un disque chiffré. `prive/` contient les clés et les mots de passe des services :
+gardez-en une copie hors du PC. Sans elle, aucune preuve n'est lisible.
 
 | Rôle | Peut |
 | --- | --- |
@@ -39,10 +39,10 @@ Autres commandes : `./gerer.py lister-comptes`, `desactiver-compte`, `reinitiali
 ```
 
 Le support doit être chiffré : les originaux le sont déjà, mais pas les noms des affaires et des
-personnes. Les copies de travail ne sont pas sauvegardées. Les clés non plus : gardez
-`prive/cles` ailleurs.
+personnes. Les copies de travail ne sont pas sauvegardées. Le dossier `prive/`
+non plus : gardez-le ailleurs, il est indispensable pour restaurer.
 
-Pour restaurer sur une machine neuve, remettez vos clés dans `deploiement/prive/cles`
+Pour restaurer sur une machine neuve, remettez votre copie de `prive/` dans `deploiement/`
 (`chmod 700` sur le dossier, `chmod 600` sur les fichiers `.cle`), puis :
 
 ```bash
