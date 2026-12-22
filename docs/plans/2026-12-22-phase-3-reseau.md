@@ -26,8 +26,8 @@ Les images disque suivent. Elles attendent le SSD de 1 To, préalable fixé par 
 ## Vérifié avant de coder
 
 - Les règles Emerging Threats Open sont sous licence BSD, d'après leurs auteurs. Leur site doit être
-  joignable à la construction de l'image, dans la CI et sur la VM.
-- L'image de Zeek contient Python 3.13. Reste à vérifier celle de Suricata.
+  joignable à la construction de l'image. Il l'est depuis la CI : 51 952 règles le 2026-12-22.
+- L'image de Zeek contient Python 3.13. Celle de Suricata reçoit un Python autonome.
 - Captures d'essai : celles du projet Zeek (licence BSD), fixées par numéro de commit et empreinte.
   Celle de l'injection SQL servira au parcours complet.
 - Zeek s'arrête sur un `.pcap` coupé et perd les connexions ouvertes. Il ne signale rien pour un
