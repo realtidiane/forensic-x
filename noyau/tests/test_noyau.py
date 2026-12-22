@@ -1,0 +1,143 @@
+import hashlib
+import json
+import os
+
+import pytest
+from conftest import AFFAIRE, COPIE, SHA, constat
+
+
+def fiche(client):
+    r = client.get("/api/analyses", params={"affaire": str(AFFAIRE)})
+    assert r.status_code == 200, r.text
+    return r.json()[0]
+
+
+def lire(client, analyse, **filtres):
+    r = client.get(f"/api/analyses/{analyse}/constats", params={"type": "processus"} | filtres)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_parcours(client, suivi, analyses, analyse, repondre, registre):
+    suivi.avancer()
+    demande = analyses / "volatility" / "demandes" / f"{analyse}.json"
+    assert json.loads(demande.read_text()) == {
+        "version": 1, "fichier": f"{COPIE}/m.raw", "sha256": SHA,
+    }  # fmt: skip
+    assert fiche(client)["etat"] == "en_attente"
+
+    dossier = repondre(constat(), constat("connexion"), constat(nom="svchost.exe"))
+    (dossier / "etat.json").write_text('{"etat": "en_cours", "message": ""}')
+    suivi.avancer()
+    assert fiche(client)["etat"] == "en_cours"
+
+    repondre(constat(), constat("connexion"), constat(nom="svchost.exe"))
+    suivi.avancer()
+    vue = fiche(client)
+    assert (vue["etat"], vue["version"]) == ("terminee", "2.28.2")
+    assert vue["constats"] == {"processus": 2, "connexion": 1}
+    sha256 = hashlib.sha256((dossier / "manifeste.json").read_bytes()).hexdigest()
+    assert vue["sha256_manifeste"] == sha256
+    assert not demande.exists()
+
+    suivi.avancer()
+    fin = {"etat": "terminee", "version": "2.28.2", "sha256_manifeste": sha256}
+    assert registre.fins == [(analyse, fin)]
+
+
+def test_acces(client, analyse, repondre, suivi):
+    repondre(constat())
+    suivi.avancer()
+    corps = {"copie_id": str(COPIE), "outil": "volatility", "motif": "x"}
+    for methode, chemin, options in [
+        ("GET", f"/api/analyses?affaire={AFFAIRE}", {}),
+        ("GET", f"/api/analyses/{analyse}/constats?type=processus", {}),
+        ("POST", "/api/analyses", {"json": corps}),
+    ]:
+        for jeton, code in (("Bearer moussa", 404), ("", 401)):
+            r = client.request(methode, chemin, headers={"Authorization": jeton}, **options)
+            assert r.status_code == code, chemin
+
+
+def test_double_demande(client, analyse, registre):
+    corps = {"copie_id": str(COPIE), "outil": "volatility", "motif": "x"}
+    assert client.post("/api/analyses", json=corps).status_code == 409
+    assert len(registre.demandes) == 1
+
+
+def test_registre_arrete(client, suivi, analyse, repondre, registre):
+    registre.panne = True
+    assert client.get(f"/api/analyses?affaire={AFFAIRE}").status_code == 503
+    repondre(constat())
+    suivi.avancer()
+    assert registre.fins == []
+    registre.panne = False
+    suivi.avancer()
+    assert len(registre.fins) == 1
+
+
+def test_recherche_et_pages(client, suivi, analyse, repondre):
+    repondre(*(constat(pid=i, nom=f"p{i}%.exe") for i in range(250)))
+    suivi.avancer()
+    assert lire(client, analyse)["total"] == 250
+    assert len(lire(client, analyse, page=1)["constats"]) == 50
+    assert lire(client, analyse, recherche="P24%")["total"] == 1
+    assert lire(client, analyse, recherche="nom")["total"] == 0
+
+
+def test_analyse_echouee_sans_manifeste(client, suivi, analyse, analyses):
+    dossier = analyses / "volatility" / "resultats" / analyse
+    dossier.mkdir()
+    (dossier / "etat.json").write_text('{"etat": "echouee", "message": "Symboles absents."}')
+    suivi.avancer()
+    assert fiche(client)["message"] == "Symboles absents."
+
+
+def test_texte_hostile_garde_mais_nettoye(client, suivi, analyse, repondre):
+    repondre(constat(nom="a\0b\ud800<script>"))
+    suivi.avancer()
+    assert lire(client, analyse)["constats"][0]["donnees"]["nom"] == "a\ufffdb?<script>"
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"brut": b"pas du json\n"},
+        {"brut": b"[" * 100_000},
+        {"brut": json.dumps(constat(type="rapport")).encode()},
+        {"brut": json.dumps(constat(pid=float("nan"))).encode()},
+        {"brut": json.dumps(constat(pid={"a": 1})).encode()},
+        {"sha256_entree": "cd" * 32},
+        {"sha256_sorties": {"constats.jsonl": "0" * 64}},
+        {"etat": "inconnu"},
+    ],
+)
+def test_resultat_refuse(client, suivi, analyse, repondre, options, registre):
+    repondre(constat(), **options)
+    suivi.avancer()
+    vue = fiche(client)
+    assert vue["etat"] == "echouee" and "refusé" in vue["message"]
+    assert vue["constats"] is None
+    assert registre.fins[0][1]["etat"] == "echouee"
+
+
+@pytest.mark.parametrize("fichier", ["etat.json", "manifeste.json", "constats.jsonl"])
+@pytest.mark.parametrize("piege", ["lien", "tube", "dossier"])
+def test_fichier_piege(client, suivi, analyse, repondre, tmp_path, fichier, piege):
+    cible = repondre(constat()) / fichier
+    if piege == "lien":
+        cible.rename(tmp_path / "secret")
+        cible.symlink_to(tmp_path / "secret")
+    else:
+        cible.unlink()
+        cible.mkdir() if piege == "dossier" else os.mkfifo(cible)
+    suivi.avancer()
+    assert "fichier ordinaire" in fiche(client)["message"]
+
+
+def test_dossier_remplace_par_un_lien(client, suivi, analyse, repondre, tmp_path):
+    dossier = repondre(constat())
+    dossier.rename(tmp_path / "ailleurs")
+    dossier.symlink_to(tmp_path / "ailleurs")
+    suivi.avancer()
+    assert fiche(client)["etat"] == "echouee"

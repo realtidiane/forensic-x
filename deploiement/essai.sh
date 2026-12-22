@@ -1,6 +1,8 @@
 #!/bin/bash
 # Installe tout sur une machine neuve, crée trois comptes fictifs et joue le parcours complet
 # dans un navigateur. Playwright doit être disponible, ou PLAYWRIGHT_IMAGE nommer son image.
+# IMAGE_PUBLIQUE : dossier rempli par moteurs/volatility/tests/image_publique.sh, pour analyser une
+# vraie capture mémoire. Sinon, une fausse capture doit être refusée avec une explication.
 set -euo pipefail
 cd "$(dirname "$0")"
 [ ! -e .env ] || { echo "Déjà installé ici : l'essai ne touche pas à une installation existante." >&2; exit 1; }
@@ -12,6 +14,10 @@ fi
 
 donnees=${1:-donnees}
 ./gerer.py preparer --donnees "$donnees"
+if [ -n "${IMAGE_PUBLIQUE:-}" ]; then
+    cp -r "$IMAGE_PUBLIQUE/symboles/." "$donnees/symboles/"
+    export FORENSICX_ESSAI_FICHIER="$IMAGE_PUBLIQUE/memoire.dmp" FORENSICX_ESSAI_MEMOIRE=oui
+fi
 $docker compose up -d --build --wait --quiet-pull
 
 provisoires="{"
@@ -35,7 +41,8 @@ else
 fi
 
 # Ce qui ne doit pas être joignable depuis la passerelle.
-for chemin in /admin/ /realms/master/ /realms/forensicx/account/ /metrics /health/ready; do
+for chemin in /admin/ /realms/master/ /realms/forensicx/account/ /metrics /health/ready \
+    /interne/analyses/0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11/fin; do
     code=$(curl -sk -o /dev/null -w '%{http_code}' "https://localhost:8443$chemin")
     [ "$code" = 404 ] || { echo "$chemin répond $code au lieu de 404" >&2; exit 1; }
 done
@@ -43,6 +50,9 @@ done
 if $docker compose exec -T registre python3 -c \
     "import socket; socket.create_connection(('1.1.1.1', 443), 4)" 2>/dev/null; then
     echo "Le registre peut joindre Internet." >&2; exit 1
+fi
+if [ "$($docker compose exec -T moteur-volatility ls /sys/class/net)" != lo ]; then
+    echo "Le moteur a un accès réseau." >&2; exit 1
 fi
 echo "Installation vérifiée."
 
@@ -73,6 +83,8 @@ grep -q journal_recul /tmp/retour
 machine_neuve
 ./sauvegarde.py restaurer "$support"
 ./gerer.py lister-comptes | grep -q '^fatou : Fatou Sarr, analyste$'
+manifeste=$($docker compose exec -T base-noyau psql -U noyau -Atc 'SELECT sha256_manifeste FROM noyau.analyse')
+sha256sum "$donnees"/analyses/volatility/resultats/*/manifeste.json | grep -q "^$manifeste "
 if ./sauvegarde.py restaurer "$support" 2>/dev/null; then
     echo "Une restauration a remplacé un registre existant." >&2; exit 1
 fi

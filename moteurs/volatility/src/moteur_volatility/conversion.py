@@ -36,8 +36,8 @@ def processus(actifs: Lignes, trouves: Lignes, commandes: Lignes) -> Iterator[di
                     "donnees": {
                         "pid": p["PID"], "pid_parent": p["PPID"], "nom": p["ImageFileName"],
                         "fin": p["ExitTime"], "session": p["SessionId"], "threads": p["Threads"],
-                        "wow64": p["Wow64"], "adresse": p["Offset(V)"], "ligne_de_commande": None,
-                        "dans_la_liste_active": False,
+                        "wow64": p["Wow64"], "adresse": hex(p["Offset(V)"]),
+                        "ligne_de_commande": None, "dans_la_liste_active": False,
                     },
                 },
             )  # fmt: skip

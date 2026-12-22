@@ -240,6 +240,64 @@ class Registre:
                 details={"copie_id": str(copie_id), "fichier_deja_absent": absente},
             )  # fmt: skip
 
+    def demander_analyse(
+        self, copie_id: UUID, analyse_id: UUID, *, outil: str, acteur: str, motif: str
+    ) -> dict:
+        """Inscrit la demande et désigne la copie à analyser. Le registre ne lance rien."""
+        with self._conn.transaction():
+            ligne = self._conn.execute(
+                "SELECT c.emplacement, c.sha256, p.id, p.affaire_id, p.nom"
+                " FROM registre.copie_travail c JOIN registre.preuve p ON p.id = c.preuve_id"
+                " WHERE c.id = %s AND c.detruite_le IS NULL FOR SHARE OF c",
+                (copie_id,),
+            ).fetchone()
+            if ligne is None:
+                raise ErreurRegistre("Cette copie de travail n'existe plus.")
+            emplacement, sha256, preuve_id, affaire_id, nom = ligne
+            self._affaire_ouverte(affaire_id)
+            if self._analyse(analyse_id, "analyse_demandee"):
+                raise ErreurRegistre("Cette analyse est déjà inscrite.")
+            journal.ajouter(
+                self._conn, acteur=acteur, action="analyse_demandee", motif=motif,
+                affaire_id=affaire_id, preuve_id=preuve_id,
+                details={
+                    "analyse_id": str(analyse_id), "copie_id": str(copie_id), "outil": outil,
+                    "sha256": sha256,
+                },
+            )  # fmt: skip
+        return {
+            "affaire_id": affaire_id, "preuve_id": preuve_id, "nom": nom, "sha256": sha256,
+            "fichier": f"{copie_id}/{Path(emplacement).name}",
+        }  # fmt: skip
+
+    def conclure_analyse(
+        self, analyse_id: UUID, *, acteur: str, etat: str, version: str, sha256: str | None
+    ) -> None:
+        """Inscrit la fin et l'empreinte du manifeste. Une répétition est sans effet."""
+        with self._conn.transaction():
+            journal.verrouiller(self._conn)
+            demande = self._analyse(analyse_id, "analyse_demandee")
+            if demande is None:
+                raise ErreurRegistre("Aucune demande inscrite pour cette analyse.")
+            if self._analyse(analyse_id, "analyse_finie"):
+                return
+            affaire_id, preuve_id, details = demande
+            journal.ajouter(
+                self._conn, acteur=acteur, action="analyse_finie", motif="Fin de l'analyse",
+                affaire_id=affaire_id, preuve_id=preuve_id,
+                details={
+                    "analyse_id": str(analyse_id), "outil": details["outil"], "version": version,
+                    "etat": etat, "sha256_manifeste": sha256,
+                },
+            )  # fmt: skip
+
+    def _analyse(self, analyse_id: UUID, action: str) -> tuple | None:
+        return self._conn.execute(
+            "SELECT affaire_id, preuve_id, details FROM registre.entree_journal"
+            " WHERE action = %s AND details->>'analyse_id' = %s",
+            (action, str(analyse_id)),
+        ).fetchone()
+
     def controler(self, *, relire_originaux: bool = False) -> list[Anomalie]:
         """Compare le journal, les fiches et le coffre, sans rien modifier."""
         # Une seule vue de la base : un dépôt simultané ne doit pas passer pour une anomalie.

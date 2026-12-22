@@ -63,6 +63,11 @@ def calculer(
     return hashlib.sha256(texte.encode()).hexdigest()
 
 
+def verrouiller(conn: psycopg.Connection) -> None:
+    """Une seule écriture à la fois, jusqu'à la fin de la transaction."""
+    conn.execute("SELECT pg_advisory_xact_lock(%s)", (_VERROU,))
+
+
 def ajouter(
     conn: psycopg.Connection,
     *,
@@ -80,7 +85,7 @@ def ajouter(
     if not acteur.strip():
         raise ErreurRegistre("L'acteur est obligatoire.")
     with conn.transaction():
-        conn.execute("SELECT pg_advisory_xact_lock(%s)", (_VERROU,))
+        verrouiller(conn)
         tete = conn.execute(
             "SELECT sequence, empreinte FROM registre.entree_journal ORDER BY sequence DESC LIMIT 1"
         ).fetchone()

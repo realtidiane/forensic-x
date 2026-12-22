@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
+      "/api/analyses": "http://127.0.0.1:8001",
       "/api": "http://127.0.0.1:8000",
       "/realms": { target: "http://127.0.0.1:8180", xfwd: true },
       "/resources": { target: "http://127.0.0.1:8180", xfwd: true },

@@ -144,7 +144,7 @@ def analyser(demande: Path, resultat: Path, d: Dossiers) -> tuple[str, str]:
             break
     with (resultat / "constats.jsonl").open("w", encoding="utf-8") as f:
         for constat in convertir(lues):
-            f.write(json.dumps(constat, ensure_ascii=False) + "\n")
+            f.write(json.dumps(constat) + "\n")
         f.flush()
         os.fsync(f.fileno())
 

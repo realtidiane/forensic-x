@@ -29,6 +29,8 @@ const fichier = GROS ?? {
   mimeType: "application/octet-stream",
   buffer: contenu,
 };
+// Avec une vraie capture publique, l'analyse doit réussir ; un fichier au hasard doit être refusé.
+const MEMOIRE = process.env.FORENSICX_ESSAI_MEMOIRE === "oui";
 const debut = Date.now();
 const etape = (nom) => console.log(`${((Date.now() - debut) / 1000).toFixed(1)} s : ${nom}`);
 
@@ -148,6 +150,31 @@ try {
   await fatou.getByText("Copie de travail créée et vérifiée.").waitFor();
   etape("copie créée");
   await photo(fatou, "preuves");
+
+  await fatou.getByRole("button", { name: "Analyser la mémoire" }).click();
+  await motif(fatou, "Lancer l'analyse", "Processus et connexions du poste");
+  await fatou.getByText("Analyse demandée.").waitFor();
+  assert.equal(await fatou.getByRole("button", { name: "Détruire la copie" }).count(), 0);
+  await fatou.getByRole("tab", { name: "Analyses" }).click();
+  if (MEMOIRE) {
+    await fatou.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
+    etape("analyse terminée");
+    await fatou.getByRole("button", { name: "Processus (121)" }).waitFor();
+    await fatou.getByText("Absent de la liste active", { exact: true }).waitFor();
+    await photo(fatou, "processus");
+    await fatou.getByLabel("Chercher").fill("mpcmdrun");
+    await fatou.getByText("3 résultats", { exact: true }).waitFor();
+    await fatou.getByLabel("Chercher").fill("");
+    await fatou.getByRole("button", { name: "Connexions (108)" }).click();
+    await fatou.getByRole("columnheader", { name: "Adresse distante" }).waitFor();
+    await photo(fatou, "connexions");
+    await fatou.getByRole("button", { name: "Système (1)" }).click();
+    await fatou.getByText("NtMajorVersion").waitFor();
+  } else {
+    await fatou.getByText("Volatility n'a pas reconnu cette capture").waitFor({ timeout: 120_000 });
+    etape("analyse refusée avec une explication");
+  }
+  await fatou.getByRole("tab", { name: "Preuves" }).click();
   await fatou.getByRole("button", { name: "Détruire la copie" }).click();
   await photo(fatou, "motif");
   await motif(fatou, "Détruire la copie", "Analyse terminée");
@@ -157,7 +184,7 @@ try {
   await fatou.getByText("Copie détruite").waitFor();
   const actions = await fatou.locator(".chaine strong").allTextContents();
   for (const attendue of ["Affaire ouverte", "Incident : empreinte différente", "Preuve déposée",
-    "Original vérifié", "Copie créée", "Copie détruite"])
+    "Original vérifié", "Copie créée", "Analyse demandée", "Analyse finie", "Copie détruite"])
     assert(actions.includes(attendue), `${attendue} absente du journal : ${actions}`);
   await fatou.getByText("Accès donné : Moussa Fall (moussa)").waitFor();
   await fatou.getByLabel(`SHA-256 ${"0".repeat(64)}`).waitFor();

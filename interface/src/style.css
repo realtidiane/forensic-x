@@ -117,6 +117,26 @@ input, select { font: inherit; width: 100%; padding: 0.5rem 0.6rem; color: inher
 .paire { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.25rem; }
 progress { width: 14rem; accent-color: var(--action); }
 
+.analyses li { display: flex; justify-content: space-between; gap: 1.5rem; padding: 1rem 0; border-bottom: 1px solid var(--trait); }
+.analyses li > div { min-width: 0; overflow-wrap: anywhere; }
+.analyses .suite { display: grid; gap: 0.5rem; justify-items: end; align-content: start; flex-shrink: 0; }
+.sous-titre { margin-top: 1rem; }
+.filtres { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem 1.5rem; margin: 1rem 0 0.75rem; }
+.filtres input { width: 16rem; }
+.defilement { overflow-x: auto; margin: 0.5rem 0 1rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.4rem 0.9rem 0.4rem 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--trait); }
+th { white-space: nowrap; }
+td { white-space: nowrap; }
+td code { display: block; min-width: 18rem; white-space: normal; overflow-wrap: anywhere; color: var(--encre-douce); font-size: 0.875rem; }
+main > :has(table) { max-width: 90rem; }
+.signal { display: block; color: var(--encre); font-weight: 600; }
+.systeme { margin: 0.75rem 0 1rem; }
+.systeme > div { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--trait); }
+.systeme dt { color: var(--encre-douce); }
+.systeme dd { overflow-wrap: anywhere; }
+.pied { margin-top: 1.5rem; }
+
 /* Journal : le trait continu montre que chaque entrée dépend de la précédente. */
 .chaine li { display: grid; grid-template-columns: 11rem 1fr max-content; gap: 1.5rem; position: relative; padding-bottom: 1.25rem; }
 .chaine time { color: var(--encre-douce); }
@@ -133,6 +153,10 @@ progress { width: 14rem; accent-color: var(--action); }
   .affaires { border-right: 0; border-bottom: 1px solid var(--trait); }
   .barre { flex-wrap: wrap; gap: 0.5rem 1rem; }
   main { padding: 1.25rem; }
+  .analyses li { flex-direction: column; gap: 0.75rem; }
+  .analyses .suite { justify-items: start; }
+  .copies li { flex-direction: column; align-items: start; }
+  .systeme > div { grid-template-columns: 1fr; gap: 0; }
   .paire { grid-template-columns: 1fr; }
   .empreinte { grid-template-columns: repeat(2, max-content); }
   .chaine li { grid-template-columns: 1fr; gap: 0; }

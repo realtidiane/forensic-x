@@ -13,6 +13,10 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent
 PRIVE = ICI / "prive"
 MOTS_DE_PASSE = PRIVE / "mots-de-passe"
+SECRETS = (
+    "base_registre_admin", "base_registre_service", "base_comptes", "comptes_admin", "base_noyau",
+    "noyau",
+)  # fmt: skip
 ROLES = ("gardien", "analyste", "responsable", "auditeur")
 
 
@@ -29,6 +33,40 @@ def docker(*args: str, entree: str | None = None, capture: bool = False) -> str:
     return fini.stdout or ""
 
 
+def completer(dossiers: dict[str, Path]) -> None:
+    """Crée ce qui manque, sans jamais remplacer un dossier ni un mot de passe."""
+    echanges = [
+        dossiers["FORENSICX_ANALYSES"] / "volatility" / d for d in ("demandes", "resultats")
+    ]
+    for dossier in (PRIVE, *dossiers.values(), *echanges):
+        dossier.mkdir(mode=0o700, parents=True, exist_ok=True)
+    MOTS_DE_PASSE.mkdir(mode=0o700, exist_ok=True)
+    for nom in SECRETS:
+        fichier = MOTS_DE_PASSE / nom
+        if not fichier.exists():
+            fichier.write_text(secrets.token_urlsafe(32))
+        # Chaque service le lit sous son propre compte ; prive/ reste fermé aux autres.
+        fichier.chmod(0o444)
+
+
+def mettre_a_jour(_: argparse.Namespace) -> None:
+    if not (ICI / ".env").exists():
+        sys.exit("Rien n'est installé ici : lancez d'abord ./gerer.py preparer.")
+    texte = (ICI / ".env").read_text()
+    reglages = dict(ligne.split("=", 1) for ligne in texte.splitlines() if "=" in ligne)
+    donnees = Path(reglages["FORENSICX_COPIES"]).parent
+    dossiers = {
+        "FORENSICX_ANALYSES": Path(reglages.get("FORENSICX_ANALYSES", donnees / "analyses")),
+        "FORENSICX_SYMBOLES": Path(reglages.get("FORENSICX_SYMBOLES", donnees / "symboles")),
+    }
+    completer(dossiers)
+    ajouts = "".join(f"{nom}={d}\n" for nom, d in dossiers.items() if nom not in reglages)
+    if ajouts:
+        (ICI / ".env").write_text(texte.rstrip("\n") + "\n" + ajouts)
+    print("Réglages à jour. Copiez de nouveau prive/ hors du PC, puis lancez :\n"
+          "sudo docker compose up -d --build --wait")  # fmt: skip
+
+
 def preparer(a: argparse.Namespace) -> None:
     if os.getuid() == 0:
         sys.exit("Lancez cette commande avec votre compte, sans sudo.")
@@ -36,6 +74,8 @@ def preparer(a: argparse.Namespace) -> None:
     dossiers = {
         "FORENSICX_COFFRE": donnees / "coffre",
         "FORENSICX_COPIES": donnees / "copies",
+        "FORENSICX_ANALYSES": donnees / "analyses",
+        "FORENSICX_SYMBOLES": donnees / "symboles",
         "FORENSICX_SCELLES": (a.scelles or donnees / "scelles").resolve(),
     }
     if any(set(str(d)) & set("\n:$'\"#") for d in dossiers.values()):
@@ -51,15 +91,7 @@ def preparer(a: argparse.Namespace) -> None:
     if (ICI / ".env").exists():
         sys.exit("Déjà préparé : les clés et les réglages existants ne sont jamais remplacés.")
 
-    for dossier in (PRIVE, *dossiers.values()):
-        dossier.mkdir(mode=0o700, parents=True, exist_ok=True)
-    MOTS_DE_PASSE.mkdir(mode=0o700, exist_ok=True)
-    for nom in ("base_registre_admin", "base_registre_service", "base_comptes", "comptes_admin"):
-        fichier = MOTS_DE_PASSE / nom
-        if not fichier.exists():
-            fichier.write_text(secrets.token_urlsafe(32))
-        # Chaque service le lit sous son propre compte ; prive/ reste fermé aux autres.
-        fichier.chmod(0o444)
+    completer(dossiers)
     if not (PRIVE / "cles").exists():
         docker("build", "-q", "-t", "forensicx-registre", "../registre")
         docker("run", "--rm", "--network", "none", "--user", f"{os.getuid()}:{os.getgid()}",
@@ -147,6 +179,8 @@ def main() -> None:
     c.add_argument("--hote", default="localhost", help="nom tapé dans le navigateur")
     c.add_argument("--ecoute", default="127.0.0.1", help="adresse où le service est ouvert")
     c.set_defaults(action=preparer)
+    c = s.add_parser("mettre-a-jour", help="après git pull : créer les réglages qui manquent")
+    c.set_defaults(action=mettre_a_jour)
     c = s.add_parser("creer-compte")
     c.add_argument("identifiant")
     c.add_argument("prenom")

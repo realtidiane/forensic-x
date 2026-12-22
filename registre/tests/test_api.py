@@ -41,6 +41,7 @@ def ouvrir(admin, dsn, coffre, dossier_cles, scelles_externes, tmp_path):
             copies=tmp_path / "copies",
             scelles=scelles_externes,
             cle_scelle=cles.lire_cle_scelle(dossier_cles / "scelle.cle"),
+            secret_noyau="secret-de-test",
         )  # fmt: skip
 
     return ouvrir
@@ -238,3 +239,36 @@ def test_retour_en_arriere_signale_au_demarrage(ouvrir, client, comptes, dossier
         " (SELECT max(sequence) FROM registre.entree_journal)",
     )
     assert alerte() is True
+
+
+def test_analyse_inscrite_au_journal(client, comptes, dossier):
+    preuve = deposer(comptes["gard"], dossier)["id"]
+    copie = comptes["anal"]("POST", f"/preuves/{preuve}/copies", 201, {"motif": "x"})["id"]
+    analyse = "0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11"
+    corps = {"analyse_id": analyse, "outil": "volatility", "motif": "Processus suspects"}
+    chemin = f"/copies/{copie}/analyses"
+    comptes["gard"]("POST", chemin, 403, corps)
+
+    entree = comptes["anal"]("POST", chemin, 201, corps)
+    assert entree["fichier"] == f"{copie}/{RECEPTION['nom']}"
+    assert entree["sha256"] == hashlib.sha256(b"contenu").hexdigest()
+    comptes["anal"]("POST", chemin, 400, corps)
+
+    fin = {"etat": "terminee", "version": "2.28.2", "sha256_manifeste": "a" * 64}
+    interne = f"/interne/analyses/{analyse}/fin"
+    assert client.post(interne, json=fin).status_code == 401
+    entetes = {"X-Forensicx-Secret": "secret-de-test"}
+    for _ in range(2):
+        assert client.post(interne, json=fin, headers=entetes).status_code == 204
+    inconnue = interne.replace("0b8f", "ffff")
+    assert client.post(inconnue, json=fin, headers=entetes).status_code == 400
+
+    historique = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)
+    fins = [e for e in historique if e["action"] == "analyse_finie"]
+    assert len(fins) == 1 and fins[0]["details"]["sha256_manifeste"] == "a" * 64
+
+    comptes["anal"]("POST", f"/copies/{copie}/destruction", 204, {"motif": "fini"})
+    comptes["anal"]("POST", chemin, 400, corps | {"analyse_id": preuve})
+    assert comptes["gard"]("POST", "/controle", 200) == []
+    comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-anal", 204)
+    comptes["anal"]("POST", chemin, 404, corps)

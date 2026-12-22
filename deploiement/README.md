@@ -25,11 +25,31 @@ gardez-en une copie hors du PC. Sans elle, aucune preuve n'est lisible.
 | --- | --- |
 | responsable | ouvrir et clôturer une affaire, y donner accès |
 | gardien | déposer et vérifier les preuves de ses affaires, contrôler le registre |
-| analyste | créer et détruire les copies de travail de ses affaires |
+| analyste | créer et détruire les copies de travail de ses affaires, les analyser |
 | auditeur | lire toutes les affaires et contrôler le registre |
 
 Autres commandes : `./gerer.py lister-comptes`, `desactiver-compte`, `reinitialiser-compte`
 (mot de passe ou téléphone perdu). L'administration de Keycloak n'est pas ouverte sur le réseau.
+
+## Analyse de la mémoire
+
+Volatility 3 a besoin de la table de symboles de la version exacte de Windows. Il ne la télécharge
+pas : le moteur n'a pas Internet. Téléchargez une fois le lot publié par la Volatility Foundation
+(environ 800 Mo) et placez-le, sans le décompresser, dans le dossier `symboles` des données :
+
+```bash
+curl -fL -o donnees/symboles/windows.zip https://downloads.volatilityfoundation.org/volatility3/symbols/windows.zip
+```
+
+Une version de Windows plus récente que ce lot demande sa propre table. L'analyse le signale.
+
+## Mise à jour
+
+```bash
+git pull
+./gerer.py mettre-a-jour                  # crée les réglages nouveaux, ne remplace rien
+sudo docker compose up -d --build --wait
+```
 
 ## Sauvegarde
 
@@ -39,7 +59,7 @@ Autres commandes : `./gerer.py lister-comptes`, `desactiver-compte`, `reinitiali
 ```
 
 Le support doit être chiffré : les originaux le sont déjà, mais pas les noms des affaires et des
-personnes. Les copies de travail ne sont pas sauvegardées. Le dossier `prive/`
+personnes. Les résultats des analyses sont copiés, pas les copies de travail. Le dossier `prive/`
 non plus : gardez-le ailleurs, il est indispensable pour restaurer.
 
 Pour restaurer sur une machine neuve, remettez votre copie de `prive/` dans `deploiement/`
@@ -59,8 +79,10 @@ signale : c'est voulu, des entrées manquent.
 | Réseau | Services | Internet |
 | --- | --- | --- |
 | `preuves` | registre et sa base | non |
+| `analyses` | noyau et sa base | non |
+| aucun | moteurs d'analyse : ils échangent par dossiers | non |
 | `identites` | Keycloak et sa base | non |
-| `facade` | passerelle, registre, Keycloak | non |
+| `facade` | passerelle, registre, noyau, Keycloak | non |
 | `exterieur` | passerelle seule, ouverte sur 127.0.0.1 par défaut | oui |
 
 ## Essai complet

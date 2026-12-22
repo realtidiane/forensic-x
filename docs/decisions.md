@@ -19,3 +19,6 @@
 | 2026-12-22 | Un moteur échange par des dossiers et n'a aucun réseau, même interne | Une preuve piégée qui prend le contrôle du moteur ne trouve ni base, ni coffre, ni service à attaquer |
 | 2026-12-22 | Moteurs lancés par notre propre code plutôt que par OpenRelik au lot 1 | Un seul outil à lancer pour l'instant. OpenRelik est réévalué au lot 3, avec Hayabusa et Plaso |
 | 2026-12-22 | L'adaptateur Volatility 3 est d'abord un dossier autonome de ce dépôt | Le second dépôt ne peut être créé que par le responsable. À séparer avant toute fourniture à des tiers |
+| 2026-12-22 | Le noyau présente au registre le jeton de l'analyste et ne juge aucun accès | Une seule règle d'accès, à un seul endroit |
+| 2026-12-22 | La demande est au journal avant de partir au moteur ; la fin l'est avec l'empreinte du manifeste | Un résultat modifié après coup ne correspond plus au journal |
+| 2026-12-22 | Les fichiers d'un moteur sont lus comme hostiles : aucun lien suivi, tailles et formats limités | Une preuve piégée peut prendre le contrôle du moteur |

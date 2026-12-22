@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { Analyses, nommerEtat, nommerOutil, useAnalyses } from "./Analyses";
 import {
   Champ,
   type DemandeMotif,
@@ -19,7 +20,7 @@ import {
   type Preuve,
 } from "./service";
 
-type Onglet = "preuves" | "journal" | "acces";
+type Onglet = "preuves" | "analyses" | "journal" | "acces";
 type Agir = (action: () => Promise<unknown>, succes: string) => Promise<void>;
 
 interface Proprietes {
@@ -35,6 +36,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
   const [onglet, setOnglet] = useState<Onglet>("preuves");
   const [depot, setDepot] = useState(false);
   const [demande, setDemande] = useState<DemandeMotif>();
+  const suivi = useAnalyses(id);
 
   const charger = useCallback(async () => {
     try {
@@ -48,15 +50,18 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
   const agir: Agir = async (action, message) => {
     setErreur(undefined);
     setSucces(undefined);
+    // Un échec peut aussi avoir changé le journal, par exemple un incident. L'écran est à jour
+    // avant le message : personne n'agit sur un état ancien.
+    const actualiser = () => Promise.all([charger(), apres(), suivi.charger()]);
     try {
       const resultat = (await action()) as { avertissement?: string | null } | undefined;
+      await actualiser();
       setSucces(message);
       setErreur(resultat?.avertissement ?? undefined);
     } catch (e) {
+      await actualiser();
       setErreur((e as Error).message);
     }
-    // Un échec peut aussi avoir changé le journal, par exemple un incident.
-    await Promise.all([charger(), apres()]);
   };
 
   if (!affaire) return <Erreur message={erreur} />;
@@ -97,6 +102,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
         {(
           [
             ["preuves", "Preuves"],
+            ["analyses", "Analyses"],
             ["journal", "Journal"],
             ["acces", "Accès"],
           ] as const
@@ -149,12 +155,18 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
                 copies={affaire.copies.filter((c) => c.preuve_id === p.id && !c.detruite_le)}
                 verifiable={membre && moi.roles.includes("gardien")}
                 copiable={peut("analyste")}
+                analysees={
+                  new Set(suivi.analyses.filter((a) => !a.finie_le).map((a) => a.copie_id))
+                }
                 agir={agir}
                 demander={setDemande}
               />
             ))}
           </>
         ))}
+      {onglet === "analyses" && (
+        <Analyses analyses={suivi.analyses} preuves={affaire.preuves} erreur={suivi.erreur} />
+      )}
       {onglet === "journal" && <Journal affaire={affaire} />}
       {onglet === "acces" && <Acces affaire={affaire} moi={moi} modifiable={peut("responsable")} agir={agir} />}
     </article>
@@ -166,6 +178,7 @@ function FichePreuve(props: {
   copies: Copie[];
   verifiable: boolean;
   copiable: boolean;
+  analysees: Set<string>;
   agir: Agir;
   demander: (demande: DemandeMotif) => void;
 }) {
@@ -193,6 +206,19 @@ function FichePreuve(props: {
           "Création de la copie…",
           () => appeler("POST", `/preuves/${p.id}/copies`, { motif }),
           "Copie de travail créée et vérifiée.",
+        ),
+    });
+  const analyser = (copie: Copie) =>
+    props.demander({
+      question: "Analyser la mémoire ?",
+      consequence:
+        "Volatility 3 lit la copie et relève les processus et les connexions. Il faut une capture de mémoire Windows.",
+      bouton: "Lancer l'analyse",
+      suite: (motif) =>
+        void lancer(
+          "Demande de l'analyse…",
+          () => appeler("POST", "/analyses", { copie_id: copie.id, outil: "volatility", motif }),
+          "Analyse demandée. Son avancement est dans l'onglet Analyses.",
         ),
     });
   const detruire = (copie: Copie) =>
@@ -235,10 +261,19 @@ function FichePreuve(props: {
                 Copie de travail du {formaterDate(c.creee_le)}
                 <code>{c.emplacement}</code>
               </span>
-              {props.copiable && (
-                <button className="discret" disabled={!!enCours} onClick={() => detruire(c)}>
-                  Détruire la copie
-                </button>
+              {props.analysees.has(c.id) ? (
+                <span role="status">Analyse en cours</span>
+              ) : (
+                props.copiable && (
+                  <span className="boutons">
+                    <button className="discret" disabled={!!enCours} onClick={() => analyser(c)}>
+                      Analyser la mémoire
+                    </button>
+                    <button className="discret" disabled={!!enCours} onClick={() => detruire(c)}>
+                      Détruire la copie
+                    </button>
+                  </span>
+                )
               )}
             </li>
           ))}
@@ -372,6 +407,15 @@ function Journal({ affaire }: { affaire: Affaire }) {
               <strong>{nommerAction(e.action)}</strong>
               {objet(e, noms) && <span> : {objet(e, noms)}</span>}
               <p>{e.motif}</p>
+              {e.action === "analyse_finie" && (
+                <p>
+                  {nommerOutil(String(e.details.outil))} {String(e.details.version)}, état :{" "}
+                  {nommerEtat(String(e.details.etat))}
+                </p>
+              )}
+              {e.action === "analyse_finie" && !!e.details.sha256_manifeste && (
+                <Empreinte sha256={String(e.details.sha256_manifeste)} />
+              )}
               {e.action === "incident_empreinte" && (
                 <dl className="ecart">
                   <dt>Fournie</dt>

@@ -2,6 +2,16 @@ const dateHeure = new Intl.DateTimeFormat("fr-SN", { dateStyle: "medium", timeSt
 const jour = new Intl.DateTimeFormat("fr-SN", { dateStyle: "long", timeZone: "UTC" });
 
 export const formaterDate = (iso: string) => dateHeure.format(new Date(iso));
+/** Heure d'un constat : toujours en UTC et à la seconde, quel que soit le poste. */
+const instantUtc = new Intl.DateTimeFormat("fr-SN", {
+  dateStyle: "short",
+  timeStyle: "medium",
+  timeZone: "UTC",
+});
+export const formaterInstant = (iso: string) => {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : instantUtc.format(date);
+};
 export const formaterJour = (iso: string) => jour.format(new Date(iso));
 
 export function formaterTaille(octets: number): string {
@@ -24,6 +34,8 @@ const actions: Record<string, string> = {
   preuve_verifiee: "Original vérifié",
   copie_creee: "Copie créée",
   copie_detruite: "Copie détruite",
+  analyse_demandee: "Analyse demandée",
+  analyse_finie: "Analyse finie",
   incident_empreinte: "Incident : empreinte différente",
   incident_integrite: "Incident : original altéré",
 };

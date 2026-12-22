@@ -3,25 +3,15 @@
 # Il faut : docker, uv, curl, unzip, 5 Go libres. DOSSIER garde les téléchargements s'il est donné.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-SOURCE=https://github.com/volatilityfoundation/volatility3-test-data/releases/download/v0.0.1
-IMAGE=win-10_19041-2025_03.dmp
-SYMBOLES=symbols_win-10_19041-2025_03.zip
 T=${DOSSIER:-$(mktemp -d)}
 NOM=forensicx-essai-moteur-$$
 trap 'docker rm -f $NOM >/dev/null 2>&1 || true; [ -n "${DOSSIER:-}" ] || rm -rf "$T"' EXIT
-mkdir -p "$T"/{copies,symboles/windows/ntkrnlmp.pdb,demandes,resultats,direct,cache}
+mkdir -p "$T"/{copies,demandes,resultats,direct,cache}
 
 echo "== Téléchargement"
-telecharger() {
-  [ -f "$T/$1" ] || curl -fsSL --retry 3 -o "$T/$1" "$SOURCE/$1"
-  echo "$2  $T/$1" | sha256sum -c -
-}
-telecharger "$IMAGE.gz" b377ecd13bf40c90f59a8c41ffc8bc81166462627a7800ec82a67a73520c7f9d &
-telecharger "$SYMBOLES" abd6500fba6a59c9a7c21f2c4b8a4d7edc2da417ec3161311a19a0e0beffd94e &
-docker build -q -t forensicx-moteur-volatility . &
-for travail in $(jobs -p); do wait "$travail"; done
-gunzip -c "$T/$IMAGE.gz" >"$T/copies/memoire.dmp"
-unzip -oq "$T/$SYMBOLES" -d "$T/symboles/windows/ntkrnlmp.pdb"
+./tests/image_publique.sh "$T"
+docker build -q -t forensicx-moteur-volatility .
+ln -f "$T/memoire.dmp" "$T/copies/memoire.dmp"
 head -c 5000000 /dev/urandom >"$T/copies/bruit.raw"
 
 echo "== Volatility 3 lancé seul"

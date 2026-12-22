@@ -1,0 +1,124 @@
+import hashlib
+import json
+import os
+from uuid import UUID, uuid4
+
+import httpx2
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
+from psycopg_pool import ConnectionPool
+
+from forensicx_noyau.api import Contexte, creer_application
+from forensicx_noyau.registre import Registre
+from forensicx_noyau.suivi import Suivi
+
+SHA = "ab" * 32
+AFFAIRE, PREUVE, COPIE = uuid4(), uuid4(), uuid4()
+
+
+class FauxRegistre:
+    """Répond comme le registre : « fatou » est analyste de l'affaire, personne d'autre."""
+
+    def __init__(self):
+        self.demandes, self.fins, self.panne = [], [], False
+
+    def __call__(self, requete: httpx2.Request) -> httpx2.Response:
+        if self.panne:
+            raise httpx2.ConnectError("arrêté")
+        if requete.url.path.startswith("/interne/"):
+            if requete.headers["X-Forensicx-Secret"] != "secret":
+                return httpx2.Response(401, json={"detail": "Service inconnu."})
+            self.fins.append((requete.url.path.split("/")[3], json.loads(requete.content)))
+            return httpx2.Response(204)
+        if requete.headers.get("Authorization") != "Bearer fatou":
+            return httpx2.Response(404, json={"detail": "Introuvable."})
+        if requete.method == "GET":
+            return httpx2.Response(200, json={})
+        self.demandes.append(json.loads(requete.content))
+        return httpx2.Response(201, json={
+            "affaire_id": str(AFFAIRE), "preuve_id": str(PREUVE), "nom": "m.raw", "sha256": SHA,
+            "fichier": f"{COPIE}/m.raw",
+        })  # fmt: skip
+
+
+@pytest.fixture
+def registre():
+    return FauxRegistre()
+
+
+@pytest.fixture
+def analyses(tmp_path):
+    for dossier in ("demandes", "resultats"):
+        (tmp_path / "volatility" / dossier).mkdir(parents=True)
+    return tmp_path
+
+
+@pytest.fixture
+def pool():
+    serveur = os.environ["FORENSICX_TEST_BASE"]
+    nom = f"fxn_test_{os.getpid()}_{os.urandom(4).hex()}"
+    with psycopg.connect(serveur, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(nom)))
+        yield ConnectionPool(
+            make_conninfo(serveur, dbname=nom), min_size=1, open=False,
+            kwargs={"autocommit": True},
+        )  # fmt: skip
+        admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(nom)))
+
+
+@pytest.fixture
+def contexte(pool, registre, analyses):
+    client = httpx2.Client(transport=httpx2.MockTransport(registre), base_url="http://registre")
+    return Contexte(pool, Registre(client, "secret"), analyses)
+
+
+@pytest.fixture
+def client(contexte):
+    app = creer_application(lambda: contexte, suivre=False)
+    with TestClient(app, headers={"Authorization": "Bearer fatou"}) as c:
+        yield c
+
+
+@pytest.fixture
+def suivi(client, contexte):
+    return Suivi(contexte.pool, contexte.registre, contexte.analyses)
+
+
+@pytest.fixture
+def analyse(client) -> str:
+    r = client.post(
+        "/api/analyses", json={"copie_id": str(COPIE), "outil": "volatility", "motif": "essai"}
+    )
+    assert r.status_code == 201, r.text
+    return str(UUID(r.json()["id"]))
+
+
+def constat(type="processus", **donnees):
+    return {
+        "type": type, "date": "2025-03-06T17:59:20+00:00", "type_date": "creation",
+        "sources": [{"fichier": "bruts/windows.pslist.json", "ligne": 0}],
+        "donnees": {"pid": 4, "nom": "System"} | donnees,
+    }  # fmt: skip
+
+
+@pytest.fixture
+def repondre(analyses, analyse):
+    """Écrit les fichiers d'un moteur pour l'analyse demandée."""
+
+    def _repondre(*constats, etat="terminee", message="", brut=None, **manifeste):
+        dossier = analyses / "volatility" / "resultats" / analyse
+        dossier.mkdir(exist_ok=True)
+        lignes = brut or "".join(json.dumps(c) + "\n" for c in constats).encode()
+        (dossier / "constats.jsonl").write_bytes(lignes)
+        contenu = {
+            "version": "2.28.2", "sha256_entree": SHA,
+            "sha256_sorties": {"constats.jsonl": hashlib.sha256(lignes).hexdigest()},
+        } | manifeste  # fmt: skip
+        (dossier / "manifeste.json").write_text(json.dumps(contenu))
+        (dossier / "etat.json").write_text(json.dumps({"etat": etat, "message": message}))
+        return dossier
+
+    return _repondre

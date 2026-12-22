@@ -48,7 +48,8 @@ services:
       FORENSICX_CLE_SCELLE_PUBLIQUE: /cles/scelle.pub
       FORENSICX_EMETTEUR: ${FORENSICX_URL}/realms/forensicx
       FORENSICX_CLES_EMETTEUR: http://comptes:8080/realms/forensicx/protocol/openid-connect/certs
-    secrets: [base_registre_service]
+      FORENSICX_SECRET_NOYAU: /run/secrets/noyau
+    secrets: [base_registre_service, noyau]
     volumes:
       - ${FORENSICX_COFFRE}:/donnees/coffre
       - ${FORENSICX_COPIES}:/donnees/copies
@@ -63,6 +64,67 @@ services:
       test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/sante', timeout=3)"]
       interval: 5s
       retries: 20
+
+  base-noyau:
+    <<: *durci
+    image: postgres:18
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_DB: noyau
+      POSTGRES_USER: noyau
+      POSTGRES_PASSWORD_FILE: /run/secrets/base_noyau
+    secrets: [base_noyau]
+    volumes: ["base-noyau:/var/lib/postgresql"]
+    networks: [analyses]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "noyau", "-d", "noyau"]
+      interval: 3s
+      retries: 40
+
+  noyau:
+    <<: *durci
+    build: ../noyau
+    user: "${FORENSICX_UID}:${FORENSICX_GID}"
+    read_only: true
+    tmpfs: [/tmp]
+    entrypoint: ["/bin/sh", "-c", 'PGPASSWORD="$$(cat /run/secrets/base_noyau)" exec "$$@"', "--"]
+    command: [uvicorn, --factory, "forensicx_noyau.api:application", --host, 0.0.0.0, --port, "8000"]
+    environment:
+      FORENSICX_BASE: host=base-noyau user=noyau dbname=noyau
+      FORENSICX_REGISTRE: http://registre:8000
+      FORENSICX_SECRET_NOYAU: /run/secrets/noyau
+      FORENSICX_ANALYSES: /donnees/analyses
+    secrets: [base_noyau, noyau]
+    volumes:
+      - ${FORENSICX_ANALYSES:?lancez ./gerer.py mettre-a-jour}:/donnees/analyses
+    networks: [analyses, facade]
+    mem_limit: 512m
+    depends_on:
+      base-noyau: { condition: service_healthy }
+      registre: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/sante', timeout=3)"]
+      interval: 5s
+      retries: 20
+
+  # Un moteur lit des preuves hostiles : aucun réseau, et un seul dossier où écrire.
+  moteur-volatility:
+    <<: *durci
+    build: ../moteurs/volatility
+    user: "${FORENSICX_UID}:${FORENSICX_GID}"
+    init: true
+    network_mode: none
+    read_only: true
+    tmpfs: ["/tmp:size=1g"]
+    volumes:
+      - ${FORENSICX_COPIES}:/copies:ro
+      - ${FORENSICX_SYMBOLES}:/symboles:ro
+      - ${FORENSICX_ANALYSES}/volatility/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/volatility/resultats:/resultats
+    mem_limit: 4g
+    cpus: 2
+    pids_limit: 64
 
   base-comptes:
     <<: *durci
@@ -134,9 +196,11 @@ services:
     mem_limit: 256m
     depends_on:
       registre: { condition: service_healthy }
+      noyau: { condition: service_healthy }
 
 networks:
   preuves: { internal: true }
+  analyses: { internal: true }
   identites: { internal: true }
   facade: { internal: true }
   exterieur: {}
@@ -144,6 +208,7 @@ networks:
 volumes:
   base-registre:
   base-comptes:
+  base-noyau:
   certificats:
 
 secrets:
@@ -151,3 +216,5 @@ secrets:
   base_registre_service: { file: ./prive/mots-de-passe/base_registre_service }
   base_comptes: { file: ./prive/mots-de-passe/base_comptes }
   comptes_admin: { file: ./prive/mots-de-passe/comptes_admin }
+  base_noyau: { file: ./prive/mots-de-passe/base_noyau }
+  noyau: { file: ./prive/mots-de-passe/noyau }

@@ -9,6 +9,7 @@ import argparse
 import hashlib
 import json
 import os
+import stat
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -16,7 +17,11 @@ from pathlib import Path
 
 from gerer import ICI, PRIVE, commande_docker, docker
 
-BASES = {"registre": ("base-registre", "postgres"), "comptes": ("base-comptes", "comptes")}
+BASES = {
+    "registre": ("base-registre", "postgres"),
+    "comptes": ("base-comptes", "comptes"),
+    "noyau": ("base-noyau", "noyau"),
+}
 BLOC = 4 * 1024 * 1024
 
 
@@ -66,6 +71,28 @@ def copier(source: Path, cible: Path) -> str:
     return calcul.hexdigest()
 
 
+def copier_resultats(source: Path, cible: Path) -> None:
+    """Résultats des analyses finies. Un moteur a pu y mettre des liens : ils ne sont pas suivis."""
+    for resultat in source.glob("*/resultats/*"):
+        arrivee = cible / resultat.relative_to(source)
+        if (
+            arrivee.exists()
+            or resultat.is_symlink()
+            or resultat.suffix == ".partiel"
+            or not (resultat / "manifeste.json").is_file()
+        ):
+            continue
+        partiel = arrivee.with_name(arrivee.name + ".partiel")
+        for dossier, _, fichiers in resultat.walk():
+            copie = partiel / dossier.relative_to(resultat)
+            copie.mkdir(mode=0o700, parents=True, exist_ok=True)
+            for nom in fichiers:
+                if stat.S_ISREG((dossier / nom).lstat().st_mode) and not (copie / nom).exists():
+                    copier(dossier / nom, copie / nom)
+        partiel.rename(arrivee)
+        synchroniser(arrivee.parent)
+
+
 def controler(*options: str) -> int:
     """Lance le contrôle du registre. Renvoie 0 sans anomalie, 2 sinon."""
     script = 'PGPASSWORD="$(cat /run/secrets/base_registre_service)" exec forensicx-registre "$@"'
@@ -111,6 +138,7 @@ def creer(a: argparse.Namespace) -> int:
     for source in Path(e["FORENSICX_SCELLES"]).glob("scelle-*.json"):
         if not (support / "scelles" / source.name).exists():
             copier(source, support / "scelles" / source.name)
+    copier_resultats(Path(e["FORENSICX_ANALYSES"]), support / "analyses")
     # La base avant les originaux : tout original qu'elle cite est déjà dans le coffre.
     for base in BASES:
         exporter_base(base, partiel / f"{base}.dump")
@@ -169,7 +197,7 @@ def restaurer(a: argparse.Namespace) -> int:
             sys.exit(f"La sauvegarde de la base {base} est abîmée.")
 
     # Une restauration ne remplace jamais un registre qui contient déjà quelque chose.
-    docker("compose", "up", "-d", "--wait", "base-registre", "base-comptes")
+    docker("compose", "up", "-d", "--wait", "base-registre", "base-comptes", "base-noyau")
     if sql("base-registre", "postgres", "registre", "SELECT count(*) FROM registre.entree_journal")\
             != "0":  # fmt: skip
         sys.exit("Le registre installé ici n'est pas vide : restauration refusée.")
@@ -189,8 +217,12 @@ def restaurer(a: argparse.Namespace) -> int:
         if not (scelles / source.name).exists():
             copier(source, scelles / source.name)
 
-    docker("compose", "stop", "registre", "comptes")
-    for base, (service, compte) in BASES.items():
+    copier_resultats(support / "analyses", Path(e["FORENSICX_ANALYSES"]))
+
+    docker("compose", "stop", "registre", "comptes", "noyau", "moteur-volatility")
+    # Une sauvegarde de la phase 1 n'a pas de base du noyau : elle reste vide.
+    for base in manifeste["bases"]:
+        service, compte = BASES[base]
         sql(service, compte, "template1", f'DROP DATABASE "{base}" WITH (FORCE)')
         sql(service, compte, "template1", f'CREATE DATABASE "{base}"')
         with (etats[nom].parent / f"{base}.dump").open("rb") as f:
