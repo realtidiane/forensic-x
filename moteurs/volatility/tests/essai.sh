@@ -9,10 +9,7 @@ SYMBOLES=symbols_win-10_19041-2025_03.zip
 T=${DOSSIER:-$(mktemp -d)}
 NOM=forensicx-essai-moteur-$$
 trap 'docker rm -f $NOM >/dev/null 2>&1 || true; [ -n "${DOSSIER:-}" ] || rm -rf "$T"' EXIT
-umask 022
-chmod 755 "$T"
 mkdir -p "$T"/{copies,symboles/windows/ntkrnlmp.pdb,demandes,resultats,direct,cache}
-chmod 777 "$T/resultats"
 
 echo "== Téléchargement"
 telecharger() {
@@ -52,7 +49,7 @@ attendre() { # identifiant, état voulu
 MEMOIRE=$(uuidgen) BRUIT=$(uuidgen)
 demander "$MEMOIRE" memoire.dmp
 demander "$BRUIT" bruit.raw
-docker run -d --name $NOM --network none --read-only --cap-drop ALL \
+docker run -d --name $NOM --user "$(id -u):$(id -g)" --network none --read-only --cap-drop ALL \
   --security-opt no-new-privileges --memory 4g --cpus 2 --pids-limit 64 --tmpfs /tmp:size=512m \
   -v "$T/copies:/copies:ro" -v "$T/demandes:/demandes:ro" -v "$T/symboles:/symboles:ro" \
   -v "$T/resultats:/resultats" forensicx-moteur-volatility >/dev/null
@@ -64,7 +61,7 @@ python3 -I tests/comparer.py "$T/resultats/$MEMOIRE" "$T/direct"
 echo "== Isolement"
 docker exec $NOM python3 -c '
 import os, socket
-assert os.getuid() == 65534
+assert os.getuid() != 0
 assert [n for _, n in socket.if_nameindex()] == ["lo"], "réseau présent"
 for dossier in ("/copies", "/demandes", "/symboles", "/opt", "/"):
     try:
