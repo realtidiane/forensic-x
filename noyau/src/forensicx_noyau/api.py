@@ -1,5 +1,6 @@
 """API du noyau. Chaque route demande d'abord au registre si la personne a accès à l'affaire."""
 
+import json
 import logging
 import os
 import threading
@@ -16,7 +17,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
-from pydantic import BaseModel, StringConstraints
+from pydantic import AwareDatetime, BaseModel, StringConstraints
 
 from .registre import Refus, Registre
 from .suivi import Suivi
@@ -25,9 +26,25 @@ SCHEMA = Path(__file__).with_name("schema.sql")
 PAR_PAGE = 200
 COLONNES = (
     "id, preuve_id, copie_id, outil, motif, demandee_le, etat, message, finie_le, version,"
-    " sha256_manifeste, (SELECT jsonb_object_agg(type, n) FROM (SELECT type, count(*) AS n"
-    " FROM noyau.constat c WHERE c.analyse_id = a.id GROUP BY type) t) AS constats"
+    " sha256_manifeste, constats"
 )
+
+
+# Cherche dans les valeurs seulement : « pid » ne doit pas trouver toutes les lignes.
+# Le premier test, sur la ligne entière, écarte vite presque tout.
+RECHERCHE = (
+    "(%(texte)s = '' OR strpos(lower(donnees::text), lower(%(json)s)) > 0 AND EXISTS ("
+    "SELECT FROM jsonb_each_text(donnees) v WHERE strpos(lower(v.value), lower(%(texte)s)) > 0))"
+)
+Outil = Literal["volatility", "hayabusa", "plaso"]
+
+
+def _page(recherche: str, page: int) -> dict:
+    texte = recherche.replace("\0", "").strip()
+    return {
+        "texte": texte, "json": json.dumps(texte, ensure_ascii=False)[1:-1],
+        "limite": PAR_PAGE, "decalage": min(max(page, 0), 1_000_000) * PAR_PAGE,
+    }  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -39,7 +56,7 @@ class Contexte:
 
 class NouvelleAnalyse(BaseModel):
     copie_id: UUID
-    outil: Literal["volatility", "hayabusa"]
+    outil: Outil
     motif: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
@@ -80,7 +97,7 @@ def lister(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> list[dict]:
     return (
         conn.cursor(row_factory=dict_row)
         .execute(
-            f"SELECT {COLONNES} FROM noyau.analyse a WHERE affaire_id = %s"  # noqa: S608
+            f"SELECT {COLONNES} FROM noyau.analyse WHERE affaire_id = %s"  # noqa: S608
             " ORDER BY demandee_le DESC",
             (affaire,),
         )
@@ -111,7 +128,7 @@ def demander(corps: NouvelleAnalyse, acces: Jeton, ctx: Ctx, conn: Conn) -> dict
 
 @api.get("/analyses/{analyse_id}/constats")
 def constats(
-    analyse_id: UUID, type: Literal["processus", "connexion", "systeme", "alerte"],
+    analyse_id: UUID, type: Literal["processus", "connexion", "systeme", "alerte", "evenement"],
     acces: Jeton, ctx: Ctx, conn: Conn,
     recherche: Annotated[str, StringConstraints(max_length=200)] = "", page: int = 0,
 ) -> dict:  # fmt: skip
@@ -121,23 +138,53 @@ def constats(
     if ligne is None:
         raise HTTPException(404, "Introuvable.")
     ctx.registre.verifier_acces(ligne[0], acces)
-    # Cherche dans les valeurs seulement : « pid » ne doit pas trouver toutes les lignes.
-    filtre = (
-        " FROM noyau.constat WHERE analyse_id = %(id)s AND type = %(type)s AND (%(texte)s = ''"
-        " OR EXISTS (SELECT FROM jsonb_each_text(donnees) v"
-        " WHERE strpos(lower(v.value), lower(%(texte)s)) > 0))"
-    )
-    champs = {
-        "id": analyse_id, "type": type, "texte": recherche.replace("\0", "").strip(),
-        "limite": PAR_PAGE, "debut": max(page, 0) * PAR_PAGE,
-    }  # fmt: skip
+    filtre = f" FROM noyau.constat WHERE analyse_id = %(id)s AND type = %(type)s AND {RECHERCHE}"
+    champs = {"id": analyse_id, "type": type} | _page(recherche, page)
     total = conn.execute(f"SELECT count(*){filtre}", champs).fetchone()[0]
     lignes = conn.cursor(row_factory=dict_row).execute(
         f"SELECT numero, date, type_date, sources, donnees{filtre}"  # noqa: S608
-        " ORDER BY numero LIMIT %(limite)s OFFSET %(debut)s",
+        " ORDER BY numero LIMIT %(limite)s OFFSET %(decalage)s",
         champs,
     )
     return {"total": total, "par_page": PAR_PAGE, "constats": lignes.fetchall()}
+
+
+@api.get("/chronologie")
+def chronologie(
+    affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn,
+    debut: AwareDatetime | None = None, fin: AwareDatetime | None = None,
+    outil: Outil | None = None,
+    recherche: Annotated[str, StringConstraints(max_length=200)] = "", page: int = 0,
+) -> dict:  # fmt: skip
+    """Les constats datés de toutes les analyses d'une affaire, du plus ancien au plus récent."""
+    ctx.registre.verifier_acces(affaire, acces)
+    conditions = (
+        "a.affaire_id = %(affaire)s AND date IS NOT NULL"
+        " AND a.id IN (SELECT DISTINCT ON (preuve_id, outil) id FROM noyau.analyse"
+        "   WHERE affaire_id = %(affaire)s AND etat IN ('terminee', 'partielle')"
+        "   ORDER BY preuve_id, outil, finie_le DESC)"
+        " AND (%(outil)s::text IS NULL OR outil = %(outil)s)"
+        " AND (%(debut)s::timestamptz IS NULL OR date >= %(debut)s)"
+        " AND (%(fin)s::timestamptz IS NULL OR date < %(fin)s)"
+    )
+    filtre = (
+        " FROM noyau.constat JOIN noyau.analyse a ON a.id = analyse_id"
+        f" WHERE {conditions} AND {RECHERCHE}"
+    )
+    champs = {"affaire": affaire, "outil": outil, "debut": debut, "fin": fin}
+    champs |= _page(recherche, page)
+    total, premier, dernier = conn.execute(
+        f"SELECT count(*), min(date), max(date){filtre}", champs
+    ).fetchone()
+    lignes = conn.cursor(row_factory=dict_row).execute(
+        "SELECT analyse_id, preuve_id, outil, numero, type, date, type_date, sources, donnees"
+        f"{filtre} ORDER BY date, analyse_id, numero LIMIT %(limite)s OFFSET %(decalage)s",
+        champs,
+    )
+    return {
+        "total": total, "premier": premier, "dernier": dernier, "par_page": PAR_PAGE,
+        "constats": lignes.fetchall(),
+    }  # fmt: skip
 
 
 def _transmettre_refus(request: Request, refus: Refus) -> JSONResponse:

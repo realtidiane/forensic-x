@@ -28,3 +28,7 @@
 | 2026-12-22 | Le moteur vérifie lui-même qu'un journal n'est pas coupé | Hayabusa rend moins d'alertes, sans erreur : 173 au lieu de 9 668 à l'essai |
 | 2026-12-22 | Une seule analyse à la fois, tous moteurs confondus | Mémoire du serveur ; deux moteurs limités à 4 Go chacun |
 | 2026-12-22 | Plaso passe au lot 4 | Sa sortie ne sert qu'à la chronologie de Timesketch |
+| 2026-12-22 | La chronologie est dans FORENSIC-X ; Timesketch est reporté à la phase 3 | Écart avec le dossier. Timesketch ajoute cinq services, 4,5 Go de mémoire, une base OpenSearch sans mot de passe et une seconde gestion des accès aux affaires. Les événements des journaux tiennent dans PostgreSQL. À réévaluer avec les images de disque, bien plus volumineuses ; `chronologie.plaso` est gardé et Timesketch sait le lire |
+| 2026-12-22 | Une seule date par événement si les deux sont à moins d'une seconde | Windows date chaque événement deux fois ; un écart plus grand est montré |
+| 2026-12-22 | `acstore` est figé à 20260411 et `psort` est lancé par notre script | `acstore` 20261220 empêche Plaso de fonctionner ; un événement contenant `%%-1` arrêtait la chronologie |
+| 2026-12-22 | La chronologie ne montre que la dernière analyse de chaque preuve par outil | Une analyse refaite doublerait les événements |

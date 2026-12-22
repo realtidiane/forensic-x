@@ -12,6 +12,7 @@ Plateforme d'investigation numérique à usage interne. Code propriétaire.
 | `deploiement/` | [Installation](deploiement/README.md), comptes et rôles, essai complet | Phase 1, lot 2 |
 | `moteurs/volatility/` | [Moteur mémoire](moteurs/volatility/README.md), indépendant du reste | Phase 2, lot 1 |
 | `moteurs/hayabusa/` | [Moteur des journaux Windows](moteurs/hayabusa/README.md), indépendant du reste | Phase 2, lot 3 |
+| `moteurs/plaso/` | [Moteur de chronologie](moteurs/plaso/README.md) | Phase 2, lot 4 |
 | `outils/` | Contrôle du dépôt avant envoi | Phase 1, lot 1 |
 | `docs/plans/` | Plans de développement | |
 

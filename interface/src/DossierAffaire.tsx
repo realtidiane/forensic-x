@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Analyses, nommerEtat, nommerOutil, useAnalyses } from "./Analyses";
+import { Chronologie } from "./Chronologie";
 import {
   Champ,
   type DemandeMotif,
@@ -20,7 +21,29 @@ import {
   type Preuve,
 } from "./service";
 
-type Onglet = "preuves" | "analyses" | "journal" | "acces";
+const analysesPossibles = {
+  volatility: {
+    bouton: "Analyser la mémoire",
+    question: "Analyser la mémoire ?",
+    consequence:
+      "Volatility 3 lit la copie et relève les processus et les connexions. Il faut une capture de mémoire Windows.",
+  },
+  hayabusa: {
+    bouton: "Analyser les journaux",
+    question: "Analyser les journaux Windows ?",
+    consequence:
+      "Hayabusa cherche des traces d'attaque dans un journal .evtx, ou dans une archive .zip qui en contient.",
+  },
+  plaso: {
+    bouton: "Dater les événements",
+    question: "Dater tous les événements des journaux ?",
+    consequence:
+      "Plaso relève chaque événement, même anodin, pour l'onglet Chronologie. Comptez plusieurs minutes et cinq fois la taille des journaux sur le disque.",
+  },
+};
+type Outil = keyof typeof analysesPossibles;
+
+type Onglet = "preuves" | "analyses" | "chronologie" | "journal" | "acces";
 type Agir = (action: () => Promise<unknown>, succes: string) => Promise<void>;
 
 interface Proprietes {
@@ -103,6 +126,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
           [
             ["preuves", "Preuves"],
             ["analyses", "Analyses"],
+            ["chronologie", "Chronologie"],
             ["journal", "Journal"],
             ["acces", "Accès"],
           ] as const
@@ -156,7 +180,9 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
                 verifiable={membre && moi.roles.includes("gardien")}
                 copiable={peut("analyste")}
                 analysees={
-                  new Set(suivi.analyses.filter((a) => !a.finie_le).map((a) => a.copie_id))
+                  new Set(
+                    suivi.analyses.filter((a) => !a.finie_le).map((a) => `${a.copie_id} ${a.outil}`),
+                  )
                 }
                 agir={agir}
                 demander={setDemande}
@@ -167,6 +193,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
       {onglet === "analyses" && (
         <Analyses analyses={suivi.analyses} preuves={affaire.preuves} erreur={suivi.erreur} />
       )}
+      {onglet === "chronologie" && <Chronologie affaire={id} preuves={affaire.preuves} />}
       {onglet === "journal" && <Journal affaire={affaire} />}
       {onglet === "acces" && <Acces affaire={affaire} moi={moi} modifiable={peut("responsable")} agir={agir} />}
     </article>
@@ -208,18 +235,15 @@ function FichePreuve(props: {
           "Copie de travail créée et vérifiée.",
         ),
     });
-  const journaux = /\.(evtx|zip)$/i.test(p.nom);
-  const analyser = (copie: Copie) =>
+  const adaptees: Outil[] = /\.(evtx|zip)$/i.test(p.nom) ? ["hayabusa", "plaso"] : ["volatility"];
+  const analyser = (copie: Copie, outil: Outil) =>
     props.demander({
-      question: journaux ? "Analyser les journaux Windows ?" : "Analyser la mémoire ?",
-      consequence: journaux
-        ? "Hayabusa cherche des traces d'attaque dans un journal .evtx, ou dans une archive .zip qui en contient."
-        : "Volatility 3 lit la copie et relève les processus et les connexions. Il faut une capture de mémoire Windows.",
+      ...analysesPossibles[outil],
       bouton: "Lancer l'analyse",
       suite: (motif) =>
         void lancer(
           "Demande de l'analyse…",
-          () => appeler("POST", "/analyses", { copie_id: copie.id, outil: journaux ? "hayabusa" : "volatility", motif }),
+          () => appeler("POST", "/analyses", { copie_id: copie.id, outil, motif }),
           "Analyse demandée. Son avancement est dans l'onglet Analyses.",
         ),
     });
@@ -263,19 +287,30 @@ function FichePreuve(props: {
                 Copie de travail du {formaterDate(c.creee_le)}
                 <code>{c.emplacement}</code>
               </span>
-              {props.analysees.has(c.id) ? (
-                <span role="status">Analyse en cours</span>
-              ) : (
-                props.copiable && (
-                  <span className="boutons">
-                    <button className="discret" disabled={!!enCours} onClick={() => analyser(c)}>
-                      {journaux ? "Analyser les journaux" : "Analyser la mémoire"}
-                    </button>
+              {props.copiable && (
+                <span className="boutons">
+                  {adaptees.map((outil) =>
+                    props.analysees.has(`${c.id} ${outil}`) ? (
+                      <span key={outil} role="status">
+                        {nommerOutil(outil)} : analyse en cours
+                      </span>
+                    ) : (
+                      <button
+                        key={outil}
+                        className="discret"
+                        disabled={!!enCours}
+                        onClick={() => analyser(c, outil)}
+                      >
+                        {analysesPossibles[outil].bouton}
+                      </button>
+                    ),
+                  )}
+                  {!adaptees.some((outil) => props.analysees.has(`${c.id} ${outil}`)) && (
                     <button className="discret" disabled={!!enCours} onClick={() => detruire(c)}>
                       Détruire la copie
                     </button>
-                  </span>
-                )
+                  )}
+                </span>
               )}
             </li>
           ))}

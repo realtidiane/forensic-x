@@ -4,12 +4,14 @@ Format : docs/format-analyses.md. Ce fichier est le même dans chaque moteur, qu
 publié seul. La CI vérifie que les exemplaires sont identiques.
 """
 
+import contextlib
 import hashlib
 import json
 import logging
 import os
 import re
 import shutil
+import signal
 import subprocess
 import time
 from collections.abc import Callable, Iterable
@@ -73,13 +75,18 @@ def lancer(nom: str, programme: Path, arguments: list[str], bruts: Path) -> dict
     """Lance l'outil dans le dossier des sorties brutes et garde ce qu'il affiche."""
     debut = time.monotonic()
     with (bruts / f"{nom}.json").open("wb") as s, (bruts / f"{nom}.erreurs.txt").open("wb") as e:
+        processus = subprocess.Popen(  # noqa: S603
+            [programme, *arguments], cwd=bruts, stdout=s, stderr=e, stdin=subprocess.DEVNULL,
+            start_new_session=True,
+        )  # fmt: skip
         try:
-            code = subprocess.run(  # noqa: S603
-                [programme, *arguments], cwd=bruts, stdout=s, stderr=e, stdin=subprocess.DEVNULL,
-                timeout=DELAI_COMMANDE, check=False,
-            ).returncode  # fmt: skip
+            code = processus.wait(DELAI_COMMANDE)
         except subprocess.TimeoutExpired:
             code = None
+        # Un outil interrompu peut laisser des processus derrière lui.
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(processus.pid, signal.SIGKILL)
+        processus.wait()
     return {
         "nom": nom, "arguments": [programme.name, *arguments], "code": code,
         "duree_s": round(time.monotonic() - debut, 1),

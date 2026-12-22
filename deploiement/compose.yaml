@@ -137,6 +137,15 @@ services:
       - ${FORENSICX_ANALYSES}/hayabusa/demandes:/demandes:ro
       - ${FORENSICX_ANALYSES}/hayabusa/resultats:/resultats
 
+  moteur-plaso:
+    <<: [*durci, *moteur]
+    build: ../moteurs/plaso
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${FORENSICX_COPIES}:/copies:ro
+      - ${FORENSICX_ANALYSES}/plaso/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/plaso/resultats:/resultats
+
   base-comptes:
     <<: *durci
     image: postgres:18

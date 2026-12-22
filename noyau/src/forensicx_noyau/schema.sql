@@ -33,3 +33,12 @@ CREATE TABLE IF NOT EXISTS noyau.constat (
     donnees jsonb NOT NULL,
     PRIMARY KEY (analyse_id, numero)
 );
+CREATE INDEX IF NOT EXISTS constat_date ON noyau.constat (analyse_id, date, numero)
+    WHERE date IS NOT NULL;
+
+-- Nombre de constats par type : les compter à chaque affichage serait trop long.
+ALTER TABLE noyau.analyse ADD COLUMN IF NOT EXISTS constats jsonb;
+UPDATE noyau.analyse a SET constats = (
+    SELECT jsonb_object_agg(type, n)
+    FROM (SELECT type, count(*) AS n FROM noyau.constat WHERE analyse_id = a.id GROUP BY type) t
+) WHERE constats IS NULL AND etat IN ('terminee', 'partielle');

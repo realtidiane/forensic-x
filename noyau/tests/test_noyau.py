@@ -52,6 +52,7 @@ def test_acces(client, analyse, repondre, suivi):
     for methode, chemin, options in [
         ("GET", f"/api/analyses?affaire={AFFAIRE}", {}),
         ("GET", f"/api/analyses/{analyse}/constats?type=processus", {}),
+        ("GET", f"/api/chronologie?affaire={AFFAIRE}", {}),
         ("POST", "/api/analyses", {"json": corps}),
     ]:
         for jeton, code in (("Bearer moussa", 404), ("", 401)):
@@ -95,6 +96,45 @@ def test_recherche_et_pages(client, suivi, analyse, repondre):
     assert len(lire(client, analyse, page=1)["constats"]) == 50
     assert lire(client, analyse, recherche="P24%")["total"] == 1
     assert lire(client, analyse, recherche="nom")["total"] == 0
+
+
+def test_recherche_caracteres_speciaux(client, suivi, analyse, repondre):
+    repondre(constat(nom='C:\\Été "x"\n\x01fin'), constat(nom="autre"))
+    suivi.avancer()
+    for texte in ("c:\\été", '"X"', "\n\x01FIN"):
+        assert lire(client, analyse, recherche=texte)["total"] == 1, texte
+
+
+def test_chronologie(client, suivi, analyse, repondre, analyses):
+    def chronologie(**filtres):
+        r = client.get("/api/chronologie", params={"affaire": str(AFFAIRE)} | filtres)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    assert chronologie()["total"] == 0
+    a, b, c = (
+        constat(nom=n) | {"date": f"2025-03-06T{h:02}:00:00+00:00"}
+        for n, h in (("a", 10), ("b", 9), ("c", 11))
+    )
+    repondre(a, b, c, constat(nom="sans date") | {"date": None})
+    suivi.avancer()
+    vue = chronologie()
+    assert [x["donnees"]["nom"] for x in vue["constats"]] == ["b", "a", "c"]
+    assert vue["premier"] == "2025-03-06T09:00:00Z" and vue["constats"][0]["outil"] == "volatility"
+    dix, onze = "2025-03-06T10:00:00Z", "2025-03-06T11:00:00Z"
+    assert chronologie(debut=dix, fin=onze)["total"] == 1
+    assert chronologie(recherche="C")["total"] == 1
+    assert chronologie(outil="plaso")["total"] == 0
+
+    # Une analyse refaite remplace la précédente : les événements ne sont pas doublés.
+    corps = {"copie_id": str(COPIE), "outil": "volatility", "motif": "encore"}
+    seconde = client.post("/api/analyses", json=corps).json()["id"]
+    (analyses / "volatility" / "resultats" / analyse).rename(
+        analyses / "volatility" / "resultats" / seconde
+    )
+    suivi.avancer()
+    vue = chronologie()
+    assert vue["total"] == 3 and vue["constats"][0]["analyse_id"] == seconde
 
 
 def test_analyse_echouee_sans_manifeste(client, suivi, analyse, analyses):

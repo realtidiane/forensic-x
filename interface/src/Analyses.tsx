@@ -12,7 +12,7 @@ const etats: Record<Analyse["etat"], string> = {
 };
 export const nommerEtat = (code: string) =>
   (etats[code as Analyse["etat"]] ?? code).toLowerCase();
-const outils: Record<string, string> = { volatility: "Volatility 3", hayabusa: "Hayabusa" };
+export const outils: Record<string, string> = { volatility: "Volatility 3", hayabusa: "Hayabusa", plaso: "Plaso" };
 export const nommerOutil = (code: string) => outils[code] ?? code;
 
 /** Suit les analyses d'une affaire. Le reste du dossier reste utilisable si le noyau est arrêté. */
@@ -88,6 +88,7 @@ export function Analyses(props: { analyses: Analyse[]; preuves: Preuve[]; erreur
 
 const vues: [TypeConstat, string][] = [
   ["alerte", "Alertes"],
+  ["evenement", "Événements"],
   ["processus", "Processus"],
   ["connexion", "Connexions"],
   ["systeme", "Système"],
@@ -95,7 +96,7 @@ const vues: [TypeConstat, string][] = [
 
 function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fermer: () => void }) {
   const [type, setType] = useState<TypeConstat>(
-    analyse.outil === "hayabusa" ? "alerte" : "processus",
+    () => vues.find(([code]) => analyse.constats?.[code])?.[0] ?? "processus",
   );
   const [recherche, setRecherche] = useState("");
   const [page, setPage] = useState(0);
@@ -125,7 +126,6 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
     };
   }, [analyse.id, type, recherche, page]);
 
-  const pages = resultat ? Math.max(1, Math.ceil(resultat.total / resultat.par_page)) : 1;
   return (
     <section aria-label={`Résultats pour ${nom}`}>
       <button className="discret" onClick={fermer}>
@@ -166,28 +166,7 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
       </div>
       <Erreur message={erreur} />
       {resultat && <Tableau type={resultat.type} constats={resultat.constats} />}
-      {resultat && (
-        <div className="boutons">
-          <span role="status">
-            {resultat.total} {resultat.total > 1 ? "résultats" : "résultat"}
-            {pages > 1 && `, page ${page + 1} sur ${pages}`}
-          </span>
-          {pages > 1 && (
-            <>
-              <button className="discret" disabled={page === 0} onClick={() => setPage(page - 1)}>
-                Page précédente
-              </button>
-              <button
-                className="discret"
-                disabled={page + 1 >= pages}
-                onClick={() => setPage(page + 1)}
-              >
-                Page suivante
-              </button>
-            </>
-          )}
-        </div>
-      )}
+      {resultat && <Pages {...resultat} page={page} aller={setPage} />}
       {analyse.sha256_manifeste && (
         <div className="pied">
           <p className="aide">
@@ -201,9 +180,37 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
   );
 }
 
-const texte = (valeur: unknown) => (valeur === null || valeur === undefined ? "" : String(valeur));
-const instant = (valeur: unknown) => (typeof valeur === "string" ? formaterInstant(valeur) : "");
-const adresse = (hote: unknown, port: unknown) => {
+export function Pages(props: {
+  total: number;
+  par_page: number;
+  page: number;
+  aller: (page: number) => void;
+}) {
+  const { total, page, aller } = props;
+  const pages = Math.max(1, Math.ceil(total / props.par_page));
+  return (
+    <div className="boutons">
+      <span role="status">
+        {total.toLocaleString("fr")} {total > 1 ? "résultats" : "résultat"}
+        {pages > 1 && `, page ${page + 1} sur ${pages.toLocaleString("fr")}`}
+      </span>
+      {pages > 1 && (
+        <>
+          <button className="discret" disabled={page === 0} onClick={() => aller(page - 1)}>
+            Page précédente
+          </button>
+          <button className="discret" disabled={page + 1 >= pages} onClick={() => aller(page + 1)}>
+            Page suivante
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+export const texte = (valeur: unknown) => (valeur === null || valeur === undefined ? "" : String(valeur));
+export const instant = (valeur: unknown) => (typeof valeur === "string" ? formaterInstant(valeur) : "");
+export const adresse = (hote: unknown, port: unknown) => {
   const nom = texte(hote);
   return nom && `${nom.includes(":") ? `[${nom}]` : nom}:${texte(port)}`;
 };
@@ -214,7 +221,7 @@ const gravites: Record<string, string> = {
   medium: "Moyenne",
   low: "Faible",
 };
-const gravite = (code: unknown) => gravites[texte(code)] ?? texte(code);
+export const gravite = (code: unknown) => gravites[texte(code)] ?? texte(code);
 
 const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
   processus: [
@@ -273,8 +280,23 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
       ),
     ],
   ],
+  evenement: [
+    ["Date", (c) => instant(c.date)],
+    ["Événement", (c) => <Evenement donnees={c.donnees} />],
+    ["Ordinateur", (c) => texte(c.donnees.ordinateur)],
+    ["Journal", (c) => <small>{texte(c.donnees.journal)}</small>],
+  ],
   systeme: [],
 };
+
+export const Evenement = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    {texte(d.source)}, événement {texte(d.evenement)}
+    {d.recupere === true && <small className="signal">Récupéré d'une zone libérée du journal</small>}
+    {texte(d.resume) && <small>{texte(d.resume)}</small>}
+    <code>{texte(d.valeurs)}</code>
+  </>
+);
 
 /** Le contenu vient d'une preuve, peut-être piégée : il s'affiche toujours comme du texte. */
 function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] }) {

@@ -1,0 +1,26 @@
+[project]
+name = "moteur-plaso"
+version = "0.1.0"
+description = "Moteur de chronologie de FORENSIC-X : lance Plaso et convertit ses sorties"
+requires-python = ">=3.12"
+# acstore 20261220 empêche Plaso 20261027 de fonctionner. À relever avec Plaso.
+dependencies = ["plaso==20261027", "acstore==20260411"]
+
+[project.scripts]
+moteur-plaso = "moteur_plaso.moteur:principal"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
