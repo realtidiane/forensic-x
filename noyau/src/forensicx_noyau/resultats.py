@@ -27,7 +27,7 @@ TypeConstat = Literal[
     "processus", "connexion", "systeme", "alerte", "evenement",
     "echange_web", "nom_demande", "session_tls", "certificat", "fichier", "echange", "flux",
     "partition", "fichier_disque", "modification_fichier", "machine", "adresse_externe",
-    "zone_executable", "journal_windows",
+    "zone_executable", "journal_windows", "changement_fichier",
 ]  # fmt: skip
 
 

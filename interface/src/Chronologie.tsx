@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, Echange, Evenement, FichierDisque, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
+import { adresse, ChangementFichier, Echange, Evenement, FichierDisque, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
 import { Erreur } from "./composants";
 import { formaterAvance, lireInstant } from "./format";
 import { appeler, type ConstatDate, type Preuve } from "./service";
@@ -210,6 +210,13 @@ function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
         <>
           {type_date === "creation" ? "Fichier créé" : "Fichier modifié"}
           <FichierDisque donnees={d} />
+        </>
+      );
+    case "changement_fichier":
+      return (
+        <>
+          <ChangementFichier type={type_date} donnees={d} />
+          <small>{texte(d.dossier) || "Dossier disparu"}</small>
         </>
       );
     case "echange_web":

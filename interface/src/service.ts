@@ -92,6 +92,7 @@ export type TypeConstat =
   | "adresse_externe"
   | "zone_executable"
   | "journal_windows"
+  | "changement_fichier"
   | TypeReseau;
 
 export interface Analyse {

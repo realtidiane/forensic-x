@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fabrique dans DOSSIER poste-windows.dd : un petit volume NTFS qui range deux journaux publics là
 # où Windows les garde. Il faut ntfs-3g, sudo et DOSSIER/journaux.zip, téléchargé par
-# moteurs/hayabusa/tests/journaux_publics.sh.
+# moteurs/hayabusa/tests/journaux_publics.sh. Le volume reçoit aussi un journal des changements fictif :
+# un fichier Secret.zip créé, renommé puis effacé.
 set -euo pipefail
 dossier=${1:?Usage : disque_windows.sh DOSSIER}
 [ ! -f "$dossier/poste-windows.dd" ] || exit 0
@@ -19,5 +20,36 @@ $admin mkdir -p "$logs" "$t/volume/Users/Awa/Documents"
 $admin cp "$t/journaux/DE_RDP_Tunneling_4624.evtx" "$logs/Security.evtx"
 $admin cp "$t/journaux/DE_1102_security_log_cleared.evtx" "$logs/Microsoft-Windows-Essai%4Operational.evtx"
 echo "Exemple" | $admin tee "$t/volume/Users/Awa/Documents/lettre.txt" >/dev/null
+numero=$(stat -c %i "$t/volume/Users/Awa/Documents")
 $admin umount "$t/volume"
+# Linux ne tient pas ce journal et refuse d'en créer un. Il s'écrit donc à côté d'un fichier système
+# dont le nom a la même longueur, puis ce fichier prend le nom attendu.
+$admin ntfs-3g -o streams_interface=windows,show_sys_files "$t/disque" "$t/volume"
+python3 -I - "$numero" <<'FIN' | $admin tee "$t/volume/\$Extend/\$Reparse:\$J" >/dev/null
+import struct, sys
+
+parent, fin, heure = int(sys.argv[1]) | 1 << 48, 0x80000000, 1600482824
+journal = b""
+for apres, raisons, nom in (
+    (0, 0x100, "Secret.zip"), (1, 0x102 | fin, "Secret.zip"), (9, 0x1000, "Secret.zip"),
+    (9, 0x2000 | fin, "été.zip"), (60, 0x200 | fin, "été.zip"),
+):
+    lettres = nom.encode("utf-16-le")
+    taille = (60 + len(lettres) + 7) // 8 * 8
+    journal += struct.pack(
+        "<IHHQQQQIIIIHH", taille, 2, 0, 900 | 3 << 48, parent, len(journal),
+        (heure + apres + 11_644_473_600) * 10**7, raisons, 0, 0, 32, len(lettres), 60,
+    ) + lettres.ljust(taille - 60, b"\0")
+sys.stdout.buffer.write(journal.ljust(4096, b"\0"))
+FIN
+$admin umount "$t/volume"
+python3 -I - "$t/disque" <<'FIN'
+import pathlib, sys
+
+disque = pathlib.Path(sys.argv[1])
+ancien, nouveau = ("$Reparse".encode("utf-16-le"), "$UsnJrnl".encode("utf-16-le"))
+contenu = disque.read_bytes()
+assert contenu.count(ancien) == 2
+disque.write_bytes(contenu.replace(ancien, nouveau))
+FIN
 mv "$t/disque" "$dossier/poste-windows.dd"

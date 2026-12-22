@@ -14,6 +14,10 @@ l'analyse : prévoir sa taille en place libre.
   image rend toujours la même archive. Un journal effacé n'est pas sorti.
 - Un fichier effacé est visible tant que son entrée existe. Si l'entrée a resservi, sa taille et
   ses dates sont celles d'un autre fichier : le constat le dit.
+- Le journal des changements de Windows (`$UsnJrnl`) donne le nom et l'heure des fichiers créés,
+  renommés ou effacés, même disparus depuis. Windows n'en garde que la partie la plus récente :
+  l'absence d'un fichier ne prouve rien. Le dossier est vide (`null`) s'il a disparu ou si son
+  numéro a resservi ; sinon c'est son chemin actuel.
 - Un vrai fichier dont le nom finit par « (deleted) » paraît effacé : The Sleuth Kit écrit les deux
   de la même façon.
 - Un volume FAT ou exFAT garde l'heure de l'ordinateur sans son fuseau. Ses dates sont rendues

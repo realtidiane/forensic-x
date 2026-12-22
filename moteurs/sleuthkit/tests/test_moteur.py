@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from moteur_sleuthkit import journaux, moteur
+from moteur_sleuthkit import changements, journaux, moteur
 from moteur_sleuthkit.echange import Dossiers, parcourir
 
 IDENTIFIANT = str(uuid.uuid4())
@@ -52,7 +52,7 @@ def d(tmp_path):
 def analyser(d, tmp_path):
     outils = tmp_path / "outils"
     outils.mkdir()
-    for nom in ("mmls", "fsstat", "fls", "icat"):
+    for nom in ("mmls", "fsstat", "fls", "icat", "usnjls"):
         (outils / nom).write_text(FAUX)
         (outils / nom).chmod(0o755)
 
@@ -315,3 +315,69 @@ def test_archive_des_journaux_reproductible(tmp_path):
         archives.append((bruts / journaux.ARCHIVE).read_bytes())
     assert archives[0] == archives[1]
     assert [c["donnees"]["nom"] for c in trouve.constats] == ["volume-0/a.evtx", "volume-0/a_.evtx"]
+
+
+def changement(raisons, nom, entree="80-2", parent="5-5", date="1600482824.5000", attributs=32):
+    return f"2.0|80|{entree}|{parent}|1|{date}|{raisons}|0|0|{attributs}|{nom}\n"
+
+
+def test_journal_des_changements(analyser):
+    ferme = changements.FERMETURE
+    lignes = [
+        changement(0x100, "vol.zip"),
+        changement(0x102, "vol.zip"),
+        changement(0x102 | ferme, "vol.zip"),
+        changement(0x1000, "vol.zip"),
+        changement(0x2000, "a|b.zip", parent="40-1"),
+        changement(0x2000 | ferme, "a|b.zip", parent="40-1"),
+        changement(0x200 | ferme, "a|b.zip", parent="99-1", date="1600482825.0"),
+        "ligne coupée|1\n",
+    ]
+    etat, constats = analyser({
+        "fsstat-0": NTFS, "usnjls-0": "".join(lignes),
+        "fls-0": ligne("/Users", "40-144-1", "d/drwxrwxrwx")
+        + ligne(changements.JOURNAL, "38-128-3"),
+    })  # fmt: skip
+    assert etat["etat"] == "terminee" and "notés par Windows : 3." in etat["message"]
+    cree, renomme, efface = [c for c in constats if c["type"] == "changement_fichier"]
+    assert cree["type_date"] == "creation" and cree["date"] == "2020-09-19T02:33:44.000005+00:00"
+    assert cree["donnees"]["nom"] == "vol.zip" and cree["donnees"]["dossier"] == "/"
+    assert cree["sources"] == [{"fichier": "bruts/changements-0.txt", "ligne": 0}]
+    assert renomme["type_date"] == "renommage" and [s["ligne"] for s in renomme["sources"]] == [
+        3,
+        4,
+    ]
+    assert renomme["donnees"]["ancien_nom"] == "vol.zip"
+    assert renomme["donnees"]["nom"] == "a|b.zip" and renomme["donnees"]["dossier"] == "/Users"
+    assert renomme["donnees"]["ancien_dossier"] == "/"
+    assert efface["type_date"] == "effacement" and efface["donnees"]["dossier"] is None
+
+
+def test_journal_des_changements_abime(analyser):
+    etat, _ = analyser({
+        "fsstat-0": NTFS, "usnjls-0": changement(0x100, "a"), "usnjls-0.code": "1",
+        "fls-0": ligne(changements.JOURNAL, "38-128-3"),
+    })  # fmt: skip
+    assert etat["etat"] == "partielle" and "journal des changements" in etat["message"]
+
+
+def test_dossier_dont_le_numero_a_resservi(analyser):
+    lignes = [
+        changement(0x100, "ancien.txt", entree="80-1", parent="40-1"),
+        changement(0x200, "temporaire", entree="41-7", parent="5-5", attributs=16),
+        changement(0x100, "nouveau.txt", entree="81-1", parent="40-2"),
+        changement(0x100, "perdu.txt", entree="82-1", parent="41-7"),
+    ]
+    _, constats = analyser({
+        "fsstat-0": NTFS, "usnjls-0": "".join(lignes),
+        "fls-0": ligne("/Users", "40-144-1", "d/drwxrwxrwx")
+        + ligne("/Autre", "41-144-1", "d/drwxrwxrwx")
+        + ligne(changements.JOURNAL, "38-128-3"),
+    })  # fmt: skip
+    dossiers = {
+        c["donnees"]["nom"]: c["donnees"]["dossier"]
+        for c in constats if c["type"] == "changement_fichier"
+    }  # fmt: skip
+    assert dossiers == {
+        "ancien.txt": None, "temporaire": "/", "nouveau.txt": "/Users", "perdu.txt": None,
+    }  # fmt: skip

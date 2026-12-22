@@ -62,6 +62,19 @@ for nom, origine in attendus.items():
     assert extraits.read(nom) == publics.read(membre), nom
 print("Journaux Windows extraits, identiques à ceux déposés sur le disque.")
 FIN
+python3 -I - "$poste/constats.jsonl" <<'FIN'
+import json, sys
+lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+lus = [(c["type_date"], c["date"][11:19], c["donnees"]["ancien_nom"], c["donnees"]["nom"],
+        c["donnees"]["dossier"]) for c in lus if c["type"] == "changement_fichier"]
+ici = "/Users/Awa/Documents"
+assert lus == [
+    ("creation", "02:33:44", None, "Secret.zip", ici),
+    ("renommage", "02:33:53", "Secret.zip", "été.zip", ici),
+    ("effacement", "02:34:44", None, "été.zip", ici),
+], lus
+print("Journal des changements lu : un fichier créé, renommé, effacé.")
+FIN
 [ "$(sha256sum "$T"/copies/*)" = "$avant" ]
 echo "Images inchangées."
 [ "$(docker exec $NOM ls /sys/class/net)" = lo ]

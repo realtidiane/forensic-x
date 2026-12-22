@@ -123,6 +123,7 @@ const vues: [TypeConstat, string][] = [
   ["systeme", "Système"],
   ["fichier_disque", "Fichiers du disque"],
   ["modification_fichier", "Modifications"],
+  ["changement_fichier", "Changements notés"],
   ["partition", "Partitions"],
   ["journal_windows", "Journaux Windows"],
   ["machine", "Machines"],
@@ -430,6 +431,11 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Modifié", (c) => <DateFichier valeur={c.donnees.modifie_le} nom={c.donnees.nom_modifie_le} />],
     ["Lu", (c) => instant(c.donnees.lu_le)],
   ],
+  changement_fichier: [
+    ["Date", (c) => instant(c.date)],
+    ["Changement", (c) => <ChangementFichier type={c.type_date} donnees={c.donnees} />],
+    ["Dossier", (c) => <code>{texte(c.donnees.dossier) || "Dossier disparu"}</code>],
+  ],
   journal_windows: [
     [
       "Journal",
@@ -643,6 +649,26 @@ export const FichierDisque = ({ donnees: d }: { donnees: Constat["donnees"] }) =
   </>
 );
 
+const changements: Record<string, string> = {
+  creation: "créé",
+  effacement: "effacé",
+  renommage: "renommé",
+};
+
+/** Une ligne du journal que Windows tient sur chaque volume, valable même si le fichier a disparu. */
+export const ChangementFichier = ({ type, donnees: d }: { type: string | null; donnees: Constat["donnees"] }) => (
+  <>
+    {d.nature === "dossier" ? "Dossier" : "Fichier"} {changements[texte(type)] ?? texte(type)}
+    <code>
+      {d.ancien_nom && `${texte(d.ancien_nom)} devient `}
+      {texte(d.nom)}
+    </code>
+    {d.ancien_nom && d.ancien_dossier !== d.dossier && (
+      <small>Venu de {texte(d.ancien_dossier) || "un dossier disparu"}</small>
+    )}
+  </>
+);
+
 /** Sous NTFS, le nom du fichier a ses propres dates, plus difficiles à falsifier. */
 const DateFichier = ({ valeur, nom }: { valeur: unknown; nom: unknown }) => (
   <>
@@ -690,6 +716,8 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
           " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
         {type === "fichier_disque" &&
           " Un fichier effacé reste visible tant que sa place n'a pas resservi."}
+        {type === "changement_fichier" &&
+          " Créations, renommages et effacements que Windows a notés, même pour des fichiers disparus. Il ne garde que les plus récents. Le chemin est celui que le dossier porte aujourd'hui."}
         {type === "zone_executable" &&
           " De la mémoire à la fois modifiable et exécutable, hors de tout fichier. Un code injecté y ressemble, mais des programmes légitimes en créent aussi : c'est un indice à vérifier."}
         {type === "machine" &&

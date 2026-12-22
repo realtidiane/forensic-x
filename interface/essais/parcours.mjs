@@ -386,6 +386,9 @@ try {
     await fatou.getByRole("button", { name: "Journaux Windows (2)" }).click();
     await fatou.getByText("/Windows/System32/winevt/Logs/Security.evtx").waitFor();
     await photo(fatou, "poste-journaux", false);
+    await fatou.getByRole("button", { name: "Changements notés (3)" }).click();
+    await fatou.getByText("Secret.zip devient").waitFor();
+    await photo(fatou, "poste-changements", false);
     await fatou.getByRole("button", { name: "Analyser les journaux Windows" }).click();
     await motif(fatou, "Déposer et analyser", "Connexions au poste");
     await fatou.getByText("Leurs deux analyses sont demandées.").waitFor();
