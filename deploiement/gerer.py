@@ -37,7 +37,7 @@ def completer(dossiers: dict[str, Path]) -> None:
     """Crée ce qui manque, sans jamais remplacer un dossier ni un mot de passe."""
     echanges = [
         dossiers["FORENSICX_ANALYSES"] / moteur / d
-        for moteur in ("volatility", "hayabusa", "plaso", "zeek", "suricata")
+        for moteur in ("volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit")
         for d in ("demandes", "resultats")
     ]
     for dossier in (PRIVE, *dossiers.values(), *echanges):

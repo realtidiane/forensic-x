@@ -34,6 +34,8 @@ const MEMOIRE = process.env.FORENSICX_ESSAI_MEMOIRE === "oui";
 const JOURNAUX = process.env.FORENSICX_ESSAI_JOURNAUX;
 // Capture d'une injection SQL, publiée par le projet Zeek pour ses tests.
 const RESEAU = process.env.FORENSICX_ESSAI_RESEAU;
+// FORENSICX_ESSAI_DISQUE : l'image publique 7-ntfs-undel.dd.
+const DISQUE = process.env.FORENSICX_ESSAI_DISQUE;
 const debut = Date.now();
 const etape = (nom) => console.log(`${((Date.now() - debut) / 1000).toFixed(1)} s : ${nom}`);
 
@@ -309,6 +311,40 @@ try {
     await tableau.getByText("UNION+SELECT").first().waitFor();
     await tableau.getByText(/^Alerte/).first().waitFor();
     await photo(fatou, "reseau-chronologie", false);
+  }
+
+  if (DISQUE) {
+    if (JOURNAUX || RESEAU) await moussa.getByRole("link", { name: reference }).click();
+    await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
+    await remplir("", DISQUE);
+    await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
+    await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
+    await fatou.setViewportSize({ width: 1280, height: 900 });
+    await fatou.reload();
+    const preuve = fatou.getByRole("region", { name: "7-ntfs-undel.dd" });
+    await preuve.getByRole("button", { name: "Créer une copie de travail" }).click();
+    await motif(fatou, "Créer la copie", "Fichiers effacés");
+    await preuve.getByRole("button", { name: "Lister les fichiers" }).click();
+    await motif(fatou, "Lancer l'analyse", "Fichiers effacés");
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await fatou.getByRole("listitem").filter({ hasText: "The Sleuth Kit" })
+      .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
+    etape("disque analysé");
+    await fatou.getByRole("button", { name: "Fichiers du disque (35)" }).waitFor();
+    await fatou.getByLabel("Chercher").fill("mult1");
+    await fatou.getByText("/mult1.dat:ADS").waitFor();
+    await fatou.getByText("Effacé", { exact: true }).first().waitFor();
+    await photo(fatou, "disque-fichiers", false);
+    await fatou.getByLabel("Chercher").fill("");
+    await fatou.getByRole("button", { name: "Partitions (1)" }).click();
+    await fatou.getByText("NTFS_DEL").waitFor();
+    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    await fatou.getByLabel("Du").fill("29/02/2004 20:00");
+    await fatou.getByLabel("au", { exact: true }).fill("29/02/2004");
+    const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
+    await tableau.getByText("Fichier créé").first().waitFor();
+    await tableau.getByText("Fichier modifié").first().waitFor();
+    await photo(fatou, "disque-chronologie", false);
   }
 
   await moussa.getByRole("link", { name: "Contrôler le registre" }).click();

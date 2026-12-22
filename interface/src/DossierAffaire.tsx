@@ -47,6 +47,12 @@ const analysesPossibles = {
     consequence:
       "Suricata compare la capture à des règles connues. Un échange chiffré ou une attaque récente peut lui échapper.",
   },
+  sleuthkit: {
+    bouton: "Lister les fichiers",
+    question: "Lister les fichiers du disque ?",
+    consequence:
+      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il n'ouvre et n'extrait aucun fichier.",
+  },
   zeek: {
     bouton: "Décrire les échanges",
     question: "Décrire tous les échanges de la capture réseau ?",
@@ -277,7 +283,12 @@ function FichePreuve(props: {
     ? ["hayabusa", "plaso"]
     : /\.(pcap|pcapng|cap)$/i.test(p.nom)
       ? ["suricata", "zeek"]
-      : ["volatility"];
+      : /\.(dd|img|e01)$/i.test(p.nom)
+        ? ["sleuthkit"]
+        : // .raw désigne aussi bien un disque qu'une mémoire : l'analyste choisit.
+          /\.raw$/i.test(p.nom)
+          ? ["volatility", "sleuthkit"]
+          : ["volatility"];
   const analyser = (copie: Copie, outil: Outil) =>
     props.demander({
       ...analysesPossibles[outil],

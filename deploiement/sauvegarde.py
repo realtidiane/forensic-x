@@ -219,7 +219,7 @@ def restaurer(a: argparse.Namespace) -> int:
 
     copier_resultats(support / "analyses", Path(e["FORENSICX_ANALYSES"]))
 
-    outils = ("volatility", "hayabusa", "plaso", "zeek", "suricata")
+    outils = ("volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit")
     moteurs = tuple(f"moteur-{outil}" for outil in outils)
     docker("compose", "stop", "registre", "comptes", "noyau", *moteurs)
     # Une sauvegarde de la phase 1 n'a pas de base du noyau : elle reste vide.

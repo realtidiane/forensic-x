@@ -53,7 +53,7 @@ MACHINES_MAX = 1000
 Motif = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 Recherche = Annotated[str, StringConstraints(max_length=200)]
 Filtre = Annotated[str, StringConstraints(max_length=2000)] | None
-Outil = Literal["volatility", "hayabusa", "plaso", "zeek", "suricata"]
+Outil = Literal["volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit"]
 
 
 def _page(recherche: str, page: int) -> dict:

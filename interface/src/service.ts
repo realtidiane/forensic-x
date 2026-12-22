@@ -81,6 +81,9 @@ export type TypeConstat =
   | "systeme"
   | "alerte"
   | "evenement"
+  | "partition"
+  | "fichier_disque"
+  | "modification_fichier"
   | TypeReseau;
 
 export interface Analyse {
