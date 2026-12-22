@@ -40,6 +40,10 @@ export interface Preuve {
   autorisation: string;
   conserver_jusqu_au: string;
   deposee_le: string;
+  /** La preuve dont celle-ci a été extraite. */
+  origine_id: string | null;
+  /** Avance déclarée de l'horloge de la machine, en secondes. Négative : elle retarde. */
+  avance_s: number;
 }
 
 export interface Copie {
@@ -87,6 +91,8 @@ export type TypeConstat =
   | "machine"
   | "adresse_externe"
   | "zone_executable"
+  | "journal_windows"
+  | "changement_fichier"
   | TypeReseau;
 
 export interface Analyse {
@@ -118,7 +124,9 @@ export interface ConstatDate extends Constat {
   preuve_id: string;
   outil: string;
   type: TypeConstat;
+  /** Tient compte de l'horloge déclarée pour la preuve. */
   date: string;
+  date_origine: string;
 }
 
 export interface ResumeAlertes {

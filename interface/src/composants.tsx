@@ -1,4 +1,4 @@
-import { type InputHTMLAttributes, useEffect, useId, useRef } from "react";
+import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from "react";
 
 export function valeurs(formulaire: HTMLFormElement): Record<string, string> {
   return Object.fromEntries(
@@ -57,27 +57,44 @@ export interface DemandeMotif {
   bouton: string;
   /** « Annuler » par défaut, à remplacer quand l'action est elle-même une annulation. */
   refus?: string;
-  suite: (motif: string) => void;
+  /** Champs propres à cette action, placés avant le motif. */
+  champs?: ReactNode;
+  /** Dit pourquoi la saisie ne convient pas, ou rien si elle convient. */
+  verifier?: (saisie: Record<string, string>) => string | undefined;
+  suite: (motif: string, saisie: Record<string, string>) => void;
 }
 
 /** Le motif est inscrit au journal : aucune de ces actions ne part sans lui. */
 export function DialogueMotif({ demande, fermer }: { demande: DemandeMotif; fermer: () => void }) {
   const boite = useRef<HTMLDialogElement>(null);
+  const [erreur, setErreur] = useState<string>();
   useEffect(() => boite.current?.showModal(), []);
   return (
     <dialog ref={boite} onClose={fermer} aria-labelledby="motif-question">
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          const motif = valeurs(e.currentTarget).motif?.trim();
+          const saisie = valeurs(e.currentTarget);
+          const motif = saisie.motif?.trim();
           if (!motif) return;
+          const refus = demande.verifier?.(saisie);
+          setErreur(refus);
+          if (refus) return;
           boite.current?.close();
-          demande.suite(motif);
+          demande.suite(motif, saisie);
         }}
       >
         <h2 id="motif-question">{demande.question}</h2>
         <p className="aide">{demande.consequence}</p>
-        <Champ nom="motif" libelle="Motif" pattern=".*\S.*" maxLength={2000} autoFocus />
+        {demande.champs}
+        <Champ
+          nom="motif"
+          libelle="Motif"
+          pattern=".*\S.*"
+          maxLength={2000}
+          autoFocus={!demande.champs}
+        />
+        <Erreur message={erreur} />
         <div className="boutons">
           <button>{demande.bouton}</button>
           <button type="button" className="discret" onClick={() => boite.current?.close()}>

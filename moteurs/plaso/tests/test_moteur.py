@@ -10,6 +10,7 @@ import pytest
 
 from moteur_plaso import echange, psort
 from moteur_plaso.echange import Dossiers, parcourir
+from moteur_plaso.journaux import rendre_visible
 from moteur_plaso.moteur import Plaso
 
 IDENTIFIANT = str(uuid.uuid4())
@@ -217,3 +218,20 @@ def test_outil_bloque_est_arrete(tmp_path, monkeypatch):
     script.write_text(f"#!/bin/sh\n{sys.executable} -c 'import time; time.sleep(60)' &\nwait\n")
     script.chmod(0o755)
     assert echange.lancer("bloque", script, [], tmp_path)["code"] is None
+
+
+def test_dossiers_que_l_archive_ne_declare_pas(tmp_path):
+    copie, travail = tmp_path / "logs.zip", tmp_path / "travail"
+    travail.mkdir()
+    with zipfile.ZipFile(copie, "w") as z:
+        for nom in ("racine.evtx", "a/b/Security.evtx", "c/", "c/System.evtx"):
+            z.writestr(nom, nom)
+    avant = copie.read_bytes()
+    lue = rendre_visible(copie, travail)
+    assert copie.read_bytes() == avant and lue.parent == travail
+    with zipfile.ZipFile(lue) as z:
+        assert sorted(z.namelist()) == [
+            "a/", "a/b/", "a/b/Security.evtx", "c/", "c/System.evtx", "racine.evtx",
+        ]  # fmt: skip
+        assert z.read("a/b/Security.evtx") == b"a/b/Security.evtx"
+    assert rendre_visible(lue, travail) == lue

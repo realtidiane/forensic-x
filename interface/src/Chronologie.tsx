@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, Echange, Evenement, FichierDisque, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
+import { adresse, ChangementFichier, Echange, Evenement, FichierDisque, gravite, instant, nommerOutil, outils, Pages, texte } from "./Analyses";
 import { Erreur } from "./composants";
-import { lireInstant } from "./format";
+import { formaterAvance, lireInstant } from "./format";
 import { appeler, type ConstatDate, type Preuve } from "./service";
 
 interface Reponse {
@@ -19,6 +19,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   const [vue, setVue] = useState<Reponse>();
   const [erreur, setErreur] = useState<string>();
   const noms = new Map(preuves.map((p) => [p.id, p.nom]));
+  const decalees = preuves.filter((p) => p.avance_s !== 0);
   const debut = lireInstant(filtres.debut);
   const fin = lireInstant(filtres.fin, true);
   const fausses = (["debut", "fin"] as const).filter(
@@ -110,6 +111,13 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
             Du {instant(vue.premier)} au {instant(vue.dernier)}. Ces dates viennent
             des machines analysées : leur horloge a pu être fausse ou modifiée.
           </p>
+          {decalees.length > 0 && (
+            <p className="aide">
+              Dates corrigées d'après l'horloge déclarée :{" "}
+              {decalees.map((p) => `${p.nom} (${formaterAvance(p.avance_s)})`).join(", ")}. L'heure
+              d'origine reste indiquée sous chaque date corrigée.
+            </p>
+          )}
           <div className="defilement" tabIndex={0} role="region" aria-label="Tableau chronologique">
             <table>
               <thead>
@@ -122,7 +130,12 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
               <tbody>
                 {vue.constats.map((c) => (
                   <tr key={`${c.analyse_id}-${c.numero}`}>
-                    <td>{instant(c.date)}</td>
+                    <td>
+                      {instant(c.date)}
+                      {c.date !== c.date_origine && (
+                        <small>Heure d'origine : {instant(c.date_origine)}</small>
+                      )}
+                    </td>
                     <td>{decrire(c)}</td>
                     <td>
                       {noms.get(c.preuve_id)}
@@ -197,6 +210,13 @@ function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
         <>
           {type_date === "creation" ? "Fichier créé" : "Fichier modifié"}
           <FichierDisque donnees={d} />
+        </>
+      );
+    case "changement_fichier":
+      return (
+        <>
+          <ChangementFichier type={type_date} donnees={d} />
+          <small>{texte(d.dossier) || "Dossier disparu"}</small>
         </>
       );
     case "echange_web":

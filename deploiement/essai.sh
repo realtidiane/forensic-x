@@ -3,7 +3,7 @@
 # dans un navigateur. Playwright doit être disponible, ou PLAYWRIGHT_IMAGE nommer son image.
 # IMAGE_PUBLIQUE : dossier rempli par moteurs/volatility/tests/image_publique.sh et
 # moteurs/hayabusa/tests/journaux_publics.sh, moteurs/zeek/tests/captures_publiques.sh et
-# moteurs/sleuthkit/tests/images_publiques.sh, pour analyser une vraie capture mémoire et de vrais
+# moteurs/sleuthkit/tests/{images_publiques,disque_windows}.sh, pour analyser une vraie capture mémoire et de vrais
 # journaux. Sinon, une fausse capture doit être refusée avec une explication.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -21,7 +21,8 @@ if [ -n "${IMAGE_PUBLIQUE:-}" ]; then
     export FORENSICX_ESSAI_FICHIER="$IMAGE_PUBLIQUE/memoire.dmp" FORENSICX_ESSAI_MEMOIRE=oui \
         FORENSICX_ESSAI_JOURNAUX="$IMAGE_PUBLIQUE/journaux.zip" \
         FORENSICX_ESSAI_RESEAU="$IMAGE_PUBLIQUE/cooper-grill-dvwa.pcapng" \
-        FORENSICX_ESSAI_DISQUE="$IMAGE_PUBLIQUE/7-ntfs-undel.dd"
+        FORENSICX_ESSAI_DISQUE="$IMAGE_PUBLIQUE/7-ntfs-undel.dd" \
+        FORENSICX_ESSAI_POSTE="$IMAGE_PUBLIQUE/poste-windows.dd"
 fi
 $docker compose up -d --build --wait --quiet-pull
 
@@ -79,7 +80,7 @@ fi
 
 # Ce qui ne doit pas être joignable depuis la passerelle.
 for chemin in /admin/ /realms/master/ /realms/forensicx/account/ /metrics /health/ready \
-    /interne/analyses/0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11/fin; do
+    /interne/analyses/0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11/{fin,extrait}; do
     code=$(curl -sk -o /dev/null -w '%{http_code}' "https://localhost:8443$chemin")
     [ "$code" = 404 ] || { echo "$chemin répond $code au lieu de 404" >&2; exit 1; }
 done

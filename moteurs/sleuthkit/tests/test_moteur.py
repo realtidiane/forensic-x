@@ -6,7 +6,7 @@ import zipfile
 
 import pytest
 
-from moteur_sleuthkit import moteur
+from moteur_sleuthkit import changements, journaux, moteur
 from moteur_sleuthkit.echange import Dossiers, parcourir
 
 IDENTIFIANT = str(uuid.uuid4())
@@ -52,7 +52,7 @@ def d(tmp_path):
 def analyser(d, tmp_path):
     outils = tmp_path / "outils"
     outils.mkdir()
-    for nom in ("mmls", "fsstat", "fls"):
+    for nom in ("mmls", "fsstat", "fls", "icat", "usnjls"):
         (outils / nom).write_text(FAUX)
         (outils / nom).chmod(0o755)
 
@@ -73,6 +73,9 @@ def analyser(d, tmp_path):
         )
 
     return _analyser
+
+
+LOGS = "/Windows/System32/winevt/Logs"
 
 
 def fichiers(analyser, *lignes):
@@ -253,3 +256,128 @@ def test_image_en_plusieurs_morceaux(analyser, d, monkeypatch):
 def test_archive_refusee(analyser, contenu, message):
     etat, _ = analyser({"fsstat-0": NTFS, "fls-0": ligne("/a")}, contenu)
     assert etat["etat"] == "echouee" and message in etat["message"]
+
+
+def test_journaux_windows_extraits(analyser, d):
+    sorties = {
+        "mmls-0": TABLE, "fsstat-63": FAT, "fls-63": ligne(f"{LOGS}/Copie.evtx"),
+        "fsstat-52416": NTFS, "icat-52416": "ElfFile",
+        "fls-52416": ligne(f"{LOGS}/Security.evtx", "30-128-3")
+        + ligne("/windows/system32/WINEVT/logs/A*b.EVTX", "31-128-1")
+        + ligne(f"{LOGS}/efface.evtx (deleted)", "32-128-1")
+        + ligne(f"{LOGS}/a.evtx:b.evtx", "33-128-5")
+        + ligne(f"{LOGS}/sous/a.evtx", "34-128-1") + ligne("/Users/a.evtx", "35-128-1"),
+    }  # fmt: skip
+    etat, constats = analyser(sorties, DISQUE)
+    assert etat["etat"] == "terminee" and "Journaux Windows extraits : 2." in etat["message"]
+    a, b = [c for c in constats if c["type"] == "journal_windows"]
+    assert a["donnees"]["chemin"] == f"{LOGS}/Security.evtx"
+    assert a["donnees"]["nom"] == "volume-52416/Security.evtx"
+    assert a["donnees"]["sha256"] == hashlib.sha256(b"ElfFile").hexdigest()
+    assert a["sources"] == [{"fichier": "bruts/fichiers-52416.body", "ligne": 0}]
+    assert b["donnees"]["nom"] == "volume-52416/A_b.EVTX"
+    resultat = d.resultats / IDENTIFIANT
+    archive = resultat / "bruts" / journaux.ARCHIVE
+    with zipfile.ZipFile(archive) as z:
+        assert z.namelist() == [a["donnees"]["nom"], b["donnees"]["nom"]]
+        assert z.read(b["donnees"]["nom"]) == b"ElfFile"
+    manifeste = json.loads((resultat / "manifeste.json").read_text())
+    empreinte = hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert manifeste["sha256_sorties"][manifeste["archive_des_journaux"]] == empreinte
+    assert ["icat", "-o", "52416"] in [c["arguments"][:3] for c in manifeste["commandes"]]
+    assert not (resultat / "travail").exists()
+
+
+def test_journal_illisible(analyser, d):
+    etat, constats = analyser({"fsstat-0": NTFS, "fls-0": ligne(f"{LOGS}/Security.evtx")})
+    assert etat["etat"] == "partielle" and "illisibles ou trop gros : 1." in etat["message"]
+    assert not [c for c in constats if c["type"] == "journal_windows"]
+    assert not (d.resultats / IDENTIFIANT / "bruts" / journaux.ARCHIVE).exists()
+
+
+def test_archive_des_journaux_reproductible(tmp_path):
+    """La plateforme reconnaît ainsi une archive déjà versée à l'affaire."""
+    constat = {
+        "type": "fichier_disque", "sources": [],
+        "donnees": {"chemin": f"{LOGS}/a.evtx", "nature": "fichier", "efface": False,
+                    "octets": 3, "entree": "30-128-1", "partition": 0},
+    }  # fmt: skip
+
+    def copier(entree, debut, cible):
+        cible.write_bytes(b"abc")
+        return True
+
+    archives = []
+    for essai in ("a", "b"):
+        bruts = tmp_path / essai
+        bruts.mkdir()
+        trouve = journaux.extraire([constat, constat], copier, bruts, tmp_path / f"{essai}-travail")
+        archives.append((bruts / journaux.ARCHIVE).read_bytes())
+    assert archives[0] == archives[1]
+    assert [c["donnees"]["nom"] for c in trouve.constats] == ["volume-0/a.evtx", "volume-0/a_.evtx"]
+
+
+def changement(raisons, nom, entree="80-2", parent="5-5", date="1600482824.5000", attributs=32):
+    return f"2.0|80|{entree}|{parent}|1|{date}|{raisons}|0|0|{attributs}|{nom}\n"
+
+
+def test_journal_des_changements(analyser):
+    ferme = changements.FERMETURE
+    lignes = [
+        changement(0x100, "vol.zip"),
+        changement(0x102, "vol.zip"),
+        changement(0x102 | ferme, "vol.zip"),
+        changement(0x1000, "vol.zip"),
+        changement(0x2000, "a|b.zip", parent="40-1"),
+        changement(0x2000 | ferme, "a|b.zip", parent="40-1"),
+        changement(0x200 | ferme, "a|b.zip", parent="99-1", date="1600482825.0"),
+        "ligne coupée|1\n",
+    ]
+    etat, constats = analyser({
+        "fsstat-0": NTFS, "usnjls-0": "".join(lignes),
+        "fls-0": ligne("/Users", "40-144-1", "d/drwxrwxrwx")
+        + ligne(changements.JOURNAL, "38-128-3"),
+    })  # fmt: skip
+    assert etat["etat"] == "terminee" and "notés par Windows : 3." in etat["message"]
+    cree, renomme, efface = [c for c in constats if c["type"] == "changement_fichier"]
+    assert cree["type_date"] == "creation" and cree["date"] == "2020-09-19T02:33:44.000005+00:00"
+    assert cree["donnees"]["nom"] == "vol.zip" and cree["donnees"]["dossier"] == "/"
+    assert cree["sources"] == [{"fichier": "bruts/changements-0.txt", "ligne": 0}]
+    assert renomme["type_date"] == "renommage" and [s["ligne"] for s in renomme["sources"]] == [
+        3,
+        4,
+    ]
+    assert renomme["donnees"]["ancien_nom"] == "vol.zip"
+    assert renomme["donnees"]["nom"] == "a|b.zip" and renomme["donnees"]["dossier"] == "/Users"
+    assert renomme["donnees"]["ancien_dossier"] == "/"
+    assert efface["type_date"] == "effacement" and efface["donnees"]["dossier"] is None
+
+
+def test_journal_des_changements_abime(analyser):
+    etat, _ = analyser({
+        "fsstat-0": NTFS, "usnjls-0": changement(0x100, "a"), "usnjls-0.code": "1",
+        "fls-0": ligne(changements.JOURNAL, "38-128-3"),
+    })  # fmt: skip
+    assert etat["etat"] == "partielle" and "journal des changements" in etat["message"]
+
+
+def test_dossier_dont_le_numero_a_resservi(analyser):
+    lignes = [
+        changement(0x100, "ancien.txt", entree="80-1", parent="40-1"),
+        changement(0x200, "temporaire", entree="41-7", parent="5-5", attributs=16),
+        changement(0x100, "nouveau.txt", entree="81-1", parent="40-2"),
+        changement(0x100, "perdu.txt", entree="82-1", parent="41-7"),
+    ]
+    _, constats = analyser({
+        "fsstat-0": NTFS, "usnjls-0": "".join(lignes),
+        "fls-0": ligne("/Users", "40-144-1", "d/drwxrwxrwx")
+        + ligne("/Autre", "41-144-1", "d/drwxrwxrwx")
+        + ligne(changements.JOURNAL, "38-128-3"),
+    })  # fmt: skip
+    dossiers = {
+        c["donnees"]["nom"]: c["donnees"]["dossier"]
+        for c in constats if c["type"] == "changement_fichier"
+    }  # fmt: skip
+    assert dossiers == {
+        "ancien.txt": None, "temporaire": "/", "nouveau.txt": "/Users", "perdu.txt": None,
+    }  # fmt: skip

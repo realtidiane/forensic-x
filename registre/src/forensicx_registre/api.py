@@ -85,6 +85,10 @@ class NouvelleReception(BaseModel):
     sha256: Texte | None = None
 
 
+class Horloge(Motif):
+    avance_s: int
+
+
 class DemandeAnalyse(Motif):
     analyse_id: UUID
     outil: Texte
@@ -316,6 +320,13 @@ class _FluxRequete:
         return morceau
 
 
+def taille_annoncee(request: Request) -> int:
+    try:
+        return int(request.headers["content-length"])
+    except (KeyError, ValueError):
+        raise HTTPException(411, "Taille du fichier requise.") from None
+
+
 @api.put("/receptions/{reception_id}/contenu", status_code=201)
 async def deposer(
     reception_id: UUID, request: Request, ctx: Ctx, p: Annotated[Personne, Depends(identite)]
@@ -326,10 +337,7 @@ async def deposer(
     attente = request.app.state.receptions.get(reception_id)
     if attente is None or attente.sujet != p.sujet or attente.expire < time.monotonic():
         raise HTTPException(404, "Réception inconnue ou expirée.")
-    try:
-        taille = int(request.headers["content-length"])
-    except (KeyError, ValueError):
-        raise HTTPException(411, "Taille du fichier requise.") from None
+    taille = taille_annoncee(request)
     del request.app.state.receptions[reception_id]
 
     def enregistrer() -> dict:
@@ -349,6 +357,15 @@ async def deposer(
 def verifier(preuve_id: UUID, conn: Conn, r: Reg, p: Gardien) -> None:
     exiger_membre(conn, r.affaire_de_preuve(preuve_id), p)
     r.verifier_preuve(preuve_id, acteur=p.acteur)
+
+
+@api.post("/preuves/{preuve_id}/horloge")
+def declarer_horloge(
+    preuve_id: UUID, corps: Horloge, ctx: Ctx, conn: Conn, r: Reg, p: Analyste
+) -> dict:
+    exiger_membre(conn, r.affaire_de_preuve(preuve_id), p)
+    r.declarer_avance(preuve_id, corps.avance_s, acteur=p.acteur, motif=corps.motif)
+    return {"avertissement": _sceller(ctx, conn)}
 
 
 @api.post("/preuves/{preuve_id}/copies", status_code=201)
@@ -391,14 +408,39 @@ def controler(ctx: Ctx, conn: Conn, r: Reg, _: Controleur, complet: bool = False
 interne = APIRouter(prefix="/interne")
 
 
-@interne.post("/analyses/{analyse_id}/fin", status_code=204)
-def conclure_analyse(
-    analyse_id: UUID, corps: FinAnalyse, ctx: Ctx, conn: Conn, r: Reg,
-    x_forensicx_secret: Annotated[str, Header()] = "",
-) -> None:  # fmt: skip
-    """L'analyste a pu se déconnecter : le noyau s'annonce avec un secret partagé."""
+def noyau(ctx: Ctx, x_forensicx_secret: Annotated[str, Header()] = "") -> None:
     if not hmac.compare_digest(x_forensicx_secret.encode(), ctx.secret_noyau.encode()):
         raise HTTPException(401, "Service inconnu.")
+
+
+@interne.put("/analyses/{analyse_id}/extrait", status_code=201, dependencies=[Depends(noyau)])
+async def deposer_extrait(
+    analyse_id: UUID, nature: Texte, motif: Texte, sha256: Sha256, request: Request, ctx: Ctx,
+    p: Annotated[Personne, Depends(identite)],
+) -> dict:  # fmt: skip
+    """Le noyau envoie ce qu'une analyse a sorti d'une preuve, à la demande d'un analyste.
+
+    Le secret du noyau est exigé en plus du jeton : personne ne peut présenter un autre fichier
+    comme extrait d'une preuve."""
+    exiger_role(p, Role.ANALYSTE)
+    taille = taille_annoncee(request)
+
+    def enregistrer() -> dict:
+        with ctx.pool.connection() as conn:
+            r = Registre(conn, ctx.coffre)
+            exiger_membre(conn, r.affaire_d_analyse(analyse_id), p)
+            identifiant = r.deposer_extrait(
+                analyse_id, _FluxRequete(request), nature=nature, remettant=p.nom,
+                acteur=p.acteur, motif=motif, sha256=sha256, taille=taille,
+            )  # fmt: skip
+            return {"id": identifiant, "avertissement": _sceller(ctx, conn)}
+
+    return await to_thread.run_sync(enregistrer, limiter=request.app.state.limite_depots)
+
+
+@interne.post("/analyses/{analyse_id}/fin", status_code=204, dependencies=[Depends(noyau)])
+def conclure_analyse(analyse_id: UUID, corps: FinAnalyse, ctx: Ctx, conn: Conn, r: Reg) -> None:
+    """L'analyste a pu se déconnecter : le noyau s'annonce avec un secret partagé."""
     r.conclure_analyse(
         analyse_id, acteur="noyau (service)", etat=corps.etat, version=corps.version,
         sha256=corps.sha256_manifeste,
