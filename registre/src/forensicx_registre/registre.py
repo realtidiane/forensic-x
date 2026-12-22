@@ -223,6 +223,9 @@ class Registre:
             if detruite_le:
                 raise ErreurRegistre("Cette copie de travail est déjà détruite.")
             chemin = Path(emplacement)
+            # L'emplacement vient de la base : il ne doit pas pouvoir désigner un autre fichier.
+            if chemin.parent.name != str(copie_id):
+                raise ErreurIntegrite("L'emplacement de cette copie a été modifié dans la base.")
             absente = not chemin.exists()
             chemin.unlink(missing_ok=True)
             if chemin.parent.exists():
@@ -239,14 +242,17 @@ class Registre:
 
     def controler(self, *, relire_originaux: bool = False) -> list[Anomalie]:
         """Compare le journal, les fiches et le coffre, sans rien modifier."""
-        anomalies = journal.verifier(self._conn)
-        attestees = {
-            e.preuve_id: e.details
-            for e in journal.parcourir(self._conn)
-            if e.action == "preuve_deposee"
-        }
-        with self._conn.cursor(row_factory=dict_row) as curseur:
-            fiches = {f["id"]: f for f in curseur.execute("SELECT * FROM registre.preuve")}
+        # Une seule vue de la base : un dépôt simultané ne doit pas passer pour une anomalie.
+        with self._conn.transaction():
+            self._conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            anomalies = journal.verifier(self._conn)
+            attestees = {
+                e.preuve_id: e.details
+                for e in journal.parcourir(self._conn)
+                if e.action == "preuve_deposee"
+            }
+            with self._conn.cursor(row_factory=dict_row) as curseur:
+                fiches = {f["id"]: f for f in curseur.execute("SELECT * FROM registre.preuve")}
         presents = self._coffre.identifiants()
 
         for identifiant in attestees.keys() - fiches.keys():
@@ -263,7 +269,8 @@ class Registre:
                     )
         for identifiant in (attestees.keys() | fiches.keys()) - presents:
             anomalies.append(Anomalie("original_absent", f"Original absent : {identifiant}"))
-        for identifiant in presents - (attestees.keys() | fiches.keys()):
+        recentes = {ligne[0] for ligne in self._conn.execute("SELECT id FROM registre.preuve")}
+        for identifiant in presents - (attestees.keys() | fiches.keys() | recentes):
             anomalies.append(Anomalie("original_orphelin", f"Original sans fiche : {identifiant}"))
         if relire_originaux:
             for identifiant in fiches.keys() & presents:

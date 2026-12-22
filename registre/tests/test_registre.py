@@ -3,6 +3,7 @@ import io
 import os
 import shutil
 import subprocess
+import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -106,6 +107,49 @@ def test_cycle_d_une_copie(registre, conn, tmp_path, affaire, deposer):
     with pytest.raises(ErreurRegistre, match="déjà détruite"):
         registre.detruire_copie(copie, acteur="analyste", motif="encore")
     registre.cloturer_affaire(affaire, acteur="gardien", motif="fin")
+
+
+def test_destruction_limitee_aux_copies(registre, admin, racine, tmp_path, deposer):
+    """Un emplacement modifié dans la base ne doit pas permettre de détruire un original."""
+    preuve = deposer()
+    copie = registre.creer_copie(preuve, tmp_path / "copies", acteur="analyste", motif="analyse")
+    original = racine / "originaux" / f"{preuve}.fxc"
+    admin.execute("UPDATE registre.copie_travail SET emplacement = %s", (str(original),))
+    with pytest.raises(ErreurIntegrite, match="modifié"):
+        registre.detruire_copie(copie, acteur="analyste", motif="fin")
+    assert original.exists()
+
+
+def test_controle_pendant_des_depots(registre, dsn, coffre, affaire, deposer):
+    """Des dépôts simultanés ne produisent pas de fausse anomalie de fiche ou de journal."""
+    deposer(b"premier")
+    fin = threading.Event()
+    erreurs = []
+
+    def ecrire():
+        with psycopg.connect(dsn, autocommit=True) as c:
+            autre, numero = Registre(c, coffre), 0
+            while not fin.is_set():
+                numero += 1
+                try:
+                    autre.deposer(
+                        affaire, io.BytesIO(b"n%d" % numero), Reception(**RECEPTION), acteur="g"
+                    )
+                except Exception as e:
+                    erreurs.append(e)
+                    return
+
+    fil = threading.Thread(target=ecrire)
+    fil.start()
+    try:
+        trouvees = set().union(*(codes(registre.controler()) for _ in range(40)))
+    finally:
+        fin.set()
+        fil.join()
+    assert not erreurs
+    # Un dépôt en cours d'inscription est au coffre avant d'être dans la base.
+    assert trouvees <= {"original_orphelin"}
+    assert registre.controler() == []
 
 
 def test_original_altere(registre, racine, tmp_path, affaire, deposer):
