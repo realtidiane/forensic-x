@@ -306,3 +306,84 @@ def test_export_inscrit_au_journal(comptes, dossier):
     assert len(exports) == 2 and exports[0]["details"] == {"sha256": "a" * 64}
     comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-anal", 204)
     comptes["anal"]("POST", chemin, 404, corps)
+
+
+def analyser(client, comptes, preuve, analyse="0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11"):
+    copie = comptes["anal"]("POST", f"/preuves/{preuve}/copies", 201, {"motif": "x"})["id"]
+    corps = {"analyse_id": analyse, "outil": "sleuthkit", "motif": "Lister"}
+    comptes["anal"]("POST", f"/copies/{copie}/analyses", 201, corps)
+    return analyse
+
+
+def finir(client, analyse):
+    fin = {"etat": "terminee", "version": "4.15.0", "sha256_manifeste": "a" * 64}
+    entetes = {"X-Forensicx-Secret": "secret-de-test"}
+    r = client.post(f"/interne/analyses/{analyse}/fin", json=fin, headers=entetes)
+    assert r.status_code == 204
+
+
+def extraire(client, compte, analyse, code, contenu=b"journaux", secret="secret-de-test", **champs):
+    r = client.put(
+        f"/interne/analyses/{analyse}/extrait",
+        params={"nature": "Journaux Windows", "motif": "Suite",
+                "sha256": hashlib.sha256(b"journaux").hexdigest()} | champs,
+        headers=compte.entetes | {"X-Forensicx-Secret": secret}, content=contenu,
+    )  # fmt: skip
+    assert r.status_code == code, r.text
+    return r.json()
+
+
+def test_extrait_relie_a_sa_preuve_d_origine(client, comptes, dossier):
+    origine = deposer(comptes["gard"], dossier)["id"]
+    analyse = analyser(client, comptes, origine)
+    assert "pas de résultat" in extraire(client, comptes["anal"], analyse, 400)["detail"]
+    finir(client, analyse)
+    extraire(client, comptes["anal"], analyse, 401, secret="faux")
+    extraire(client, comptes["gard"], analyse, 403)
+    extraire(client, comptes["anal"], analyse.replace("0b8f", "ffff"), 404)
+    extraire(client, comptes["anal"], analyse, 409, contenu=b"autre!!!")
+
+    extrait = extraire(client, comptes["anal"], analyse, 201)["id"]
+    assert "déjà déposé" in extraire(client, comptes["anal"], analyse, 400)["detail"]
+    fiche = comptes["anal"]("GET", f"/affaires/{dossier}", 200)
+    source, derivee = fiche["preuves"]
+    assert source["origine_id"] is None and derivee["id"] == extrait
+    assert derivee["origine_id"] == origine and derivee["nom"] == "extrait-poste-01.zip"
+    assert derivee["methode"] == "Extraction par sleuthkit 4.15.0"
+    assert derivee["autorisation"] == source["autorisation"]
+    journal = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)
+    (depot,) = [e for e in journal if e["preuve_id"] == extrait]
+    assert depot["details"]["origine_sha256"] == source["sha256"]
+    assert depot["details"]["analyse_id"] == analyse
+    assert comptes["gard"]("POST", "/controle?complet=true", 200) == []
+
+
+def test_horloge_declaree(client, comptes, dossier):
+    preuve = deposer(comptes["gard"], dossier)["id"]
+    analyse = analyser(client, comptes, preuve)
+    finir(client, analyse)
+    extrait = extraire(client, comptes["anal"], analyse, 201)["id"]
+    chemin, corps = f"/preuves/{preuve}/horloge", {"avance_s": 3600, "motif": "Comparée au réseau"}
+
+    def avances():
+        fiche = comptes["anal"]("GET", f"/affaires/{dossier}", 200)
+        return [p["avance_s"] for p in fiche["preuves"]]
+
+    comptes["gard"]("POST", chemin, 403, corps)
+    comptes["anal"]("POST", chemin, 422, corps | {"motif": " "})
+    comptes["anal"]("POST", chemin, 400, corps | {"avance_s": 10**12})
+    assert avances() == [0, 0]
+    assert comptes["anal"]("POST", chemin, 200, corps) == {"avertissement": None}
+    assert avances() == [3600, 3600]
+    comptes["anal"]("POST", chemin, 400, corps)
+    comptes["anal"]("POST", chemin.replace(preuve, extrait), 400, corps)
+    comptes["anal"]("POST", chemin, 200, corps | {"avance_s": -60})
+    assert avances() == [-60, -60]
+    journal = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)
+    declarees = [e["details"] for e in journal if e["action"] == "horloge_declaree"]
+    assert declarees == [
+        {"avance_s": 3600, "avance_precedente_s": 0},
+        {"avance_s": -60, "avance_precedente_s": 3600},
+    ]
+    comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-anal", 204)
+    comptes["anal"]("POST", chemin, 404, corps)

@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { FiltresAlertes, ReglesAlertes, type Tri, triVide } from "./Alertes";
 import { Empreinte, Erreur } from "./composants";
-import { formaterDate, formaterInstant, formaterTaille } from "./format";
+import { formaterAvance, formaterDate, formaterInstant, formaterTaille } from "./format";
 import { type Analyse, appeler, type Constat, type Preuve, type TypeConstat, type TypeReseau } from "./service";
 
 const etats: Record<Analyse["etat"], string> = {
@@ -55,9 +55,11 @@ export function Analyses(props: {
   preuves: Preuve[];
   erreur?: string;
   annuler?: (analyse: Analyse) => void;
+  analyserJournaux?: (analyse: Analyse) => void;
 }) {
   const [ouverte, setOuverte] = useState<string>();
   const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
+  const avances = new Map(props.preuves.map((p) => [p.id, p.avance_s]));
   const analyse = props.analyses.find((a) => a.id === ouverte);
 
   if (analyse)
@@ -65,6 +67,8 @@ export function Analyses(props: {
       <Resultats
         analyse={analyse}
         nom={noms.get(analyse.preuve_id) ?? ""}
+        avance={avances.get(analyse.preuve_id) ?? 0}
+        analyserJournaux={props.analyserJournaux}
         fermer={() => setOuverte(undefined)}
       />
     );
@@ -120,6 +124,7 @@ const vues: [TypeConstat, string][] = [
   ["fichier_disque", "Fichiers du disque"],
   ["modification_fichier", "Modifications"],
   ["partition", "Partitions"],
+  ["journal_windows", "Journaux Windows"],
   ["machine", "Machines"],
   ["adresse_externe", "Adresses d'Internet"],
   ["echange_web", "Pages web"],
@@ -131,7 +136,14 @@ const vues: [TypeConstat, string][] = [
   ["flux", "Connexions réseau"],
 ];
 
-function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fermer: () => void }) {
+function Resultats(props: {
+  analyse: Analyse;
+  nom: string;
+  avance: number;
+  fermer: () => void;
+  analyserJournaux?: (analyse: Analyse) => void;
+}) {
+  const { analyse, nom, avance, fermer, analyserJournaux } = props;
   const [type, setType] = useState<TypeConstat>(
     () => vues.find(([code]) => analyse.constats?.[code])?.[0] ?? "processus",
   );
@@ -181,6 +193,17 @@ function Resultats({ analyse, nom, fermer }: { analyse: Analyse; nom: string; fe
         {nommerVersion(analyse.outil, analyse.version)}, {nommerEtat(analyse.etat)} le{" "}
         {analyse.finie_le && formaterDate(analyse.finie_le)}. {analyse.message}
       </p>
+      {avance !== 0 && (
+        <p className="aide">
+          Horloge de cette machine déclarée {formaterAvance(avance)}. Les heures ci-dessous sont
+          celles d'origine ; seule la chronologie les corrige.
+        </p>
+      )}
+      {analyserJournaux && !!analyse.constats?.journal_windows && (
+        <div className="boutons">
+          <button onClick={() => analyserJournaux(analyse)}>Analyser les journaux Windows</button>
+        </div>
+      )}
       <div className="filtres">
         <div role="group" aria-label="Type de résultat" className="boutons">
           {vues.filter(([code]) => analyse.constats?.[code]).map(([code, libelle]) => (
@@ -406,6 +429,18 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Créé", (c) => <DateFichier valeur={c.donnees.cree_le} nom={c.donnees.nom_cree_le} />],
     ["Modifié", (c) => <DateFichier valeur={c.donnees.modifie_le} nom={c.donnees.nom_modifie_le} />],
     ["Lu", (c) => instant(c.donnees.lu_le)],
+  ],
+  journal_windows: [
+    [
+      "Journal",
+      (c) => (
+        <>
+          <code>{texte(c.donnees.chemin)}</code>
+          <small>{octets(c.donnees.octets)}</small>
+        </>
+      ),
+    ],
+    ["Empreinte SHA-256", (c) => <code>{texte(c.donnees.sha256)}</code>],
   ],
   modification_fichier: [
     ["Modifié", (c) => instant(c.date)],
@@ -647,7 +682,10 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
   return (
     <>
       <p className="aide">
-        {type !== "machine" && type !== "zone_executable" && "Heures en UTC."}
+        {!["machine", "zone_executable", "journal_windows", "partition"].includes(type) &&
+          "Heures en UTC."}
+        {type === "journal_windows" &&
+          "Journaux sortis de l'image, sans la modifier. Le reste du disque n'est pas extrait."}
         {type === "processus" &&
           " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
         {type === "fichier_disque" &&

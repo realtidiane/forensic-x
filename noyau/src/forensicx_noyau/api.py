@@ -23,7 +23,7 @@ from starlette.background import BackgroundTask
 
 from . import export
 from .registre import Refus, Registre
-from .resultats import ResultatInvalide, TypeConstat
+from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
 from .suivi import Suivi
 
 SCHEMA = Path(__file__).with_name("schema.sql")
@@ -50,6 +50,13 @@ FILTRES_ALERTES = (
     " AND (%(regle)s::text IS NULL OR donnees->>'regle' = %(regle)s)"
 )
 MACHINES_MAX = 1000
+# Les journaux que le moteur disque sort d'une image.
+ARCHIVE_JOURNAUX = "bruts/journaux-windows.zip"
+# Une date fausse peut toucher les limites du calendrier : la correction ne les dépasse pas.
+DATE_CORRIGEE = (
+    "CASE WHEN h.avance IS NULL THEN date ELSE least(greatest(date - make_interval("
+    "secs => h.avance), '0001-01-02Z'), '9999-12-30Z') END"
+)
 # PostgreSQL refuse le caractère nul.
 Motif = Annotated[
     str,
@@ -147,12 +154,12 @@ def demander(corps: NouvelleAnalyse, acces: Jeton, ctx: Ctx, conn: Conn) -> dict
     return {"id": identifiant}
 
 
-class Annulation(BaseModel):
+class AvecMotif(BaseModel):
     motif: Motif
 
 
 @api.post("/analyses/{analyse_id}/annulation", status_code=204)
-def annuler(analyse_id: UUID, corps: Annulation, acces: Jeton, ctx: Ctx, conn: Conn) -> None:
+def annuler(analyse_id: UUID, corps: AvecMotif, acces: Jeton, ctx: Ctx, conn: Conn) -> None:
     _verifier_analyse(analyse_id, acces, ctx, conn)
     with conn.transaction():
         # Le suivi attend ici pour conclure : l'analyse ne peut pas finir entre les deux.
@@ -176,6 +183,31 @@ def _verifier_analyse(analyse_id: UUID, acces: str, ctx: Contexte, conn) -> None
     if ligne is None:
         raise HTTPException(404, "Introuvable.")
     ctx.registre.verifier_acces(ligne[0], acces)
+
+
+@api.post("/analyses/{analyse_id}/journaux", status_code=201)
+def verser_journaux(analyse_id: UUID, corps: AvecMotif, acces: Jeton, ctx: Ctx, conn: Conn):
+    """Dépose comme preuve les journaux Windows sortis d'une image, pour les analyser."""
+    _verifier_analyse(analyse_id, acces, ctx, conn)
+    outil, attendue = conn.execute(
+        "SELECT outil, sha256_manifeste FROM noyau.analyse WHERE id = %s", (analyse_id,)
+    ).fetchone()
+    racine = ctx.analyses / outil / "resultats"
+    lu = lire_manifeste(racine, str(analyse_id)) if attendue else None
+    if lu is None or ARCHIVE_JOURNAUX not in lu[0].sha256_sorties:
+        raise HTTPException(404, "Cette analyse n'a sorti aucun journal Windows.")
+    if lu[1] != attendue:
+        raise ResultatInvalide("Le manifeste a changé depuis son inscription au journal.")
+    archive = ouvrir(racine, str(analyse_id), *ARCHIVE_JOURNAUX.split("/"))
+    if archive is None:
+        raise ResultatInvalide("L'archive des journaux a disparu.")
+    with archive as f:
+        # Le registre compare l'empreinte reçue à celle du manifeste.
+        return ctx.registre.deposer_extrait(
+            analyse_id, f, os.fstat(f.fileno()).st_size, acces, motif=corps.motif,
+            nature="Journaux Windows extraits d'un disque",
+            sha256=lu[0].sha256_sorties[ARCHIVE_JOURNAUX],
+        )  # fmt: skip
 
 
 @api.get("/analyses/{analyse_id}/constats")
@@ -243,29 +275,38 @@ def chronologie(
     outil: Outil | None = None,
     recherche: Recherche = "", page: int = 0,
 ) -> dict:  # fmt: skip
-    """Les constats datés de toutes les analyses d'une affaire, du plus ancien au plus récent."""
-    ctx.registre.verifier_acces(affaire, acces)
+    """Les constats datés de toutes les analyses d'une affaire, du plus ancien au plus récent.
+
+    `date` tient compte de l'horloge déclarée pour chaque preuve, `date_origine` jamais."""
+    preuves = ctx.registre.verifier_acces(affaire, acces)["preuves"]
+    avances = {p["id"]: p["avance_s"] for p in preuves if p.get("avance_s")}
+    # Sans correction, la base suit son index au lieu de tout trier.
+    corrigee = DATE_CORRIGEE if avances else "date"
     conditions = (
-        "a.affaire_id = %(affaire)s AND date IS NOT NULL"
+        "a.affaire_id = %(affaire)s AND date IS NOT NULL"  # noqa: S608
         " AND a.id IN (SELECT DISTINCT ON (preuve_id, outil) id FROM noyau.analyse"
         "   WHERE affaire_id = %(affaire)s AND etat IN ('terminee', 'partielle')"
         "   ORDER BY preuve_id, outil, finie_le DESC)"
         " AND (%(outil)s::text IS NULL OR outil = %(outil)s)"
-        " AND (%(debut)s::timestamptz IS NULL OR date >= %(debut)s)"
-        " AND (%(fin)s::timestamptz IS NULL OR date < %(fin)s)"
+        f" AND (%(debut)s::timestamptz IS NULL OR {corrigee} >= %(debut)s)"
+        f" AND (%(fin)s::timestamptz IS NULL OR {corrigee} < %(fin)s)"
     )
     filtre = (
         " FROM noyau.constat JOIN noyau.analyse a ON a.id = analyse_id"
+        " LEFT JOIN unnest(%(preuves)s::uuid[], %(avances)s::bigint[]) AS h (preuve, avance)"
+        " ON h.preuve = a.preuve_id"
         f" WHERE {conditions} AND {RECHERCHE}"
     )
     champs = {"affaire": affaire, "outil": outil, "debut": debut, "fin": fin}
     champs |= _page(recherche, page)
+    champs |= {"preuves": list(avances), "avances": list(avances.values())}
     total, premier, dernier = conn.execute(
-        f"SELECT count(*), min(date), max(date){filtre}", champs
+        f"SELECT count(*), min({corrigee}), max({corrigee}){filtre}", champs
     ).fetchone()
     lignes = conn.cursor(row_factory=dict_row).execute(
-        "SELECT analyse_id, preuve_id, outil, numero, type, date, type_date, sources, donnees"
-        f"{filtre} ORDER BY date, analyse_id, numero LIMIT %(limite)s OFFSET %(decalage)s",
+        f"SELECT analyse_id, preuve_id, outil, numero, type, {corrigee} AS date,"  # noqa: S608
+        " date AS date_origine, type_date, sources, donnees"
+        f"{filtre} ORDER BY {corrigee}, analyse_id, numero LIMIT %(limite)s OFFSET %(decalage)s",
         champs,
     )
     return {

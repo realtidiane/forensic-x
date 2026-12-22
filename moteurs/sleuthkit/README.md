@@ -9,7 +9,9 @@ l'analyse : prévoir sa taille en place libre.
 
 ## Ce que l'analyste doit savoir
 
-- Le moteur lit les noms, les tailles et les dates. Il n'extrait aucun fichier du disque.
+- Le moteur lit les noms, les tailles et les dates. Il ne sort du disque que les journaux Windows
+  présents dans `Windows/System32/winevt/Logs`, réunis dans `bruts/journaux-windows.zip`. La même
+  image rend toujours la même archive. Un journal effacé n'est pas sorti.
 - Un fichier effacé est visible tant que son entrée existe. Si l'entrée a resservi, sa taille et
   ses dates sont celles d'un autre fichier : le constat le dit.
 - Un vrai fichier dont le nom finit par « (deleted) » paraît effacé : The Sleuth Kit écrit les deux

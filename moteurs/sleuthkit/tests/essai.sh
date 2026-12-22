@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Compare le conteneur, sans réseau, à The Sleuth Kit lancé seul sur des images publiques.
-# Il faut : docker, python3, curl, unzip, ewfacquirestream (paquet ewf-tools).
+# Il faut : docker, python3, curl, unzip, ewfacquirestream (paquet ewf-tools),
+# ntfs-3g et sudo.
 # DOSSIER garde les téléchargements.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -11,6 +12,9 @@ mkdir -p "$T"/{copies,demandes,resultats,direct}
 ./tests/images_publiques.sh "$T/copies"
 [ -f "$T/copies/ntfs.E01" ] ||
   ewfacquirestream -q -t "$T/copies/ntfs" <"$T/copies/7-ntfs-undel.dd" >/dev/null
+../hayabusa/tests/journaux_publics.sh "$T"
+./tests/disque_windows.sh "$T"
+cp "$T/poste-windows.dd" "$T/copies/"
 docker build -q -t forensicx-moteur-sleuthkit .
 avant=$(sha256sum "$T"/copies/*)
 
@@ -43,7 +47,21 @@ for image in "$T"/copies/*; do
   grep -q '"etat": "terminee"' "$etat" || { cat "$etat"; docker logs $NOM >&2; exit 1; }
   grep '"message"' "$etat"
   python3 -I tests/comparer.py "$T/resultats/$id" "$T/direct/$nom"
+  [ "$nom" != poste-windows.dd ] || poste=$T/resultats/$id
 done
+python3 -I - "$poste/bruts/journaux-windows.zip" "$T/journaux.zip" <<'FIN'
+import sys, zipfile
+extraits, publics = (zipfile.ZipFile(x) for x in sys.argv[1:])
+attendus = {
+    "volume-0/Security.evtx": "DE_RDP_Tunneling_4624.evtx",
+    "volume-0/Microsoft-Windows-Essai%4Operational.evtx": "DE_1102_security_log_cleared.evtx",
+}
+assert set(extraits.namelist()) == set(attendus), extraits.namelist()
+for nom, origine in attendus.items():
+    (membre,) = [m for m in publics.namelist() if m.endswith("/" + origine)]
+    assert extraits.read(nom) == publics.read(membre), nom
+print("Journaux Windows extraits, identiques à ceux déposés sur le disque.")
+FIN
 [ "$(sha256sum "$T"/copies/*)" = "$avant" ]
 echo "Images inchangées."
 [ "$(docker exec $NOM ls /sys/class/net)" = lo ]

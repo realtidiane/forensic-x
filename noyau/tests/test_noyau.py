@@ -7,7 +7,7 @@ import zipfile
 from uuid import uuid4
 
 import pytest
-from conftest import AFFAIRE, COPIE, SHA, constat
+from conftest import AFFAIRE, COPIE, PREUVE, SHA, constat
 
 
 def fiche(client):
@@ -272,6 +272,51 @@ def test_chronologie(client, suivi, analyse, repondre, analyses):
     suivi.avancer()
     vue = chronologie()
     assert vue["total"] == 3 and vue["constats"][0]["analyse_id"] == seconde
+
+
+def test_chronologie_avec_une_horloge_decalee(client, suivi, analyse, repondre, registre):
+    tard = constat(nom="fin") | {"date": "9999-12-31T23:00:00+00:00"}
+    repondre(constat(nom="a") | {"date": "2025-03-06T10:00:00+00:00"}, tard)
+    suivi.avancer()
+    chemin = f"/api/chronologie?affaire={AFFAIRE}"
+    registre.avance = 3600
+    vue = client.get(chemin).json()
+    a, fin = vue["constats"]
+    assert a["date"] == vue["premier"] == "2025-03-06T09:00:00Z"
+    assert a["date_origine"] == "2025-03-06T10:00:00Z"
+    assert client.get(f"{chemin}&debut=2025-03-06T09:30:00Z").json()["total"] == 1
+    # Une horloge en retard ne pousse pas une date au-delà de l'an 9999.
+    registre.avance = -86_400
+    assert client.get(chemin).json()["constats"][1]["date"].startswith("9999-12-30")
+    registre.avance = 0
+    a = client.get(chemin).json()["constats"][0]
+    assert a["date"] == a["date_origine"] == "2025-03-06T10:00:00Z"
+    # Les résultats d'une analyse gardent toujours l'heure de la preuve.
+    registre.avance = 3600
+    assert lire(client, analyse)["constats"][0]["date"] == "2025-03-06T10:00:00Z"
+
+
+def test_verser_les_journaux_d_un_disque(client, suivi, analyse, repondre, registre):
+    chemin, corps = f"/api/analyses/{analyse}/journaux", {"motif": "Suite"}
+    assert client.post(chemin, json=corps).status_code == 404
+    sorties = {"constats.jsonl": hashlib.sha256(b"").hexdigest()}
+    dossier = repondre(sha256_sorties=sorties | {"bruts/journaux-windows.zip": "c" * 64})
+    suivi.avancer()
+    assert client.post(chemin, json=corps).status_code == 409
+    (dossier / "bruts").mkdir()
+    archive = dossier / "bruts" / "journaux-windows.zip"
+    archive.symlink_to("/etc/passwd")
+    assert client.post(chemin, json=corps).status_code == 409
+    archive.unlink()
+    archive.write_bytes(b"zip")
+    autre = {"Authorization": "Bearer moussa"}
+    assert client.post(chemin, json=corps, headers=autre).status_code == 404
+    assert client.post(chemin, json=corps).json() == {"id": str(PREUVE), "avertissement": None}
+    (extrait,) = registre.extraits
+    assert extrait["contenu"] == b"zip" and extrait["sha256"] == "c" * 64
+    assert extrait["motif"] == "Suite" and "Journaux Windows" in extrait["nature"]
+    (dossier / "manifeste.json").write_text((dossier / "manifeste.json").read_text() + " ")
+    assert client.post(chemin, json=corps).status_code == 409
 
 
 def test_analyse_echouee_sans_manifeste(client, suivi, analyse, analyses):

@@ -57,7 +57,7 @@ jobs:
         working-directory: noyau
   installation-complete:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       IMAGE_PUBLIQUE: /tmp/image-publique
     steps:
@@ -70,6 +70,7 @@ jobs:
       - run: npm ci && npm run build && npm install --no-save playwright@1.66.1 && npx playwright install --with-deps chromium
         working-directory: interface
       - run: mkdir "$IMAGE_PUBLIQUE" && moteurs/volatility/tests/image_publique.sh "$IMAGE_PUBLIQUE" && moteurs/hayabusa/tests/journaux_publics.sh "$IMAGE_PUBLIQUE" && moteurs/zeek/tests/captures_publiques.sh "$IMAGE_PUBLIQUE" && moteurs/sleuthkit/tests/images_publiques.sh "$IMAGE_PUBLIQUE"
+      - run: sudo apt-get update -q && sudo apt-get install -qy ntfs-3g && moteurs/sleuthkit/tests/disque_windows.sh "$IMAGE_PUBLIQUE"
       - run: ./deploiement/essai.sh
         env:
           FORENSICX_ESSAI_IMAGES: ${{ runner.temp }}/images
@@ -122,7 +123,7 @@ jobs:
       - run: pipx install uv
       - run: uv sync --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q
         working-directory: moteurs/sleuthkit
-      - run: sudo apt-get update -q && sudo apt-get install -qy ewf-tools
+      - run: sudo apt-get update -q && sudo apt-get install -qy ewf-tools ntfs-3g
       - run: ./tests/essai.sh
         working-directory: moteurs/sleuthkit
   moteur-suricata:

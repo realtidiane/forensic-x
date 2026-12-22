@@ -10,6 +10,7 @@ from itertools import chain, islice
 from pathlib import Path
 
 from .echange import Bilan, Echec, lancer, servir
+from .journaux import ARCHIVE, Extraction, extraire
 from .morceaux import preparer
 
 CONSTATS_MAX = 1_000_000
@@ -247,6 +248,26 @@ class SleuthKit:
             p, systeme[1], nom[1] if nom else None, executions[1]["code"] == 0, volume_coupe(texte)
         )
 
+    def _extraire(
+        self, copie: Path, bruts: Path, volumes: list[Volume], executions: list[dict]
+    ) -> Extraction:
+        """Sort les journaux Windows des volumes NTFS."""
+        travail = bruts.parent / "travail"
+        secteurs = {v.partition.debut: v.partition.secteur for v in volumes}
+
+        def copier(entree: str, debut: int, cible: Path) -> bool:
+            place = ["-o", str(debut), "-b", str(secteurs[debut])]
+            execution = lancer(
+                f"journal-{entree}", self.dossier / "icat", [*place, str(copie), entree], travail
+            )
+            executions.append(execution)
+            (travail / f"journal-{entree}.json").replace(cible)
+            return execution["code"] == 0 and cible.stat().st_size > 0
+
+        ntfs = (v for v in volumes if v.systeme.upper().startswith("NTFS"))
+        fichiers = chain.from_iterable(lire_fichiers(bruts, v) for v in ntfs)
+        return extraire(fichiers, copier, bruts, travail)
+
     def analyser(self, copie: Path, bruts: Path) -> Bilan:
         copie = preparer(copie, bruts.parent / "travail")
         executions = [self._lancer("partitions", "mmls", [str(copie)], bruts)]
@@ -271,35 +292,43 @@ class SleuthKit:
             )
         nombre = sum(1 for v in volumes for _ in lire_fichiers(bruts, v))
         effaces = sum(c["donnees"]["efface"] for v in volumes for c in lire_fichiers(bruts, v))
+        journaux = self._extraire(copie, bruts, volumes, executions)
         suite = chain(
             constats,
+            journaux.constats,
             chain.from_iterable(lire_fichiers(bruts, v) for v in volumes),
             chain.from_iterable(lire_modifications(bruts, v) for v in volumes),
         )
         coupee = table_coupee(sortie, taille) or any(v.coupe for v in volumes)
         entier = (
-            not (inconnues or coupee)
+            not (inconnues or coupee or journaux.manquants)
             and all(v.complet for v in volumes)
             and len(partitions) <= PARTITIONS_MAX
             and nombre <= CONSTATS_MAX
         )
         return Bilan(
             "terminee" if entier else "partielle",
-            _message(nombre, effaces, volumes, inconnues, len(partitions), coupee),
+            _message(nombre, effaces, volumes, inconnues, len(partitions), coupee, journaux),
             islice(suite, CONSTATS_MAX),
             {
                 "outil": "The Sleuth Kit", "version": self._version(),
                 "moteur": version("moteur-sleuthkit"), "commandes": executions,
                 "partitions": len(partitions), "volumes_lus": len(volumes), "fichiers": nombre,
+                "journaux_extraits": len(journaux.constats),
+                "archive_des_journaux": f"bruts/{ARCHIVE}" if journaux.constats else None,
             },
         )  # fmt: skip
 
 
 def _message(
     nombre: int, effaces: int, volumes: list[Volume], inconnues: list[Partition], partitions: int,
-    coupee: bool,
+    coupee: bool, journaux: Extraction,
 ) -> str:  # fmt: skip
     phrases = [f"Volumes lus : {len(volumes)}. Éléments : {nombre}, dont {effaces} effacés."]
+    if journaux.constats:
+        phrases.append(f"Journaux Windows extraits : {len(journaux.constats)}.")
+    if journaux.manquants:
+        phrases.append(f"Journaux Windows illisibles ou trop gros : {journaux.manquants}.")
     if coupee:
         phrases.append(
             "L'image s'arrête avant la fin du disque : des partitions ou des fichiers peuvent"

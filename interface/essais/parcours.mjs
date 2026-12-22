@@ -36,6 +36,8 @@ const JOURNAUX = process.env.FORENSICX_ESSAI_JOURNAUX;
 const RESEAU = process.env.FORENSICX_ESSAI_RESEAU;
 // FORENSICX_ESSAI_DISQUE : l'image publique 7-ntfs-undel.dd.
 const DISQUE = process.env.FORENSICX_ESSAI_DISQUE;
+// Volume NTFS avec deux journaux Windows, fabriqué par moteurs/sleuthkit/tests/disque_windows.sh.
+const POSTE = process.env.FORENSICX_ESSAI_POSTE;
 const debut = Date.now();
 const etape = (nom) => console.log(`${((Date.now() - debut) / 1000).toFixed(1)} s : ${nom}`);
 
@@ -361,6 +363,58 @@ try {
     await tableau.getByText("Fichier créé").first().waitFor();
     await tableau.getByText("Fichier modifié").first().waitFor();
     await photo(fatou, "disque-chronologie", false);
+  }
+
+  if (POSTE) {
+    if (JOURNAUX || RESEAU || DISQUE) await moussa.getByRole("link", { name: reference }).click();
+    await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
+    await remplir("", POSTE);
+    await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
+    await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
+    await fatou.setViewportSize({ width: 1280, height: 900 });
+    await fatou.reload();
+    const disque = fatou.getByRole("region", { name: "poste-windows.dd" });
+    await disque.getByRole("button", { name: "Créer une copie de travail" }).click();
+    await motif(fatou, "Créer la copie", "Journaux du poste");
+    await disque.getByRole("button", { name: "Lister les fichiers" }).click();
+    await motif(fatou, "Lancer l'analyse", "Journaux du poste");
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    const ligne = (preuve, outil) =>
+      fatou.getByRole("listitem").filter({ hasText: preuve }).filter({ hasText: outil })
+        .getByRole("button", { name: "Voir les résultats" });
+    await ligne("poste-windows.dd", "The Sleuth Kit").click({ timeout: 300_000 });
+    await fatou.getByRole("button", { name: "Journaux Windows (2)" }).click();
+    await fatou.getByText("/Windows/System32/winevt/Logs/Security.evtx").waitFor();
+    await photo(fatou, "poste-journaux", false);
+    await fatou.getByRole("button", { name: "Analyser les journaux Windows" }).click();
+    await motif(fatou, "Déposer et analyser", "Connexions au poste");
+    await fatou.getByText("Leurs deux analyses sont demandées.").waitFor();
+    await fatou.getByRole("tab", { name: "Preuves" }).click();
+    const extrait = fatou.getByRole("region", { name: /^extrait-/ });
+    await extrait.getByText("depuis poste-windows.dd").waitFor();
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await ligne("extrait-", "Hayabusa").waitFor({ timeout: 300_000 });
+    await ligne("extrait-", "Plaso").waitFor({ timeout: 300_000 });
+    etape("journaux du disque analysés");
+
+    // Une horloge déclarée en avance d'une heure : le disque la transmet à ses journaux.
+    await fatou.getByRole("tab", { name: "Preuves" }).click();
+    await disque.getByRole("button", { name: "Déclarer un décalage d'horloge" }).click();
+    await fatou.getByLabel("Heures").fill("1");
+    await photo(fatou, "horloge", false);
+    await motif(fatou, "Déclarer le décalage", "Comparée au serveur de temps");
+    await fatou.getByText("Décalage d'horloge inscrit au journal.").waitFor();
+    await extrait.getByText("en avance de 1 h, d'après la preuve d'origine").waitFor();
+    await photo(fatou, "horloge-preuves");
+    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
+    await fatou.getByLabel("Du").fill("13/02/2019 14:00");
+    await fatou.getByLabel("au", { exact: true }).fill("14/02/2019");
+    await tableau.getByText("Heure d'origine :").first().waitFor();
+    await photo(fatou, "horloge-chronologie", false);
+    await fatou.getByRole("tab", { name: "Journal" }).click();
+    await fatou.getByText("Horloge en avance de 1 h, auparavant à l'heure").waitFor();
+    await fatou.getByText("Extraite de poste-windows.dd").waitFor();
   }
 
   await moussa.getByRole("link", { name: "Contrôler le registre" }).click();

@@ -116,6 +116,7 @@ dialog::backdrop { background: rgb(18 48 58 / 0.55); }
 input, select { font: inherit; width: 100%; padding: 0.5rem 0.6rem; color: inherit; background: var(--papier); border: 1px solid #7e949b; border-radius: 4px; }
 .ligne select { width: auto; }
 .paire { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.25rem; }
+.duree { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 0.75rem; }
 progress { width: 14rem; accent-color: var(--action); }
 
 .analyses li { display: flex; justify-content: space-between; gap: 1.5rem; padding: 1rem 0; border-bottom: 1px solid var(--trait); }
@@ -172,6 +173,7 @@ td small { display: block; white-space: normal; overflow-wrap: anywhere; color: 
   .copies li { flex-direction: column; align-items: start; }
   .systeme > div { grid-template-columns: 1fr; gap: 0; }
   .paire { grid-template-columns: 1fr; }
+  .duree { grid-template-columns: 1fr 1fr; }
   .empreinte { grid-template-columns: repeat(2, max-content); }
   .chaine li { grid-template-columns: 1fr; gap: 0; }
   .chaine li > code { padding-left: 1.5rem; }

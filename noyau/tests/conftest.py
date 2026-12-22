@@ -25,6 +25,7 @@ class FauxRegistre:
     def __init__(self):
         self.demandes, self.fins, self.panne = [], [], False
         self.exports, self.code_export, self.annulations = [], 201, []
+        self.avance, self.extraits = 0, []
 
     def __call__(self, requete: httpx2.Request) -> httpx2.Response:
         if self.panne:
@@ -32,6 +33,12 @@ class FauxRegistre:
         if requete.url.path.startswith("/interne/"):
             if requete.headers["X-Forensicx-Secret"] != "secret":
                 return httpx2.Response(401, json={"detail": "Service inconnu."})
+            if requete.method == "PUT":
+                assert requete.headers["Authorization"] == "Bearer fatou"
+                contenu = requete.read()
+                assert requete.headers["Content-Length"] == str(len(contenu))
+                self.extraits.append(dict(requete.url.params) | {"contenu": contenu})
+                return httpx2.Response(201, json={"id": str(PREUVE), "avertissement": None})
             self.fins.append((requete.url.path.split("/")[3], json.loads(requete.content)))
             return httpx2.Response(204)
         if requete.headers.get("Authorization") != "Bearer fatou":
@@ -43,7 +50,7 @@ class FauxRegistre:
         if requete.method == "GET":
             return httpx2.Response(200, json={
                 "id": str(AFFAIRE), "reference": "2026/12 été", "intitule": "Essai",
-                "preuves": [{"id": str(PREUVE), "nom": "../m.raw"}],
+                "preuves": [{"id": str(PREUVE), "nom": "../m.raw", "avance_s": self.avance}],
             })  # fmt: skip
         if requete.url.path.endswith("/exports"):
             self.exports.append(json.loads(requete.content))

@@ -22,6 +22,7 @@ _CHAMPS_ATTESTES = (
     "nom", "nature", "sha256", "taille", "remettant", "lieu", "recue_le", "methode", "motif",
     "autorisation", "conserver_jusqu_au", "emplacement",
 )  # fmt: skip
+AVANCE_MAX = 50 * 366 * 86_400
 
 
 @dataclass(frozen=True)
@@ -137,8 +138,11 @@ class Registre:
         acteur: str,
         sha256_attendu: str | None = None,
         taille: int | None = None,
+        lien: dict[str, str] | None = None,
     ) -> UUID:
-        """Dépose un original. En cas d'erreur, aucune fiche de preuve n'est créée."""
+        """Dépose un original. En cas d'erreur, aucune fiche de preuve n'est créée.
+
+        `lien` relie au journal une preuve extraite à sa preuve d'origine."""
         if sha256_attendu is not None:
             sha256_attendu = lire_empreinte(sha256_attendu)
         if not acteur.strip():
@@ -176,9 +180,88 @@ class Registre:
             journal.ajouter(
                 self._conn, acteur=acteur, action="preuve_deposee", motif=reception.motif,
                 affaire_id=affaire_id, preuve_id=identifiant,
-                details=_attestation(fiche) | {"empreinte_fournie": sha256_attendu},
+                details=_attestation(fiche) | {"empreinte_fournie": sha256_attendu} | (lien or {}),
             )  # fmt: skip
         return identifiant
+
+    def deposer_extrait(
+        self,
+        analyse_id: UUID,
+        source: BinaryIO,
+        *,
+        nature: str,
+        remettant: str,
+        acteur: str,
+        motif: str,
+        sha256: str,
+        taille: int,
+    ) -> UUID:
+        """Dépose des fichiers qu'une analyse a sortis d'une preuve, avec le lien vers celle-ci."""
+        fin = self._analyse(analyse_id, "analyse_finie")
+        if fin is None or not fin[2]["sha256_manifeste"]:
+            raise ErreurRegistre("Cette analyse n'a pas de résultat inscrit au journal.")
+        _, origine_id, details = fin
+        origine = self._preuve(origine_id)
+        # La place du préfixe et de l'extension, dans la limite de 255 octets.
+        base = Path(origine["nom"]).stem.encode()[:200].decode(errors="ignore")
+        reception = Reception(
+            nom=f"extrait-{base}.zip",
+            nature=nature,
+            remettant=remettant,
+            lieu="FORENSIC-X",
+            recue_le=datetime.now(UTC),
+            methode=f"Extraction par {details['outil']} {details['version']}",
+            motif=motif,
+            autorisation=origine["autorisation"],
+            conserver_jusqu_au=origine["conserver_jusqu_au"],
+        )
+        lien = {
+            "origine_id": str(origine_id), "origine_sha256": origine["sha256"],
+            "analyse_id": str(analyse_id),
+        }  # fmt: skip
+        return self.deposer(
+            origine["affaire_id"], source, reception, acteur=acteur, sha256_attendu=sha256,
+            taille=taille, lien=lien,
+        )  # fmt: skip
+
+    def declarer_avance(self, preuve_id: UUID, avance_s: int, *, acteur: str, motif: str) -> None:
+        """Inscrit l'écart entre l'horloge de la machine et l'heure exacte, en secondes.
+
+        La preuve et ses dates ne changent pas. La dernière déclaration compte ; zéro l'annule."""
+        if abs(avance_s) > AVANCE_MAX:
+            raise ErreurRegistre("Le décalage dépasse cinquante ans.")
+        fiche = self._preuve(preuve_id)
+        with self._conn.transaction():
+            self._affaire_ouverte(fiche["affaire_id"])
+            suite = self._suite_du_depot(fiche["affaire_id"])[preuve_id]
+            if suite["origine_id"]:
+                raise ErreurRegistre("Déclarez ce décalage sur la preuve d'origine.")
+            if suite["avance_s"] == avance_s:
+                raise ErreurRegistre("Ce décalage est déjà déclaré.")
+            journal.ajouter(
+                self._conn, acteur=acteur, action="horloge_declaree", motif=motif,
+                affaire_id=fiche["affaire_id"], preuve_id=preuve_id,
+                details={"avance_s": avance_s, "avance_precedente_s": suite["avance_s"]},
+            )  # fmt: skip
+
+    def _suite_du_depot(self, affaire_id: UUID) -> dict[UUID, dict]:
+        """Origine et horloge de chaque preuve, lues dans le journal, qui seul fait foi."""
+        suites: dict[UUID, dict] = {}
+        for preuve_id, action, details in self._conn.execute(
+            "SELECT preuve_id, action, details FROM registre.entree_journal WHERE affaire_id = %s"
+            " AND action IN ('preuve_deposee', 'horloge_declaree') ORDER BY sequence",
+            (affaire_id,),
+        ):
+            suite = suites.setdefault(preuve_id, {"origine_id": None, "avance_s": 0})
+            if action == "preuve_deposee":
+                suite["origine_id"] = details.get("origine_id")
+            else:
+                suite["avance_s"] = details["avance_s"]
+        # Une preuve extraite porte les dates de la même machine que sa preuve d'origine.
+        for suite in suites.values():
+            if origine := suite["origine_id"] and suites.get(UUID(suite["origine_id"])):
+                suite["avance_s"] = origine["avance_s"]
+        return suites
 
     def verifier_preuve(self, preuve_id: UUID, *, acteur: str) -> None:
         """Relit l'original en entier et inscrit le résultat au journal."""
@@ -420,6 +503,9 @@ class Registre:
                 " ON p.id = c.preuve_id WHERE p.affaire_id = %s ORDER BY c.creee_le",
                 (affaire_id,),
             ).fetchall()
+        suites = self._suite_du_depot(affaire_id)
+        absente = {"origine_id": None, "avance_s": 0}
+        preuves = [p | suites.get(p["id"], absente) for p in preuves]
         return affaire | {"preuves": preuves, "copies": copies}
 
     def affaire_de_preuve(self, preuve_id: UUID) -> UUID | None:
@@ -456,7 +542,7 @@ class Registre:
                 "L'empreinte calculée diffère de celle fournie. Incident inscrit, dépôt refusé."
             )
         double = self._conn.execute(
-            "SELECT id FROM registre.preuve WHERE affaire_id = %s AND sha256 = %s",
+            "SELECT nom FROM registre.preuve WHERE affaire_id = %s AND sha256 = %s",
             (affaire_id, empreinte.sha256),
         ).fetchone()
         if double:

@@ -9,7 +9,7 @@ import {
   Erreur,
   valeurs,
 } from "./composants";
-import { formaterDate, formaterJour, formaterTaille, nommerAction } from "./format";
+import { formaterAvance, formaterDate, formaterJour, formaterTaille, nommerAction } from "./format";
 import {
   type Affaire,
   type Analyse,
@@ -52,7 +52,7 @@ const analysesPossibles = {
     bouton: "Lister les fichiers",
     question: "Lister les fichiers du disque ?",
     consequence:
-      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il n'ouvre et n'extrait aucun fichier. Une image en plusieurs morceaux (.E01, .E02…) se dépose dans une seule archive .zip.",
+      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il sort aussi les journaux Windows, et aucun autre fichier. Une image en plusieurs morceaux (.E01, .E02…) se dépose dans une seule archive .zip.",
   },
   zeek: {
     bouton: "Décrire les échanges",
@@ -135,6 +135,26 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
           () => appeler("POST", `/analyses/${analyse.id}/annulation`, { motif }),
           "Annulation demandée et inscrite au journal.",
         ),
+    });
+
+  const analyserJournaux = (analyse: Analyse) =>
+    setDemande({
+      question: "Analyser les journaux Windows de ce disque ?",
+      consequence:
+        "Ils sont déposés dans l'affaire comme une nouvelle preuve, avec leur empreinte et le lien vers le disque. Hayabusa y cherche des traces d'attaque, puis Plaso date tous les événements.",
+      bouton: "Déposer et analyser",
+      suite: (motif) =>
+        void agir(async () => {
+          const depot = await appeler<{ id: string; avertissement: string | null }>(
+            "POST",
+            `/analyses/${analyse.id}/journaux`,
+            { motif },
+          );
+          const copie = await appeler<{ id: string }>("POST", `/preuves/${depot.id}/copies`, { motif });
+          for (const outil of ["hayabusa", "plaso"])
+            await appeler("POST", "/analyses", { copie_id: copie.id, outil, motif });
+          return depot;
+        }, "Journaux déposés dans l'affaire. Leurs deux analyses sont demandées."),
     });
 
   const exporter = () =>
@@ -246,6 +266,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
               <FichePreuve
                 key={p.id}
                 preuve={p}
+                origine={affaire.preuves.find((o) => o.id === p.origine_id)}
                 copies={affaire.copies.filter((c) => c.preuve_id === p.id && !c.detruite_le)}
                 verifiable={membre && moi.roles.includes("gardien")}
                 copiable={peut("analyste")}
@@ -266,6 +287,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
           preuves={affaire.preuves}
           erreur={suivi.erreur}
           annuler={peut("analyste") ? annuler : undefined}
+          analyserJournaux={peut("analyste") ? analyserJournaux : undefined}
         />
       )}
       {onglet === "chronologie" && <Chronologie affaire={id} preuves={affaire.preuves} />}
@@ -277,6 +299,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
 
 function FichePreuve(props: {
   preuve: Preuve;
+  origine?: Preuve;
   copies: Copie[];
   verifiable: boolean;
   copiable: boolean;
@@ -310,8 +333,23 @@ function FichePreuve(props: {
           "Copie de travail créée et vérifiée.",
         ),
     });
+  const regler = () =>
+    props.demander({
+      question: "Déclarer un décalage d'horloge ?",
+      consequence: `Pour une machine qui n'était pas à l'heure. La chronologie corrige les dates de ${p.nom} et montre toujours l'heure d'origine. La preuve ne change pas. Zéro partout annule le décalage.`,
+      bouton: "Déclarer le décalage",
+      champs: <ChampsHorloge avance={p.avance_s} />,
+      verifier: (saisie) =>
+        lireAvance(saisie) === p.avance_s ? "Ce décalage est déjà celui de la preuve." : undefined,
+      suite: (motif, saisie) =>
+        void lancer(
+          "Inscription du décalage…",
+          () => appeler("POST", `/preuves/${p.id}/horloge`, { avance_s: lireAvance(saisie), motif }),
+          "Décalage d'horloge inscrit au journal.",
+        ),
+    });
   const adaptees: Outil[] = /\.(evtx|zip)$/i.test(p.nom)
-    ? /zip$/i.test(p.nom)
+    ? /zip$/i.test(p.nom) && !p.origine_id
       ? ["hayabusa", "plaso", "sleuthkit"]
       : ["hayabusa", "plaso"]
     : /\.(pcap|pcapng|cap)$/i.test(p.nom)
@@ -362,7 +400,19 @@ function FichePreuve(props: {
           {p.remettant}, {p.lieu}, le {formaterDate(p.recue_le)}
         </dd>
         <dt>Collecte</dt>
-        <dd>{p.methode}</dd>
+        <dd>
+          {p.methode}
+          {props.origine && `, depuis ${props.origine.nom}`}
+        </dd>
+        {p.avance_s !== 0 && (
+          <>
+            <dt>Horloge</dt>
+            <dd>
+              {formaterAvance(p.avance_s)}
+              {props.origine ? ", d'après la preuve d'origine" : ", déclaration inscrite au journal"}
+            </dd>
+          </>
+        )}
         <dt>Autorisation</dt>
         <dd>{p.autorisation}</dd>
         <dt>Conservation</dt>
@@ -417,9 +467,50 @@ function FichePreuve(props: {
             Créer une copie de travail
           </button>
         )}
+        {props.copiable && !p.origine_id && (
+          <button className="discret" disabled={!!enCours} onClick={regler}>
+            Déclarer un décalage d'horloge
+          </button>
+        )}
         {enCours && <span role="status">{enCours}</span>}
       </div>
     </section>
+  );
+}
+
+const unites = [
+  ["jours", "Jours", 86_400, 18_000],
+  ["heures", "Heures", 3600, 23],
+  ["minutes", "Minutes", 60, 59],
+  ["secondes", "Secondes", 1, 59],
+] as const;
+
+const lireAvance = (saisie: Record<string, string>) => {
+  const total = unites.reduce((somme, [nom, , taille]) => somme + Number(saisie[nom]) * taille, 0);
+  return saisie.sens === "retard" && total ? -total : total;
+};
+
+function ChampsHorloge({ avance }: { avance: number }) {
+  let reste = Math.abs(avance);
+  return (
+    <>
+      <div className="champ">
+        <label htmlFor="sens">L'horloge de la machine était</label>
+        <select id="sens" name="sens" defaultValue={avance < 0 ? "retard" : "avance"} autoFocus>
+          <option value="avance">en avance</option>
+          <option value="retard">en retard</option>
+        </select>
+      </div>
+      <div className="duree">
+        {unites.map(([nom, libelle, taille, max]) => {
+          const valeur = Math.floor(reste / taille);
+          reste %= taille;
+          return (
+            <Champ key={nom} nom={nom} libelle={libelle} type="number" min={0} max={max} defaultValue={valeur} />
+          );
+        })}
+      </div>
+    </>
   );
 }
 
@@ -539,6 +630,15 @@ function Journal({ affaire }: { affaire: Affaire }) {
                   {nommerVersion(String(e.details.outil), e.details.version)}, état :{" "}
                   {nommerEtat(String(e.details.etat))}
                 </p>
+              )}
+              {e.action === "horloge_declaree" && (
+                <p>
+                  Horloge {formaterAvance(Number(e.details.avance_s))}, auparavant{" "}
+                  {formaterAvance(Number(e.details.avance_precedente_s))}
+                </p>
+              )}
+              {e.action === "preuve_deposee" && !!e.details.origine_id && (
+                <p>Extraite de {noms.get(String(e.details.origine_id))}</p>
               )}
               {e.action === "affaire_exportee" && <Empreinte sha256={String(e.details.sha256)} />}
               {e.action === "analyse_finie" && !!e.details.sha256_manifeste && (

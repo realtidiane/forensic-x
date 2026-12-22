@@ -25,6 +25,20 @@ export function formaterTaille(octets: number): string {
   return `${valeur.toLocaleString("fr", { maximumFractionDigits: 1 })} ${unites[rang]}`;
 }
 
+/** L'écart d'une horloge, en mots : « en avance de 1 h 2 min ». */
+export function formaterAvance(secondes: number): string {
+  if (secondes === 0) return "à l'heure";
+  let reste = Math.abs(secondes);
+  const parties = ([["j", 86_400], ["h", 3600], ["min", 60], ["s", 1]] as const).flatMap(
+    ([unite, taille]) => {
+      const nombre = Math.floor(reste / taille);
+      reste %= taille;
+      return nombre ? [`${nombre.toLocaleString("fr")} ${unite}`] : [];
+    },
+  );
+  return `en ${secondes > 0 ? "avance" : "retard"} de ${parties.join(" ")}`;
+}
+
 const actions: Record<string, string> = {
   affaire_ouverte: "Affaire ouverte",
   affaire_exportee: "Affaire exportée",
@@ -33,6 +47,7 @@ const actions: Record<string, string> = {
   membre_retire: "Accès retiré",
   preuve_deposee: "Preuve déposée",
   preuve_verifiee: "Original vérifié",
+  horloge_declaree: "Horloge déclarée",
   copie_creee: "Copie créée",
   copie_detruite: "Copie détruite",
   analyse_demandee: "Analyse demandée",

@@ -69,13 +69,15 @@ que cette machine a demandés au domaine). Une `adresse_externe` porte `adresse`
 `octets_envoyes` se lit toujours depuis la machine du réseau surveillé. Leurs `sources` donnent au
 plus 50 lignes.
 
-Le moteur The Sleuth Kit rend trois types. Une `partition` porte `debut` (en secteurs), `octets`,
+Le moteur The Sleuth Kit rend quatre types. Une `partition` porte `debut` (en secteurs), `octets`,
 `description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`
 porte `chemin`, `nature`, `efface`, `entree_reutilisee`, `octets`, `cree_le`, `modifie_le`, `lu_le`,
 `change_le`, `partition` et `entree`, et sous NTFS les dates du nom, `nom_cree_le` et
 `nom_modifie_le`. Sa date principale est sa création, à défaut sa dernière modification. Si les deux
 diffèrent, une `modification_fichier` place aussi la seconde dans la chronologie. `heure_locale` dit
-que les dates sont à l'heure de l'ordinateur, sans fuseau connu : le `+00:00` n'y veut rien dire.
+que les dates sont à l'heure de l'ordinateur, sans fuseau connu : le `+00:00` n'y veut rien dire. Un `journal_windows` porte `chemin`, `octets`,
+`sha256`, `partition`, `entree` et `nom`, sa place dans `bruts/journaux-windows.zip`, l'archive que
+la plateforme peut déposer comme preuve extraite.
 
 Une analyse rend au plus un million de constats, 1 Mo par ligne.
 

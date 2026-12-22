@@ -1,8 +1,12 @@
 """Client du registre, seul juge des accès et seul à écrire dans le journal."""
 
+from typing import BinaryIO
 from uuid import UUID
 
 import httpx2
+
+# Le registre relit ce qu'il reçoit avant de répondre.
+DELAI_DEPOT = 30 * 60
 
 
 class Refus(Exception):
@@ -18,9 +22,11 @@ class Registre:
         self._client = client
         self._secret = secret
 
-    def _appeler(self, methode: str, chemin: str, entetes: dict, corps: dict | None = None):
+    def _appeler(
+        self, methode: str, chemin: str, entetes: dict, corps: dict | None = None, **options
+    ):
         try:
-            r = self._client.request(methode, chemin, headers=entetes, json=corps)
+            r = self._client.request(methode, chemin, headers=entetes, json=corps, **options)
         except httpx2.HTTPError as e:
             raise Refus(503, "Le registre ne répond pas. Réessayez dans un instant.") from e
         if r.is_success:
@@ -44,8 +50,19 @@ class Registre:
             {"sha256": sha256, "motif": motif},
         )  # fmt: skip
 
-    def verifier_acces(self, affaire_id: UUID, autorisation: str) -> None:
-        self._appeler("GET", f"/api/affaires/{affaire_id}", {"Authorization": autorisation})
+    def verifier_acces(self, affaire_id: UUID, autorisation: str) -> dict:
+        return self._appeler("GET", f"/api/affaires/{affaire_id}", {"Authorization": autorisation})
+
+    def deposer_extrait(
+        self, analyse_id: UUID, fichier: BinaryIO, taille: int, autorisation: str, **champs: str
+    ) -> dict:
+        return self._appeler(
+            "PUT", f"/interne/analyses/{analyse_id}/extrait",
+            {"Authorization": autorisation, "X-Forensicx-Secret": self._secret,
+             "Content-Length": str(taille)},
+            params=champs, content=iter(lambda: fichier.read(1024 * 1024), b""),
+            timeout=DELAI_DEPOT,
+        )  # fmt: skip
 
     def demander(
         self, copie_id: UUID, analyse_id: UUID, outil: str, motif: str, autorisation: str

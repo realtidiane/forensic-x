@@ -13,7 +13,7 @@ from itertools import chain, islice
 from pathlib import Path
 
 from .echange import Bilan, Echec, lancer, servir
-from .journaux import douteux
+from .journaux import douteux, rendre_visible
 
 ANALYSEURS = "winevtx,winevt"
 SORTIE = "chronologie.jsonl"
@@ -175,7 +175,7 @@ class Plaso:
             "log2timeline", self.programmes / "log2timeline",
             [*communs, "log2timeline.log.gz", "--status_view", "none", "--workers", "2",
              "--temporary_directory", str(travail), "--parsers", ANALYSEURS,
-             "--storage-file", "chronologie.plaso", str(copie)],
+             "--storage-file", "chronologie.plaso", str(rendre_visible(copie, travail))],
             bruts,
         )  # fmt: skip
         self._verifier(extraction, "log2timeline")
