@@ -10,7 +10,7 @@ from importlib.metadata import version
 from itertools import chain, islice
 from pathlib import Path
 
-from . import changements, traces
+from . import changements, registre, traces
 from .echange import Bilan, Echec, lancer, servir
 from .journaux import ARCHIVE, Extraction, extraire
 from .morceaux import preparer
@@ -326,8 +326,8 @@ class SleuthKit:
 
     def _extraire(
         self, copie: Path, bruts: Path, volumes: list[Volume], executions: list[dict]
-    ) -> tuple[Extraction, traces.Traces]:
-        """Sort des volumes NTFS les journaux Windows, les tâches et l'historique web."""
+    ) -> tuple[Extraction, traces.Traces, registre.Registre]:
+        """Sort des volumes NTFS les journaux Windows, les tâches, l'historique web, le registre."""
         travail = bruts.parent / "travail"
         secteurs = {v.partition.debut: v.partition.secteur for v in volumes}
 
@@ -346,6 +346,7 @@ class SleuthKit:
         return (
             extraire(fichiers(), copier, bruts, travail),
             traces.lire(fichiers(), copier, bruts, travail),
+            registre.lire(fichiers(), copier, bruts, travail),
         )
 
     def analyser(self, copie: Path, bruts: Path) -> Bilan:
@@ -373,18 +374,17 @@ class SleuthKit:
         nombre = sum(1 for v in volumes for _ in lire_fichiers(bruts, v))
         modifies = sum(1 for v in volumes for _ in lire_modifications(bruts, v))
         effaces = sum(c["donnees"]["efface"] for v in volumes for c in lire_fichiers(bruts, v))
-        journaux, lues = self._extraire(copie, bruts, volumes, executions)
+        journaux, lues, ruches = self._extraire(copie, bruts, volumes, executions)
         par_nom = Counter(nom for nom, _ in _changements(bruts, volumes))
         changes = par_nom.total()
-        fixes = len(constats) + len(journaux.constats) + len(lues.constats) + nombre
+        constats += [*journaux.constats, *lues.constats, *ruches.constats]
+        fixes = len(constats) + nombre
         reste = max(CONSTATS_MAX - fixes, 0)
         parts = partager(par_nom, max(reste - modifies, reste // 2))
         gardes = sum(parts.values())
         total = fixes + modifies + gardes
         suite = chain(
             constats,
-            journaux.constats,
-            lues.constats,
             chain.from_iterable(lire_fichiers(bruts, v) for v in volumes),
             garder_changements(bruts, volumes, par_nom, parts),
             chain.from_iterable(lire_modifications(bruts, v) for v in volumes),
@@ -392,6 +392,7 @@ class SleuthKit:
         coupee = table_coupee(sortie, taille) or any(v.coupe for v in volumes)
         entier = (
             not (inconnues or coupee or journaux.manquants or lues.illisibles)
+            and not (ruches.illisibles or ruches.en_retard)
             and all(v.complet and v.changements_complets is not False for v in volumes)
             and len(partitions) <= PARTITIONS_MAX
             and total <= CONSTATS_MAX
@@ -400,7 +401,7 @@ class SleuthKit:
             "terminee" if entier else "partielle",
             _message(
                 nombre, effaces, changes, gardes, total, volumes, inconnues, len(partitions),
-                coupee, journaux, lues,
+                coupee, journaux, lues, ruches,
             ),
             islice(suite, CONSTATS_MAX),
             {
@@ -410,6 +411,9 @@ class SleuthKit:
                 "changements": changes,
                 "journaux_extraits": len(journaux.constats),
                 "traces_illisibles": lues.illisibles[:100],
+                "ruches": ruches.ruches[:100],
+                "ruches_illisibles": ruches.illisibles[:100],
+                "ruches_en_retard": ruches.en_retard[:100],
                 "archive_des_traces": f"bruts/{traces.ARCHIVE}" if lues.constats else None,
                 "archive_des_journaux": f"bruts/{ARCHIVE}" if journaux.constats else None,
             },
@@ -419,7 +423,7 @@ class SleuthKit:
 def _message(
     nombre: int, effaces: int, changes: int, gardes: int, total: int, volumes: list[Volume],
     inconnues: list[Partition], partitions: int,
-    coupee: bool, journaux: Extraction, lues: traces.Traces,
+    coupee: bool, journaux: Extraction, lues: traces.Traces, ruches: registre.Registre,
 ) -> str:  # fmt: skip
     phrases = [f"Volumes lus : {len(volumes)}. Éléments : {nombre}, dont {effaces} effacés."]
     if changes:
@@ -441,6 +445,15 @@ def _message(
         phrases.append(
             f"Tâches ou historiques illisibles ou lus en partie : {len(lues.illisibles)} ({noms})."
         )
+    if ruches.ruches:
+        phrases.append(f"Fichiers du registre lus : {len(ruches.ruches)}.")
+    for chemins, defaut in (
+        (ruches.illisibles, "illisibles ou lus en partie"),
+        (ruches.en_retard, "sans leurs derniers changements"),
+    ):
+        if chemins:
+            noms = ", ".join(c.rpartition("/")[2][-100:] for c in chemins[:3])
+            phrases.append(f"Fichiers du registre {defaut} : {len(chemins)} ({noms}).")
     if coupee:
         phrases.append(
             "L'image s'arrête avant la fin du disque : des partitions ou des fichiers peuvent"

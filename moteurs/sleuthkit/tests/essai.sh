@@ -86,6 +86,21 @@ assert (date[:19], visite["utilisateur"]) == ("2020-09-19T02:33:44", "Awa"), (da
 assert lus["telechargement_web"][1]["adresse"] == "https://exemple.test/copie.exe"
 print("Tâche planifiée et historique d'Edge lus.")
 FIN
+python3 -I - "$poste/constats.jsonl" <<'FIN'
+import json, sys
+lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+lus = {c["type"]: (c["date"], c["donnees"]) for c in lus}
+copie, quand = r"C:\Users\Awa\copie.exe", "2020-09-19T02:34:20"
+date, lance = lus["execution_programme"]
+assert (date[:19], lance["programme"], lance["nombre"], lance["utilisateur"]) == (quand, copie, 3, "Awa")
+assert lus["demarrage_automatique"][1]["commande"] == lus["service_windows"][1]["commande"] == copie
+date, compte = lus["compte_windows"]
+assert (compte["nom"], compte["administrateur"], compte["derniere_connexion"][:19]) == ("awa", True, quand)
+assert lus["peripherique_usb"][0][:19] == quand
+assert lus["saisie_windows"][1]["valeur"] == r"\\10.0.0.5\c$"
+assert lus["reglage_windows"][1]["valeur"] == "Windows fictif"
+print("Registre de Windows lu : sept sortes de faits.")
+FIN
 # La base d'Internet Explorer que le projet Plaso publie pour ses propres essais.
 curl -fsSL --retry 3 -o "$T/WebCacheV01.dat" \
   https://raw.githubusercontent.com/log2timeline/plaso/20261027/test_data/WebCacheV01.dat
@@ -100,6 +115,18 @@ assert len(lues) == 88 and (lues[0][1], lues[0][2]["adresse"]) == premiere, lues
 # Deux adresses très longues sont rangées à part dans la base.
 assert all(":" in v["adresse"] for _, _, v in lues), lues
 print("Base d Internet Explorer lue : 88 visites.")'
+# Le registre d'un vrai Windows 7, du même projet.
+curl -fsSL --retry 3 -o "$T/NTUSER.DAT" \
+  https://raw.githubusercontent.com/log2timeline/plaso/20261027/test_data/NTUSER-WIN7.DAT
+echo "672abb15ae62fa8c002c5ee0a730cf83cd5f40706d5ffdec8f1179cf47a0bd03  $T/NTUSER.DAT" | sha256sum --quiet -c -
+docker run --rm --network none -v "$T/NTUSER.DAT:/ruche:ro" forensicx-moteur-sleuthkit python3 -c '
+import io
+from moteur_sleuthkit.registre import Ruche, lire_compte
+lues = list(lire_compte("a")(Ruche("/ruche", "/ruche", io.StringIO(), 0), {}))
+lances = {d["programme"]: (date, d["nombre"]) for genre, date, _, d, _ in lues if genre == "execution_programme"}
+attendu = ("2010-11-10T07:49:37.078067+00:00", 12)
+assert len(lances) == 62 and lances[r"C:\Windows\System32\calc.exe"] == attendu, lances
+print("Registre d un vrai Windows 7 lu : 62 programmes lancés.")'
 [ "$(sha256sum "$T"/copies/*)" = "$avant" ]
 echo "Images inchangées."
 [ "$(docker exec $NOM ls /sys/class/net)" = lo ]

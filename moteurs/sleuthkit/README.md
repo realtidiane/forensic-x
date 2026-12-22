@@ -9,10 +9,11 @@ l'analyse : prévoir sa taille en place libre.
 
 ## Ce que l'analyste doit savoir
 
-- Le moteur lit les noms, les tailles et les dates. Il ne sort du disque que trois sortes de
-  fichiers, s'ils ne sont pas effacés : les journaux Windows de `Windows/System32/winevt/Logs`
-  (`bruts/journaux-windows.zip`), les tâches planifiées et l'historique des navigateurs
-  (`bruts/traces-windows.zip`). La même image rend toujours les mêmes archives.
+- Le moteur lit les noms, les tailles et les dates. Il ne lit le contenu que de quatre
+  sortes de fichiers, s'ils ne sont pas effacés : les journaux Windows de
+  `Windows/System32/winevt/Logs` (`bruts/journaux-windows.zip`), les tâches planifiées et
+  l'historique des navigateurs (`bruts/traces-windows.zip`), et le registre de Windows, dont seules
+  les clés utiles sont transcrites (`bruts/registre.txt`). La même image rend toujours les mêmes sorties.
 - Tâches planifiées : la commande, ses arguments, ses déclencheurs et son compte, d'après
   `Windows/System32/Tasks`. La date est celle du fichier. Une tâche connue du seul registre de
   Windows, sans fichier, n'apparaît pas.
@@ -20,7 +21,16 @@ l'analyse : prévoir sa taille en place libre.
   Explorer et de l'Explorateur (`WebCacheV01.dat`), qui note aussi des fichiers ouverts et des
   serveurs FTP. Une navigation privée ou un historique effacé n'y sont pas. Une visite ne dit pas
   qui était devant l'écran. Les restes de lignes effacées à l'intérieur d'une base ne sont pas
-  cherchés : `bruts/traces-windows.zip` permet de les fouiller avec un outil spécialisé. Pour Internet Explorer, seule la dernière visite de chaque page est sûre.
+  cherchés : `bruts/traces-windows.zip` permet de les fouiller avec un outil spécialisé. Pour
+  Internet Explorer, seule la dernière visite de chaque page est sûre.
+- Registre de Windows : programmes lancés, démarrages automatiques, services, comptes, clés USB,
+  saisies et réglages, d'après `SOFTWARE`, `SYSTEM`, `SAM`, `Amcache.hve` et le `NTUSER.DAT` de
+  chaque compte. Les changements encore dans les journaux d'une ruche (`.LOG1`, `.LOG2`) y sont
+  repris, sauf ceux du format d'avant Windows 8.1 : le message le dit alors.
+- UserAssist et BAM prouvent un lancement. Amcache et ShimCache montrent qu'un programme a été vu par
+  Windows, pas qu'il a été lancé. ShimCache n'est lu qu'à partir de Windows 8.1.
+- Le registre d'un contrôleur de domaine ne contient pas les comptes du domaine. Les empreintes de
+  mots de passe ne sont jamais recopiées, et les clés effacées ne sont pas cherchées.
 - Un fichier effacé est visible tant que son entrée existe. Si l'entrée a resservi, sa taille et
   ses dates sont celles d'un autre fichier : le constat le dit.
 - Le journal des changements de Windows (`$UsnJrnl`) donne le nom et l'heure des fichiers créés,

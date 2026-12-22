@@ -62,8 +62,13 @@ class Illisible(Exception):
     pass
 
 
+def ecrivable(texte: str) -> str:
+    """Une moitié de caractère, qu'un nom piégé peut contenir, ne s'écrit pas en UTF-8."""
+    return texte.encode("utf-8", errors="replace").decode()
+
+
 def _couper(valeur: object) -> str | None:
-    texte = str(valeur).replace("\0", "").strip() if valeur is not None else ""
+    texte = ecrivable(str(valeur)).replace("\0", "").strip() if valeur is not None else ""
     return texte[:TEXTE_MAX] or None
 
 

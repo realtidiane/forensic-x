@@ -127,6 +127,13 @@ const vues: [TypeConstat, string][] = [
   ["tache_planifiee", "Tâches planifiées"],
   ["visite_web", "Pages visitées"],
   ["telechargement_web", "Téléchargements"],
+  ["execution_programme", "Programmes"],
+  ["demarrage_automatique", "Démarrages"],
+  ["service_windows", "Services"],
+  ["compte_windows", "Comptes"],
+  ["peripherique_usb", "Clés USB"],
+  ["saisie_windows", "Saisies"],
+  ["reglage_windows", "Réglages"],
   ["partition", "Partitions"],
   ["journal_windows", "Journaux Windows"],
   ["machine", "Machines"],
@@ -209,7 +216,7 @@ function Resultats(props: {
         </div>
       )}
       <div className="filtres">
-        <div role="group" aria-label="Type de résultat" className="boutons">
+        <div role="group" aria-label="Type de résultat" className="boutons vues">
           {vues.filter(([code]) => analyse.constats?.[code]).map(([code, libelle]) => (
             <button
               key={code}
@@ -463,6 +470,52 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Fichier", (c) => <TelechargementWeb donnees={c.donnees} />],
     ["Taille", (c) => (c.donnees.octets === null ? "Inconnue" : octets(c.donnees.octets))],
     ["Navigateur", (c) => <Navigateur donnees={c.donnees} />],
+  ],
+  execution_programme: [
+    ["Date", (c) => <DateProgramme type={c.type_date} date={c.date} />],
+    ["Programme", (c) => <Programme donnees={c.donnees} />],
+    ["Trace", (c) => <Trace donnees={c.donnees} />],
+  ],
+  demarrage_automatique: [
+    ["Clé modifiée", (c) => instant(c.date) || "Inconnue"],
+    ["Commande", (c) => <Demarrage donnees={c.donnees} />],
+    ["Compte", (c) => texte(c.donnees.utilisateur) || "Tous"],
+  ],
+  service_windows: [
+    ["Clé modifiée", (c) => instant(c.date) || "Inconnue"],
+    ["Service", (c) => <Service donnees={c.donnees} />],
+    ["Démarrage", (c) => texte(c.donnees.demarrage)],
+    ["Compte", (c) => texte(c.donnees.compte) || "Non précisé"],
+  ],
+  compte_windows: [
+    ["Créé ou renommé", (c) => instant(c.date) || "Inconnu"],
+    ["Compte", (c) => <CompteWindows donnees={c.donnees} />],
+    [
+      "Connexions",
+      (c) => (
+        <>
+          {texte(c.donnees.connexions)}
+          <small>Dernière : {instant(c.donnees.derniere_connexion) || "inconnue"}</small>
+          {c.donnees.dernier_echec && <small>Dernier échec : {instant(c.donnees.dernier_echec)}</small>}
+        </>
+      ),
+    ],
+    ["Mot de passe changé", (c) => instant(c.donnees.mot_de_passe_change_le) || "Inconnu"],
+  ],
+  peripherique_usb: [
+    ["Dernière connexion", (c) => instant(c.donnees.derniere_connexion) || "Inconnue"],
+    ["Appareil", (c) => <ClefUsb donnees={c.donnees} />],
+    ["Première connexion", (c) => instant(c.donnees.premiere_connexion) || "Inconnue"],
+    ["Dernier retrait", (c) => instant(c.donnees.dernier_retrait) || "Inconnu"],
+  ],
+  saisie_windows: [
+    ["Date", (c) => instant(c.date) || "Avant la dernière saisie"],
+    ["Saisie", (c) => <Saisie donnees={c.donnees} />],
+    ["Compte", (c) => texte(c.donnees.utilisateur)],
+  ],
+  reglage_windows: [
+    ["Réglage", (c) => texte(c.donnees.nom)],
+    ["Valeur", (c) => <span className="lignes">{valeurReglage(c)}</span>],
   ],
   journal_windows: [
     [
@@ -741,6 +794,85 @@ export const Navigateur = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   </>
 );
 
+const datesProgramme: Record<string, string> = {
+  execution: "Dernier lancement",
+  modification: "Fichier modifié",
+  inventaire: "Inventaire de Windows",
+};
+
+const DateProgramme = ({ type, date }: { type: string | null; date: string | null }) => (
+  <>
+    {instant(date) || "Inconnue"}
+    <small>{type && datesProgramme[type]}</small>
+  </>
+);
+
+export const Programme = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <code>{texte(d.programme)}</code>
+    {d.editeur && <small>Éditeur annoncé : {texte(d.editeur)}</small>}
+    {d.sha1 && <small>SHA-1 {texte(d.sha1)}</small>}
+  </>
+);
+
+export const Trace = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    {["UserAssist", "BAM"].includes(texte(d.preuve)) ? "Lancé" : "Présent, peut-être lancé"}
+    <small>
+      {texte(d.preuve)}
+      {d.utilisateur && `, compte ${texte(d.utilisateur)}`}
+      {Number(d.nombre) > 0 && `, ${texte(d.nombre)} fois`}
+    </small>
+  </>
+);
+
+export const Demarrage = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <span className="lignes">{texte(d.nom)}</span>
+    <code>{texte(d.commande)}</code>
+    <small>{texte(d.emplacement)}</small>
+  </>
+);
+
+export const Service = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <span className="lignes">{texte(d.nom)}</span>
+    <code>{[d.commande, d.bibliotheque].filter(Boolean).map(texte).join("\n")}</code>
+    {/* « @fichier,-12 » renvoie à un texte rangé dans un fichier de Windows. */}
+    {d.nom_affiche && !texte(d.nom_affiche).startsWith("@") && <small>{texte(d.nom_affiche)}</small>}
+    {d.pilote && <small>Pilote</small>}
+  </>
+);
+
+export const CompteWindows = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <span className="lignes">{texte(d.nom)}</span>
+    {d.administrateur && <small className="signal">Administrateur</small>}
+    {d.desactive && <small>Désactivé</small>}
+  </>
+);
+
+export const ClefUsb = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <span className="lignes">{texte(d.nom)}</span>
+    <small>
+      Numéro {texte(d.numero_de_serie)}
+      {d.numero_fiable === false && ", donné par Windows : l'appareil n'en a pas"}
+    </small>
+  </>
+);
+
+export const Saisie = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <code>{texte(d.valeur)}</code>
+    <small>{texte(d.genre)}</small>
+  </>
+);
+
+/** Un réglage daté a sa date pour valeur. */
+export const valeurReglage = (c: Pick<Constat, "date" | "donnees">) =>
+  c.date ? instant(c.date) : texte(c.donnees.valeur);
+
 /** Sous NTFS, le nom du fichier a ses propres dates, plus difficiles à falsifier. */
 const DateFichier = ({ valeur, nom }: { valeur: unknown; nom: unknown }) => (
   <>
@@ -794,6 +926,16 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
           " Ce que Windows lance de lui-même. Les tâches rangées dans Microsoft viennent après les autres : la plupart sont livrées avec Windows, mais un intrus peut y cacher la sienne."}
         {type === "visite_web" &&
           " Pages et fichiers ouverts, d'après les navigateurs et l'Explorateur de Windows. Un historique effacé n'apparaît pas."}
+        {type === "execution_programme" &&
+          " UserAssist et BAM prouvent un lancement et le datent. Amcache et ShimCache montrent que Windows a connu ce programme, pas qu'il a été lancé : leur date n'est pas celle d'un lancement."}
+        {type === "demarrage_automatique" &&
+          " Ce que le registre lance à l'ouverture d'une session ou à la place d'un programme. La date est celle de la clé : elle vaut pour sa dernière valeur ajoutée ou changée."}
+        {type === "service_windows" &&
+          " En tête, ceux dont le programme est hors des dossiers de Windows. Windows modifie aussi ces clés de lui-même."}
+        {type === "compte_windows" &&
+          " Comptes propres à cette machine, sans leurs mots de passe. Ceux d'un domaine n'y sont pas."}
+        {type === "saisie_windows" &&
+          " Ce qu'une personne a tapé ou ouvert. Windows ne date que la dernière saisie de chaque liste."}
         {type === "zone_executable" &&
           " De la mémoire à la fois modifiable et exécutable, hors de tout fichier. Un code injecté y ressemble, mais des programmes légitimes en créent aussi : c'est un indice à vérifier."}
         {type === "machine" &&
