@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import tempfile
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
@@ -14,12 +15,15 @@ from uuid import UUID, uuid4
 import httpx2
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 from pydantic import AwareDatetime, BaseModel, StringConstraints
+from starlette.background import BackgroundTask
 
+from . import export
 from .registre import Refus, Registre
+from .resultats import ResultatInvalide
 from .suivi import Suivi
 
 SCHEMA = Path(__file__).with_name("schema.sql")
@@ -36,6 +40,7 @@ RECHERCHE = (
     "(%(texte)s = '' OR strpos(lower(donnees::text), lower(%(json)s)) > 0 AND EXISTS ("
     "SELECT FROM jsonb_each_text(donnees) v WHERE strpos(lower(v.value), lower(%(texte)s)) > 0))"
 )
+Motif = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 Outil = Literal["volatility", "hayabusa", "plaso"]
 
 
@@ -57,7 +62,7 @@ class Contexte:
 class NouvelleAnalyse(BaseModel):
     copie_id: UUID
     outil: Outil
-    motif: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    motif: Motif
 
 
 def contexte(request: Request) -> Contexte:
@@ -187,6 +192,40 @@ def chronologie(
     }  # fmt: skip
 
 
+class NouvelExport(BaseModel):
+    affaire_id: UUID
+    motif: Motif
+
+
+@api.post("/exports")
+def exporter(corps: NouvelExport, acces: Jeton, ctx: Ctx, conn: Conn) -> StreamingResponse:
+    affaire, journal = ctx.registre.lire_affaire(corps.affaire_id, acces)
+    # Sur le disque des analyses et sans nom : le système l'efface même après un arrêt brutal.
+    archive = tempfile.TemporaryFile(dir=ctx.analyses)
+    try:
+        sha256 = export.ecrire(archive, conn, ctx.analyses, affaire, journal)
+        taille = archive.seek(0, os.SEEK_END)
+        archive.seek(0)
+        # Le registre vérifie le rôle et inscrit l'export avant toute remise.
+        ctx.registre.inscrire_export(corps.affaire_id, sha256, corps.motif, acces)
+    except BaseException:
+        archive.close()
+        raise
+    return StreamingResponse(
+        iter(lambda: archive.read(1024 * 1024), b""),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": f'attachment; filename="{export.nom_archive(affaire)}"',
+            "Content-Length": str(taille),
+        },
+        background=BackgroundTask(archive.close),
+    )
+
+
+def _transmettre_manifeste(request: Request, erreur: ResultatInvalide) -> JSONResponse:
+    return JSONResponse({"detail": str(erreur)}, 409)
+
+
 def _transmettre_refus(request: Request, refus: Refus) -> JSONResponse:
     return JSONResponse({"detail": refus.detail}, refus.code)
 
@@ -214,6 +253,7 @@ def creer_application(ouvrir: Callable[[], Contexte], *, suivre: bool = True) ->
     app.include_router(sante)
     app.include_router(api)
     app.add_exception_handler(Refus, _transmettre_refus)
+    app.add_exception_handler(ResultatInvalide, _transmettre_manifeste)
     return app
 
 

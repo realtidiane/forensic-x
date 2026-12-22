@@ -32,3 +32,5 @@
 | 2026-12-22 | Une seule date par événement si les deux sont à moins d'une seconde | Windows date chaque événement deux fois ; un écart plus grand est montré |
 | 2026-12-22 | `acstore` est figé à 20260411 et `psort` est lancé par notre script | `acstore` 20261220 empêche Plaso de fonctionner ; un événement contenant `%%-1` arrêtait la chronologie |
 | 2026-12-22 | La chronologie ne montre que la dernière analyse de chaque preuve par outil | Une analyse refaite doublerait les événements |
+| 2026-12-22 | L'empreinte d'un export est au journal avant sa remise | Une archive modifiée ou inventée se voit. Une remise sans trace est impossible |
+| 2026-12-22 | L'export est refusé si un manifeste diffère de l'empreinte inscrite au journal | Un résultat changé après coup ne doit pas sortir sans alerte |

@@ -71,6 +71,7 @@ jobs:
       - run: ./deploiement/essai.sh
         env:
           FORENSICX_ESSAI_IMAGES: ${{ runner.temp }}/images
+          HORS_LIGNE: oui
       - if: failure()
         run: docker compose logs --tail 80
         working-directory: deploiement

@@ -132,7 +132,7 @@ function messageErreur(statut: number, corps: string): string {
   return `Le service ne répond pas correctement (code ${statut}). Réessayez dans un instant.`;
 }
 
-export async function appeler<T>(methode: string, chemin: string, corps?: unknown): Promise<T> {
+async function demander(methode: string, chemin: string, corps?: unknown): Promise<Response> {
   const reponse = await fetch(`/api${chemin}`, {
     method: methode,
     headers: {
@@ -141,9 +141,25 @@ export async function appeler<T>(methode: string, chemin: string, corps?: unknow
     },
     body: corps === undefined ? undefined : JSON.stringify(corps),
   });
-  const texte = await reponse.text();
-  if (!reponse.ok) throw new Error(messageErreur(reponse.status, texte));
+  if (!reponse.ok) throw new Error(messageErreur(reponse.status, await reponse.text()));
+  return reponse;
+}
+
+export async function appeler<T>(methode: string, chemin: string, corps?: unknown): Promise<T> {
+  const texte = await (await demander(methode, chemin, corps)).text();
   return (texte ? JSON.parse(texte) : undefined) as T;
+}
+
+/** Demande un fichier au service, puis le remet au navigateur comme un téléchargement. */
+export async function telecharger(chemin: string, corps: unknown): Promise<void> {
+  const reponse = await demander("POST", chemin, corps);
+  const nom = /filename="([^"]+)"/.exec(reponse.headers.get("Content-Disposition") ?? "")?.[1];
+  const adresse = URL.createObjectURL(await reponse.blob());
+  const lien = document.createElement("a");
+  lien.href = adresse;
+  lien.download = nom ?? "export.zip";
+  lien.click();
+  setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
 }
 
 /** Envoie un fichier sans le charger en mémoire. fetch n'indique pas la progression d'un envoi. */

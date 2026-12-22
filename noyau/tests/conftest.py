@@ -24,6 +24,7 @@ class FauxRegistre:
 
     def __init__(self):
         self.demandes, self.fins, self.panne = [], [], False
+        self.exports, self.code_export = [], 201
 
     def __call__(self, requete: httpx2.Request) -> httpx2.Response:
         if self.panne:
@@ -35,8 +36,18 @@ class FauxRegistre:
             return httpx2.Response(204)
         if requete.headers.get("Authorization") != "Bearer fatou":
             return httpx2.Response(404, json={"detail": "Introuvable."})
+        if requete.url.path.endswith("/historique"):
+            return httpx2.Response(200, json=[
+                {"sequence": 1, "action": "affaire_ouverte", "motif": "=1+1", "details": {"a": "é"}}
+            ])  # fmt: skip
         if requete.method == "GET":
-            return httpx2.Response(200, json={})
+            return httpx2.Response(200, json={
+                "id": str(AFFAIRE), "reference": "2026/12 été", "intitule": "Essai",
+                "preuves": [{"id": str(PREUVE), "nom": "../m.raw"}],
+            })  # fmt: skip
+        if requete.url.path.endswith("/exports"):
+            self.exports.append(json.loads(requete.content))
+            return httpx2.Response(self.code_export, json={"detail": "Rôle requis."})
         self.demandes.append(json.loads(requete.content))
         return httpx2.Response(201, json={
             "affaire_id": str(AFFAIRE), "preuve_id": str(PREUVE), "nom": "m.raw", "sha256": SHA,

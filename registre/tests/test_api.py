@@ -272,3 +272,18 @@ def test_analyse_inscrite_au_journal(client, comptes, dossier):
     assert comptes["gard"]("POST", "/controle", 200) == []
     comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-anal", 204)
     comptes["anal"]("POST", chemin, 404, corps)
+
+
+def test_export_inscrit_au_journal(comptes, dossier):
+    chemin, corps = f"/affaires/{dossier}/exports", {"motif": "Remise au juge", "sha256": "a" * 64}
+    comptes["gard"]("POST", chemin, 403, corps)
+    comptes["audi"]("POST", chemin, 403, corps)
+    comptes["anal"]("POST", chemin, 422, corps | {"sha256": "court"})
+    assert comptes["anal"]("POST", chemin, 201, corps) == {"avertissement": None}
+    comptes["resp"]("POST", f"/affaires/{dossier}/cloture", 200, {"motif": "fin"})
+    comptes["resp"]("POST", chemin, 201, corps)
+    historique = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)
+    exports = [e for e in historique if e["action"] == "affaire_exportee"]
+    assert len(exports) == 2 and exports[0]["details"] == {"sha256": "a" * 64}
+    comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-anal", 204)
+    comptes["anal"]("POST", chemin, 404, corps)
