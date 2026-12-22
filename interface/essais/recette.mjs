@@ -288,7 +288,7 @@ const abimes = [
   ["aleatoire.pcap", "suricata"], ["aleatoire.pcap", "zeek"], ["tronque.pcap", "suricata"], ["tronque.pcap", "zeek"],
   ["entete.pcap", "suricata"], ["entete.pcap", "zeek"], ["tronque.pcapng", "suricata"], ["tronque.pcapng", "zeek"],
   ["aleatoire.dd", "sleuthkit"], ["tronque.dd", "sleuthkit"], ["zeros.dd", "sleuthkit"], ["faux.E01", "sleuthkit"], ["abime.dd", "sleuthkit"],
-  ["journaux-en.dd", "sleuthkit"], ["aleatoire.raw", "volatility"], ["tronquee.dmp", "volatility"], ["texte.txt", "volatility"],
+  ["coupe-partitions.dd", "sleuthkit"], ["coupe-fat.dd", "sleuthkit"], ["journaux-en.dd", "sleuthkit"], ["aleatoire.raw", "volatility"], ["tronquee.dmp", "volatility"], ["texte.txt", "volatility"],
 ];
 const deposes = {};
 let x;
