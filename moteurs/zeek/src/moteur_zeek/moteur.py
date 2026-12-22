@@ -4,16 +4,20 @@ import json
 from collections.abc import Iterator
 from dataclasses import dataclass
 from importlib.metadata import version
-from itertools import islice
+from itertools import chain, islice
 from pathlib import Path
 
 from .captures import Capture, examiner, preparer
 from .echange import Bilan, Echec, lancer, servir
+from .synthese import resumer
 
 CONSTATS_MAX = 1_000_000
 VALEUR_MAX = 2_000
-# Journaux sur le fonctionnement de Zeek, sans rapport avec la capture.
-INTERNES = {"packet_filter", "reporter", "loaded_scripts", "stats", "capture_loss", "analyzer"}
+# Journaux sur le fonctionnement de Zeek, sans rapport avec la capture, et réponses codées dont
+# `synthese.py` tire les noms.
+INTERNES = {
+    "packet_filter", "reporter", "loaded_scripts", "stats", "capture_loss", "analyzer", "comptes",
+}  # fmt: skip
 EXTREMITES = {
     "origine": "id.orig_h", "port_origine": "id.orig_p",
     "destination": "id.resp_h", "port_destination": "id.resp_p", "connexion": "uid",
@@ -119,17 +123,19 @@ class Zeek:
         execution = lancer(
             "zeek", self.dossier / "bin" / "zeek",
             ["-D", "-C", "-r", str(lisible), "frameworks/files/hash-all-files",
+             str(Path(__file__).with_name("comptes.zeek")),
              "LogAscii::use_json=T", "LogAscii::json_timestamps=JSON::TS_ISO8601"],
             bruts,
         )  # fmt: skip
         nombres = compter(bruts)
         if execution["code"] != 0 and not nombres:
             raise Echec("Zeek s'est arrêté en erreur. Le détail est dans les sorties brutes.")
+        resume = resumer(bruts)
         complet = capture.entiere and execution["code"] == 0
         return Bilan(
             "terminee" if complet else "partielle",
-            _message(capture, nombres, execution["code"] == 0),
-            islice(lire(bruts, nombres), CONSTATS_MAX),
+            _message(capture, nombres, execution["code"] == 0, len(resume)),
+            islice(chain(resume, lire(bruts, nombres)), CONSTATS_MAX),
             {
                 "outil": "Zeek", "version": (self.dossier / "VERSION").read_text().strip(),
                 "moteur": version("moteur-zeek"), "commandes": [execution],
@@ -139,7 +145,7 @@ class Zeek:
         )  # fmt: skip
 
 
-def _message(capture: Capture, nombres: dict[str, int], reussi: bool) -> str:
+def _message(capture: Capture, nombres: dict[str, int], reussi: bool, resume: int) -> str:
     phrases = [f"Paquets lus : {capture.paquets}. Connexions : {nombres.get('conn', 0)}."]
     if not capture.entiere:
         phrases.append(
@@ -148,7 +154,7 @@ def _message(capture: Capture, nombres: dict[str, int], reussi: bool) -> str:
         )
     if not reussi:
         phrases.append("Zeek s'est arrêté avant la fin : des connexions peuvent manquer.")
-    reste, coupes = CONSTATS_MAX, []
+    reste, coupes = max(0, CONSTATS_MAX - resume), []
     for nom, nombre in nombres.items():
         if nombre > reste:
             coupes.append(f"{NOMS.get(nom, nom)}, {reste} sur {nombre}")

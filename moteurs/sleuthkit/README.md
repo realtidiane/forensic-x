@@ -3,11 +3,13 @@
 Lance The Sleuth Kit 4.15.0 sur une image de disque et rend, au
 [format commun](../../docs/format-analyses.md), ses partitions et ses fichiers, effacés compris.
 
-**Entrée** : une image brute (`.dd`, `.img`, `.raw`) ou une image E01 en un seul morceau.
+**Entrée** : une image brute (`.dd`, `.img`, `.raw`) une image E01, ou une archive
+`.zip` avec tous les morceaux d'une image E01 (`.E01`, `.E02`…). L'archive est dépliée le temps de
+l'analyse : prévoir sa taille en place libre.
 
 ## Ce que l'analyste doit savoir
 
-- Le moteur lit les noms, les tailles et les dates. Il n'extrait aucun fichier.
+- Le moteur lit les noms, les tailles et les dates. Il n'extrait aucun fichier du disque.
 - Un fichier effacé est visible tant que son entrée existe. Si l'entrée a resservi, sa taille et
   ses dates sont celles d'un autre fichier : le constat le dit.
 - Un vrai fichier dont le nom finit par « (deleted) » paraît effacé : The Sleuth Kit écrit les deux

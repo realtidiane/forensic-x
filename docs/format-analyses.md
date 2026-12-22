@@ -50,11 +50,24 @@ Une `alerte` de Suricata a les mêmes champs communs (`gravite`, `regle`, `id_re
 `auteurs_de_la_regle`, `techniques`, `details`), avec `categorie`, `protocole`, `paquet` (numéro
 dans la capture) et les adresses du réseau, à la place des champs propres à Windows.
 
+Le moteur mémoire réunit en un constat les lignes de Volatility qui décrivent le même processus ou la
+même connexion, et place d'abord les connexions vers Internet. Une `zone_executable` est de la
+mémoire à la fois modifiable et exécutable : `pid`, `processus`, `adresse`, `octets`, `protection`,
+`contenu` (premiers octets), `instructions`, et `programme`, vrai si elle commence comme un `.exe`.
+
 Le moteur Zeek rend un constat par ligne des journaux de Zeek : `flux` (une connexion),
 `nom_demande` (DNS), `echange_web`, `session_tls`, `certificat`, `fichier`, et `echange` pour les
 autres protocoles. Leur `type_date` vaut `capture`. `origine`, `port_origine`, `destination`,
 `port_destination` et `connexion` relient les constats d'une même connexion. Un `echange` porte le
 nom du `journal` et ses valeurs en texte dans `details`.
+
+Il ajoute deux types tirés de plusieurs journaux, sans date. Une `machine` porte `adresse`, `nom`,
+`mac`, `domaine`, `comptes` (sessions accordées par Kerberos ou NTLM) et `personnes` (noms complets
+que cette machine a demandés au domaine). Une `adresse_externe` porte `adresse`, `noms`, `ports`,
+`inhabituel` (protocole hors de ses ports usuels), `duree_max_s`, `sens`, `machines`, `connexions`, `octets_envoyes`, `octets_recus`, `premiere` et `derniere` ;
+`noms` vaut `null` si ni le DNS, ni une session chiffrée, ni une page web ne la nomme.
+`octets_envoyes` se lit toujours depuis la machine du réseau surveillé. Leurs `sources` donnent au
+plus 50 lignes.
 
 Le moteur The Sleuth Kit rend trois types. Une `partition` porte `debut` (en secteurs), `octets`,
 `description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`

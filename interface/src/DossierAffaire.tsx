@@ -52,7 +52,7 @@ const analysesPossibles = {
     bouton: "Lister les fichiers",
     question: "Lister les fichiers du disque ?",
     consequence:
-      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il n'ouvre et n'extrait aucun fichier.",
+      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il n'ouvre et n'extrait aucun fichier. Une image en plusieurs morceaux (.E01, .E02…) se dépose dans une seule archive .zip.",
   },
   zeek: {
     bouton: "Décrire les échanges",
@@ -311,7 +311,9 @@ function FichePreuve(props: {
         ),
     });
   const adaptees: Outil[] = /\.(evtx|zip)$/i.test(p.nom)
-    ? ["hayabusa", "plaso"]
+    ? /zip$/i.test(p.nom)
+      ? ["hayabusa", "plaso", "sleuthkit"]
+      : ["hayabusa", "plaso"]
     : /\.(pcap|pcapng|cap)$/i.test(p.nom)
       ? ["suricata", "zeek"]
       : /\.(dd|img|e01)$/i.test(p.nom)

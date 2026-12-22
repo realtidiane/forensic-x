@@ -31,6 +31,8 @@ for chemin in direct.glob("*.log"):
         )
 obtenu = Counter()
 for constat in lire(resultat / "constats.jsonl"):
+    if constat["type"] in ("machine", "adresse_externe"):
+        continue  # Tirés de plusieurs lignes : voir test_synthese.py.
     journal = Path(constat["sources"][0]["fichier"]).stem
     nom = REPERES.get(journal, (None, "connexion", None))[1]
     d = constat["donnees"]

@@ -189,3 +189,37 @@ def test_pid_reutilise_et_processus_hors_liste():
     ]  # fmt: skip
     assert par_nom["vieux.exe"]["donnees"]["ligne_de_commande"] is None
     assert par_nom["vieux.exe"]["donnees"]["dans_la_liste_active"] is False
+
+
+def test_meme_processus_trouve_a_trois_adresses():
+    """La liste active donne une adresse virtuelle, la recherche deux adresses physiques."""
+    lignes = [processus(10, a) for a in (0xE00000123080, 545441536, 1604720384)]
+    (constat,) = convertir({"windows.pslist": lignes[:1], "windows.psscan": lignes[1:]})
+    assert constat["donnees"]["dans_la_liste_active"] is True
+    assert constat["donnees"]["adresse"] == "0xe00000123080" and len(constat["sources"]) == 3
+
+
+def connexion(distante, pid=1):
+    return {
+        "Proto": "TCPv4", "LocalAddr": "10.0.0.1", "LocalPort": 62613, "ForeignAddr": distante,
+        "ForeignPort": 443, "State": "ESTABLISHED", "PID": pid, "Owner": "a.exe", "Created": None,
+    }  # fmt: skip
+
+
+def test_connexions_vers_internet_en_tete():
+    lignes = [connexion("*"), connexion("10.0.0.2"), connexion("8.8.8.8"), connexion("8.8.8.8")]
+    constats = list(convertir({"windows.netscan": lignes}))
+    assert [c["donnees"]["adresse_distante"] for c in constats] == ["8.8.8.8", "*", "10.0.0.2"]
+    assert [s["ligne"] for s in constats[0]["sources"]] == [2, 3]
+
+
+def test_programme_dans_une_zone_executable():
+    zone = {
+        "PID": 3724, "Process": "spoolsv.exe", "Start VPN": 0x4AFC070000, "End VPN": 0x4AFC0A8FFF,
+        "Protection": "PAGE_EXECUTE_READWRITE", "Notes": None, "Hexdump": "\n00 00", "Disasm": None,
+    }  # fmt: skip
+    vide, programme = zone, zone | {"Notes": "MZ header", "Hexdump": "4d 5a 41 52"}
+    constats = [c["donnees"] for c in convertir({"windows.malware.malfind": [vide, programme]})]
+    assert [c["programme"] for c in constats] == [True, False]
+    assert (constats[0]["adresse"], constats[0]["octets"]) == ("0x4afc070000", 0x39000)
+    assert constats[1]["contenu"] == "00 00"

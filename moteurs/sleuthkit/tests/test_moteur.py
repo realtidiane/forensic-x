@@ -1,6 +1,8 @@
 import hashlib
+import io
 import json
 import uuid
+import zipfile
 
 import pytest
 
@@ -210,3 +212,44 @@ def test_maximum_annonce(analyser, monkeypatch):
     monkeypatch.setattr(moteur, "CONSTATS_MAX", 2)
     etat, constats = analyser({"fsstat-0": NTFS, "fls-0": ligne("/a") * 3})
     assert etat["etat"] == "partielle" and len(constats) == 2 and "Seuls 2" in etat["message"]
+
+
+def archive(*noms):
+    contenu = io.BytesIO()
+    with zipfile.ZipFile(contenu, "w") as z:
+        for nom in noms:
+            z.writestr(nom, nom)
+    return contenu.getvalue()
+
+
+def test_image_en_plusieurs_morceaux(analyser, d, monkeypatch):
+    vus = {}
+    ouvrir = moteur.SleuthKit._ouvrir
+
+    def espion(self, copie, bruts, partition):
+        vus.update({p.name: p.read_text() for p in copie.parent.iterdir()} | {"ouvert": copie.name})
+        return ouvrir(self, copie, bruts, partition)
+
+    monkeypatch.setattr(moteur.SleuthKit, "_ouvrir", espion)
+    contenu = archive("DC01/disque.E02", "DC01/disque.E01", "DC01/disque.E01.txt")
+    etat, _ = analyser({"fsstat-0": NTFS, "fls-0": ligne("/a")}, contenu)
+    assert etat["etat"] == "terminee"
+    assert vus == {
+        "image.E01": "DC01/disque.E01", "image.E02": "DC01/disque.E02", "ouvert": "image.E01",
+    }  # fmt: skip
+    assert not (d.resultats / IDENTIFIANT / "travail").exists()
+
+
+@pytest.mark.parametrize(
+    ("contenu", "message"),
+    [
+        (archive("a.E01", "a.E03"), "manque des morceaux de l'image : .E02"),
+        (archive("a.E01", "b.E02"), "plusieurs images"),
+        (archive("x/a.E01", "y/a.E01"), "plusieurs images"),
+        (archive("Security.evtx"), "aucune image .E01"),
+        (archive("a.E01")[:-30], "abîmée"),
+    ],
+)
+def test_archive_refusee(analyser, contenu, message):
+    etat, _ = analyser({"fsstat-0": NTFS, "fls-0": ligne("/a")}, contenu)
+    assert etat["etat"] == "echouee" and message in etat["message"]

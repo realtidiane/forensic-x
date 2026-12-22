@@ -115,10 +115,13 @@ const vues: [TypeConstat, string][] = [
   ["evenement", "Événements"],
   ["processus", "Processus"],
   ["connexion", "Connexions"],
+  ["zone_executable", "Code en mémoire"],
   ["systeme", "Système"],
   ["fichier_disque", "Fichiers du disque"],
   ["modification_fichier", "Modifications"],
   ["partition", "Partitions"],
+  ["machine", "Machines"],
+  ["adresse_externe", "Adresses d'Internet"],
   ["echange_web", "Pages web"],
   ["nom_demande", "Noms demandés"],
   ["session_tls", "Sessions chiffrées"],
@@ -320,6 +323,21 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Processus", (c) => `${texte(c.donnees.processus)} (${texte(c.donnees.pid)})`],
     ["Créée", (c) => instant(c.date)],
   ],
+  zone_executable: [
+    ["Processus", (c) => `${texte(c.donnees.processus)} (${texte(c.donnees.pid)})`],
+    [
+      "Zone",
+      (c) => (
+        <>
+          {texte(c.donnees.adresse)}
+          <small>{octets(c.donnees.octets)}</small>
+          {c.donnees.programme === true && <small className="signal">Contient un programme</small>}
+        </>
+      ),
+    ],
+    ["Début du contenu", (c) => <code>{texte(c.donnees.contenu)}</code>],
+    ["Lu comme instructions", (c) => <code>{texte(c.donnees.instructions)}</code>],
+  ],
   alerte: [
     [
       "Gravité",
@@ -392,6 +410,91 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
   modification_fichier: [
     ["Modifié", (c) => instant(c.date)],
     ["Fichier", (c) => <FichierDisque donnees={c.donnees} />],
+  ],
+  machine: [
+    [
+      "Machine",
+      (c) => (
+        <>
+          {texte(c.donnees.nom) || "Sans nom"}
+          <small>{texte(c.donnees.domaine)}</small>
+        </>
+      ),
+    ],
+    [
+      "Adresse",
+      (c) => (
+        <>
+          {texte(c.donnees.adresse)}
+          {texte(c.donnees.mac) && <small>MAC {texte(c.donnees.mac)}</small>}
+        </>
+      ),
+    ],
+    [
+      "Comptes",
+      (c) => (
+        <>
+          {texte(c.donnees.comptes)}
+          {texte(c.donnees.personnes) && (
+            <small>Noms complets demandés : {texte(c.donnees.personnes)}</small>
+          )}
+        </>
+      ),
+    ],
+  ],
+  adresse_externe: [
+    [
+      "Adresse",
+      (c) => (
+        <>
+          {texte(c.donnees.adresse)}
+          {c.donnees.noms ? (
+            <small>{texte(c.donnees.noms)}</small>
+          ) : (
+            <small className="signal">Aucun nom dans la capture</small>
+          )}
+        </>
+      ),
+    ],
+    [
+      "Ports",
+      (c) => (
+        <>
+          {texte(c.donnees.ports)}
+          <small>
+            {Number(c.donnees.connexions).toLocaleString("fr")}{" "}
+            {c.donnees.connexions === 1 ? "connexion" : "connexions"}, sens {texte(c.donnees.sens)}
+          </small>
+          {texte(c.donnees.inhabituel) && (
+            <small className="signal">Inhabituel : {texte(c.donnees.inhabituel)}</small>
+          )}
+        </>
+      ),
+    ],
+    ["Machines", (c) => texte(c.donnees.machines)],
+    [
+      "Volume",
+      (c) => (
+        <>
+          Envoyé : {octets(c.donnees.octets_envoyes)}
+          <small>Reçu : {octets(c.donnees.octets_recus)}</small>
+        </>
+      ),
+    ],
+    [
+      "Période",
+      (c) => (
+        <>
+          {instant(c.donnees.premiere)}
+          <small>{instant(c.donnees.derniere)}</small>
+          {Number(c.donnees.duree_max_s) >= 3600 && (
+            <small>
+              Connexion la plus longue : {(Number(c.donnees.duree_max_s) / 3600).toFixed(1).replace(".", ",")} h
+            </small>
+          )}
+        </>
+      ),
+    ],
   ],
   certificat: [
     ["Vu le", (c) => instant(c.date)],
@@ -544,11 +647,17 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
   return (
     <>
       <p className="aide">
-        Heures en UTC.
+        {type !== "machine" && type !== "zone_executable" && "Heures en UTC."}
         {type === "processus" &&
           " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
         {type === "fichier_disque" &&
           " Un fichier effacé reste visible tant que sa place n'a pas resservi."}
+        {type === "zone_executable" &&
+          " De la mémoire à la fois modifiable et exécutable, hors de tout fichier. Un code injecté y ressemble, mais des programmes légitimes en créent aussi : c'est un indice à vérifier."}
+        {type === "machine" &&
+          " Ce que la capture dit de chaque machine : adresses attribuées et sessions ouvertes."}
+        {type === "adresse_externe" &&
+          " En tête, les adresses sans nom dans la capture ou jointes de façon inhabituelle. C'est un indice à vérifier, pas une preuve : leur nom a pu être demandé avant la capture."}
         {type === "alerte" &&
           " Une alerte est un indice à vérifier. Les plus graves sont en tête."}
       </p>

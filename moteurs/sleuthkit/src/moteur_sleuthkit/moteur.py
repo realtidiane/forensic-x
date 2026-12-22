@@ -10,6 +10,7 @@ from itertools import chain, islice
 from pathlib import Path
 
 from .echange import Bilan, Echec, lancer, servir
+from .morceaux import preparer
 
 CONSTATS_MAX = 1_000_000
 PARTITIONS_MAX = 128
@@ -247,6 +248,7 @@ class SleuthKit:
         )
 
     def analyser(self, copie: Path, bruts: Path) -> Bilan:
+        copie = preparer(copie, bruts.parent / "travail")
         executions = [self._lancer("partitions", "mmls", [str(copie)], bruts)]
         sortie = (bruts / "partitions.txt").read_text(encoding="utf-8", errors="replace")
         taille = taille_du_disque(copie)
@@ -264,8 +266,8 @@ class SleuthKit:
         if not volumes:
             raise Echec(
                 "Aucun système de fichiers reconnu. Il faut une image de disque brute ou E01."
-                " Un disque chiffré, une image coupée ou une image E01 en plusieurs morceaux ne se"
-                " lit pas ici."
+                " Un disque chiffré ou une image coupée ne se lit pas ici. Une image en plusieurs"
+                " morceaux (.E01, .E02…) se dépose dans une seule archive .zip."
             )
         nombre = sum(1 for v in volumes for _ in lire_fichiers(bruts, v))
         effaces = sum(c["donnees"]["efface"] for v in volumes for c in lire_fichiers(bruts, v))

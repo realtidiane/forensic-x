@@ -16,6 +16,7 @@ from .echange import Bilan, empreinte, lancer, servir
 
 COMMANDES = (
     "windows.info", "windows.pslist", "windows.psscan", "windows.cmdline", "windows.netscan",
+    "windows.malware.malfind",
 )  # fmt: skip
 # Sans la table, Volatility la demande à Microsoft. Hors ligne, il nomme l'adresse et renonce.
 TABLE_MANQUANTE = re.compile(r"/symbols/([A-Za-z0-9_.]{1,100})/([0-9A-F]{32})([0-9A-Fa-f]{1,8})/")
