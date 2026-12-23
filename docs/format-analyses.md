@@ -28,6 +28,9 @@ efface les sorties inachevées et rend l'état `annulee`.
 `etat.json` est écrit en dernier : les autres fichiers sont complets quand l'état n'est plus
 `en_cours`. `partielle` signifie qu'une commande au moins a échoué ; `message` dit laquelle.
 
+Entre deux demandes, le moteur touche `resultats/.vivant`, vide, toutes les deux secondes environ.
+Pendant une analyse, la date de ce fichier ne change pas.
+
 ## Constat
 
 | Champ | Contenu |

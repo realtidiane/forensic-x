@@ -18,14 +18,20 @@ PRIVE = ICI / "prive"
 MOTS_DE_PASSE = PRIVE / "mots-de-passe"
 SECRETS = (
     "base_registre_admin", "base_registre_service", "base_comptes", "comptes_admin", "base_noyau",
-    "noyau",
+    "noyau", "administration", "administration_comptes",
 )  # fmt: skip
 # L'outil de Volatility, qui demande par défaut la table sans chiffrement.
 CONVERTIR = """import runpy
 from volatility3.framework import constants
 constants.SYMBOL_SERVER_URL = "https://msdl.microsoft.com/download/symbols"
 runpy.run_module("volatility3.framework.symbols.windows.pdbconv", run_name="__main__")"""
-ROLES = ("gardien", "analyste", "responsable", "auditeur")
+ADMINISTRATEUR = "administrateur"
+ROLES = ("gardien", "analyste", "responsable", "auditeur", ADMINISTRATEUR)
+CLIENT_ADMINISTRATION = "forensicx-administration"
+# Ce que le service d'administration peut faire dans Keycloak, et rien d'autre.
+DROITS_ADMINISTRATION = (
+    "manage-users", "view-users", "view-clients", "view-events", "view-realm",
+)  # fmt: skip
 
 
 def commande_docker() -> list[str]:
@@ -188,7 +194,40 @@ def provisoire() -> dict:
     return {"type": "password", "value": secrets.token_urlsafe(12), "temporary": True}
 
 
+def relier_administration(_: argparse.Namespace | None = None) -> None:
+    """Donne au service d'administration son accès à Keycloak. Peut être relancé sans risque."""
+    if ADMINISTRATEUR not in {r["name"] for r in json.loads(keycloak("get", "roles"))}:
+        keycloak("create", "roles", "-f", "-", corps={
+            "name": ADMINISTRATEUR,
+            "description": "Gère les comptes et surveille le système, sans ouvrir d'affaire",
+        })  # fmt: skip
+    client = {
+        "clientId": CLIENT_ADMINISTRATION,
+        "name": "Service d'administration FORENSIC-X",
+        "secret": (MOTS_DE_PASSE / "administration_comptes").read_text().strip(),
+        "publicClient": False,
+        "serviceAccountsEnabled": True,
+        "standardFlowEnabled": False,
+        "implicitFlowEnabled": False,
+        "directAccessGrantsEnabled": False,
+    }
+    existants = json.loads(keycloak("get", "clients", "-q", f"clientId={CLIENT_ADMINISTRATION}"))
+    if existants:
+        keycloak("update", f"clients/{existants[0]['id']}", "-m", "-f", "-", corps=client)
+    else:
+        # Sans « kc-admin-api », Keycloak refuse le jeton du service. Réglable à la création seulement.
+        portees = {"defaultClientScopes": ["basic", "kc-admin-api", "roles"]}
+        keycloak("create", "clients", "-f", "-", corps=client | portees)
+    droits = [x for d in DROITS_ADMINISTRATION for x in ("--rolename", d)]
+    keycloak("add-roles", "--uusername", f"service-account-{CLIENT_ADMINISTRATION}",
+             "--cclientid", "realm-management", *droits)  # fmt: skip
+
+
 def creer_compte(a: argparse.Namespace) -> None:
+    if ADMINISTRATEUR in a.roles:
+        if len(set(a.roles)) > 1:
+            sys.exit("Un compte administrateur n'a aucun autre rôle : créez deux comptes.")
+        relier_administration()
     mot_de_passe = provisoire()
     keycloak("create", "users", "-f", "-", corps={
         "username": a.identifiant, "firstName": a.prenom, "lastName": a.nom, "email": a.courriel,
@@ -247,6 +286,9 @@ def main() -> None:
     c.add_argument("courriel")
     c.add_argument("roles", nargs="+", choices=ROLES)
     c.set_defaults(action=creer_compte)
+    s.add_parser(
+        "relier-administration", help="rendre au service d'administration son accès aux comptes"
+    ).set_defaults(action=relier_administration)
     s.add_parser("lister-comptes").set_defaults(action=lister_comptes)
     for nom, action, aide in (
         ("desactiver-compte", desactiver_compte, "fermer l'accès, sans effacer l'historique"),

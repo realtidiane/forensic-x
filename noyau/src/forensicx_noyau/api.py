@@ -1,6 +1,7 @@
 """API du noyau. Chaque route demande d'abord au registre si la personne a accès à l'affaire."""
 
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -24,7 +25,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.background import BackgroundTask
 
-from . import export, liens, rapport, redaction
+from . import administration, export, liens, rapport, redaction
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
 from .suivi import Suivi
@@ -96,6 +97,7 @@ class Contexte:
     pool: ConnectionPool
     registre: Registre
     analyses: Path
+    secret_administration: str
 
 
 class NouvelleAnalyse(BaseModel):
@@ -133,6 +135,17 @@ api = APIRouter(prefix="/api")
 def etat_du_service(conn: Conn) -> dict:
     conn.execute("SELECT 1 FROM noyau.analyse LIMIT 1")
     return {"etat": "ok"}
+
+
+# Hors de /api : la passerelle ne publie pas cette route.
+@sante.get("/interne/administration/etat")
+def etat_des_moteurs(
+    ctx: Ctx, conn: Conn, x_forensicx_secret: Annotated[str, Header()] = ""
+) -> dict:
+    """Des nombres et des dates seulement : ni affaire, ni preuve, ni motif."""
+    if not hmac.compare_digest(x_forensicx_secret.encode(), ctx.secret_administration.encode()):
+        raise HTTPException(401, "Service inconnu.")
+    return administration.etat(conn, ctx.analyses)
 
 
 @api.get("/analyses")
@@ -693,6 +706,7 @@ def contexte_environnement() -> Contexte:
             Path(e["FORENSICX_SECRET_NOYAU"]).read_text().strip(),
         ),
         analyses=Path(e["FORENSICX_ANALYSES"]),
+        secret_administration=Path(e["FORENSICX_SECRET_ADMINISTRATION"]).read_text().strip(),
     )
 
 

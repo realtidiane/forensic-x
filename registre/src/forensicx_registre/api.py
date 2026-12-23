@@ -16,14 +16,14 @@ import anyio
 import psycopg
 from anyio import from_thread, to_thread
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg_pool import ConnectionPool
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.requests import ClientDisconnect
 
-from . import cles, membres, scelles
+from . import administration, cles, membres, scelles
 from .coffre import Coffre, CoffreFichiers
 from .erreurs import ErreurIntegrite, ErreurRegistre
 from .identite import JetonInvalide, Personne, Role, Verificateur
@@ -48,6 +48,7 @@ class Contexte:
     scelles: Path
     cle_scelle: Ed25519PrivateKey
     secret_noyau: str
+    secret_administration: str
 
 
 @dataclass(frozen=True)
@@ -162,6 +163,8 @@ def identite(
 
 
 def personne(conn: Conn, p: Annotated[Personne, Depends(identite)]) -> Personne:
+    if Role.ADMINISTRATEUR in p.roles:
+        raise HTTPException(403, "Un compte administrateur n'ouvre aucune affaire.")
     membres.connaitre(conn, p.sujet, p.identifiant, p.nom)
     return p
 
@@ -177,6 +180,11 @@ def avec_role(*roles: Role) -> Callable[..., Personne]:
         return p
 
     return verifier
+
+
+def lecteur_des_comptes(p: Annotated[Personne, Depends(identite)]) -> Personne:
+    exiger_role(p, Role.ADMINISTRATEUR, Role.AUDITEUR)
+    return p
 
 
 Connecte = Annotated[Personne, Depends(personne)]
@@ -221,7 +229,10 @@ def sante(conn: Conn) -> dict:
 
 
 @api.get("/moi")
-def moi(p: Connecte, request: Request) -> dict:
+def moi(conn: Conn, p: Annotated[Personne, Depends(identite)], request: Request) -> dict:
+    # Un administrateur n'est pas proposé comme membre d'une affaire.
+    if Role.ADMINISTRATEUR not in p.roles:
+        membres.connaitre(conn, p.sujet, p.identifiant, p.nom)
     return {
         "identifiant": p.identifiant, "nom": p.nom, "sujet": p.sujet, "roles": sorted(p.roles),
         "alerte": request.app.state.alerte,
@@ -231,6 +242,22 @@ def moi(p: Connecte, request: Request) -> dict:
 @api.get("/utilisateurs")
 def utilisateurs(conn: Conn, _: Responsable) -> list[dict]:
     return membres.lister_utilisateurs(conn)
+
+
+@api.get("/moi/avis")
+def avis(conn: Conn, p: Annotated[Personne, Depends(identite)]) -> list[dict]:
+    """Ce qu'un administrateur a fait à ce compte, et les droits de tout lire donnés."""
+    voit_auditeurs = not p.roles.isdisjoint({Role.RESPONSABLE, Role.AUDITEUR})
+    return administration.avis(conn, p.sujet, p.identifiant, auditeurs=voit_auditeurs)
+
+
+@api.get("/journal-des-comptes")
+def journal_des_comptes(
+    conn: Conn, _: Annotated[Personne, Depends(lecteur_des_comptes)],
+    avant: Annotated[int | None, Query(ge=1)] = None,
+    identifiant: Annotated[str | None, Query(max_length=255, pattern=r"^[^\x00]*$")] = None,
+) -> list[dict]:  # fmt: skip
+    return administration.lister(conn, avant=avant, identifiant=identifiant)
 
 
 @api.get("/affaires")
@@ -499,6 +526,50 @@ async def deposer_extrait(
     return await to_thread.run_sync(enregistrer, limiter=request.app.state.limite_depots)
 
 
+def service_administration(
+    ctx: Ctx, p: Annotated[Personne, Depends(identite)],
+    x_forensicx_secret: Annotated[str, Header()] = "",
+) -> Personne:  # fmt: skip
+    """Le secret du service en plus du jeton : personne n'inscrit une action qui n'a pas lieu."""
+    if not hmac.compare_digest(x_forensicx_secret.encode(), ctx.secret_administration.encode()):
+        raise HTTPException(401, "Service inconnu.")
+    exiger_role(p, Role.ADMINISTRATEUR)
+    return p
+
+
+Administrateur = Annotated[Personne, Depends(service_administration)]
+
+
+class ActionCompte(Motif):
+    action: administration.Action
+    identifiant: Annotated[Texte, StringConstraints(max_length=255)]
+    sujet: Annotated[Texte, StringConstraints(max_length=255)] | None = None
+    details: dict[Annotated[str, StringConstraints(max_length=50)], Texte | None] = {}
+
+
+@interne.post("/administration/journal", status_code=201)
+def inscrire_action(corps: ActionCompte, ctx: Ctx, conn: Conn, p: Administrateur) -> dict:
+    """Appelée avant chaque action sur un compte : sans inscription, l'action n'a pas lieu."""
+    administration.inscrire(conn, acteur=p.acteur, **corps.model_dump())
+    return {"avertissement": _sceller(ctx, conn)}
+
+
+@interne.get("/administration/etat")
+def etat_du_registre(ctx: Ctx, conn: Conn, request: Request, _: Administrateur) -> dict:
+    """Des nombres seulement : ni référence, ni intitulé, ni nom de preuve."""
+    return administration.etat(conn) | {
+        "alerte": request.app.state.alerte,
+        "disques": [
+            administration.disque(nom, dossier)
+            for nom, dossier in (
+                ("Originaux", ctx.coffre.dossier),
+                ("Copies de travail", ctx.copies),
+                ("Scellés", ctx.scelles),
+            )
+        ],
+    }
+
+
 @interne.post("/analyses/{analyse_id}/fin", status_code=204, dependencies=[Depends(noyau)])
 def conclure_analyse(analyse_id: UUID, corps: FinAnalyse, ctx: Ctx, conn: Conn, r: Reg) -> None:
     """L'analyste a pu se déconnecter : le noyau s'annonce avec un secret partagé."""
@@ -563,6 +634,7 @@ def contexte_environnement() -> Contexte:
         scelles=Path(e["FORENSICX_SCELLES"]),
         cle_scelle=cles.lire_cle_scelle(Path(e["FORENSICX_CLE_SCELLE"])),
         secret_noyau=Path(e["FORENSICX_SECRET_NOYAU"]).read_text().strip(),
+        secret_administration=Path(e["FORENSICX_SECRET_ADMINISTRATION"]).read_text().strip(),
     )
 
 

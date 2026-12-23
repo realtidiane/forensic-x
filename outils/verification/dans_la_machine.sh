@@ -41,6 +41,8 @@ noyau() {
     docker rm -f base-essai >/dev/null
 }
 
+administration() { python /code/administration; }
+
 moteur() {
     for m in $moteurs; do
         cmp /code/moteurs/volatility/src/moteur_volatility/echange.py "/code/moteurs/$m/src/moteur_$m/echange.py"
@@ -64,7 +66,7 @@ installation() {
     deploiement/essai.sh || { cd deploiement && docker compose logs --tail 80; return 1; }
 }
 
-[ $# -gt 0 ] || set -- registre noyau $moteurs installation
+[ $# -gt 0 ] || set -- registre noyau administration $moteurs installation
 declare -A resultats
 echecs=0
 for v in "$@"; do

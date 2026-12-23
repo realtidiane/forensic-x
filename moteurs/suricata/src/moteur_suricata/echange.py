@@ -221,5 +221,7 @@ def servir(analyser: Analyse, d: Dossiers | None = None) -> None:
     d = d or Dossiers()
     journal.info("Moteur prêt")
     while True:
+        # L'administrateur voit ainsi un moteur arrêté avant qu'une demande l'attende.
+        (d.resultats / ".vivant").touch()
         parcourir(d, analyser)
         time.sleep(2)
