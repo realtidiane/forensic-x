@@ -197,13 +197,13 @@ export function Tableau() {
           )}
           {e.moteurs && (
             <Carte titre="Moteurs d'analyse">
-              <div className="defilement" tabIndex={0} role="region" aria-label="État des moteurs">
+              <div className="defilement serre" tabIndex={0} role="region" aria-label="État des moteurs">
                 <table>
                   <thead>
                     <tr>
                       <th scope="col">Moteur, dernière fin</th>
                       <th scope="col">État</th>
-                      <th scope="col" className="nombre">En attente</th>
+                      <th scope="col" className="nombre">Attente</th>
                       <th scope="col" className="nombre">Réussies</th>
                       <th scope="col" className="nombre">Échecs</th>
                     </tr>
