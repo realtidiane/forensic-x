@@ -8,6 +8,7 @@ une erreur montre de mauvais résultats, elle n'affirme rien."""
 import json
 import sys
 import time
+from datetime import datetime
 
 from mesurer import demander
 
@@ -69,13 +70,23 @@ FORMAT = {
 }  # fmt: skip
 
 
+def instant(valeur: str | None) -> object:
+    """Ollama n'impose pas le format des dates : « 2026-03-12 » vaut « 2026-03-12T00:00:00 »."""
+    if valeur in (None, "", "null"):
+        return None
+    try:
+        return datetime.fromisoformat(valeur)
+    except ValueError:
+        return valeur
+
+
 def juste(attendu: dict, rendu: dict) -> bool:
     """Un type juste suffit s'il est attendu ; un type étranger à la question est une faute."""
     types = set(rendu["types"])
     return (
         (bool(types) and types <= set(attendu["types"]) if attendu["types"] else not types)
         and rendu["mots"].strip().lower() in attendu["mots"]
-        and (rendu["du"], rendu["au"]) == (attendu["du"], attendu["au"])
+        and all(instant(rendu[k]) == instant(attendu[k]) for k in ("du", "au"))
     )
 
 
