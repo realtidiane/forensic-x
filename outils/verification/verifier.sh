@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Joue toutes les vérifications du dépôt sans GitHub, sur le dernier commit :
-#   outils/verification/verifier.sh [registre|noyau|administration|assistant|MOTEUR|installation]...
-# Sans argument : toutes, sauf « assistant », qui demande le modèle et 7 Go de mémoire.
-# « changes [BASE] » ne joue que ce que les commits depuis BASE (origin/main par défaut) peuvent
-# casser, installation complète toujours comprise. Tout se passe dans un conteneur qui a son propre
-# Docker : une plateforme installée sur la même machine n'est ni arrêtée ni modifiée. Il faut Docker
-# et 30 Go libres.
+#   outils/verification/verifier.sh [registre|noyau|administration|MOTEUR|installation]...
+# Sans argument : toutes. « changes [BASE] » ne joue que ce que les commits depuis BASE (origin/main
+# par défaut) peuvent casser, installation complète toujours comprise. Tout se passe dans un
+# conteneur qui a son propre Docker : une plateforme installée sur la même machine n'est ni arrêtée
+# ni modifiée. Il faut Docker et 30 Go libres.
 # Deux volumes gardent les images et les téléchargements d'une fois à l'autre :
 #   docker volume rm forensicx-verification-docker forensicx-verification-donnees
 set -euo pipefail

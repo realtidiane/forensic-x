@@ -89,25 +89,12 @@ cinq fois la taille des journaux.
 sans les preuves. L'empreinte de l'archive est inscrite au journal. Pour vérifier une copie :
 `sha256sum archive.zip`, puis comparer avec l'entrée « Affaire exportée ».
 
-## Recherche et assistant
+## Recherche
 
 L'écran « Recherche » d'une affaire cherche dans tous les résultats, datés ou non. Une question en
-français y remplit les filtres : des règles lisent les dates et le texte exact, et l'analyste choisit
-les résultats à montrer. Un modèle local peut faire ce choix, qui reste à relire :
-
-```bash
-./gerer.py activer-ia                     # Internet, 9 Go pour l'image puis 5 Go pour le modèle
-sudo docker compose up -d --wait
-sudo docker image prune                   # rend la place de l'image d'origine
-```
-
-- Il lui faut 6 Go de mémoire libre pendant qu'il répond, et environ dix secondes par question, plus une
-  à deux minutes à la première, où le modèle est lu sur le disque. Il rend la mémoire après dix minutes,
-  ou dès qu'une analyse est demandée, et ne répond pas pendant une analyse.
-- Il ne reçoit que la question tapée, jamais une preuve ni un résultat, et ne joint que le noyau.
-- Il s'est trompé sur 2 questions neuves sur 25. Une recherche fausse montre d'autres résultats, elle
-  n'affirme rien ; mesures dans `docs/plans/2026-12-23-ia-questions.md`.
-- `./gerer.py desactiver-ia` le retire. La recherche marche sans lui.
+français y remplit les filtres : des règles fixes y lisent le type de résultat, le texte et les dates.
+L'analyste relit et corrige ces filtres. Aucun modèle d'intelligence artificielle n'est utilisé ; mesures
+dans `docs/plans/2026-12-23-ia-questions.md`.
 
 ## Mise à jour
 
@@ -196,7 +183,6 @@ La relecture extérieure du registre et du coffre reste nécessaire avant tout u
 | `preuves` | registre et sa base | non |
 | `analyses` | noyau et sa base | non |
 | aucun | moteurs d'analyse : ils échangent par dossiers | non |
-| `assistant` | noyau et modèle local, s'il est activé | non |
 | `identites` | Keycloak et sa base | non |
 | `facade` | passerelle, registre, noyau, administration, Keycloak | non |
 | `exterieur` | passerelle seule, ouverte sur 127.0.0.1 par défaut | oui |

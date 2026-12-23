@@ -26,7 +26,7 @@ from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.background import BackgroundTask
 
 from . import administration, export, liens, operations, rapport, redaction
-from .question import Assistant, Occupe, traduire
+from .question import traduire
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
 from .suivi import Suivi
@@ -57,8 +57,6 @@ FILTRES_ALERTES = (
 MACHINES_MAX = 1000
 CONSTATS_PAR_LIEN = 50
 RECENTES_MAX = 60
-# La première question attend que le modèle soit lu sur le disque.
-DELAI_ASSISTANT = 180
 # Limites du calendrier de Python.
 SECONDES_MIN, SECONDES_MAX = -62_135_596_800, 253_402_300_799
 # Les journaux que le moteur disque sort d'une image.
@@ -104,7 +102,6 @@ class Contexte:
     registre: Registre
     analyses: Path
     secret_administration: str
-    assistant: Assistant = Assistant(None)
 
 
 class NouvelleAnalyse(BaseModel):
@@ -273,7 +270,6 @@ def _demander(
             (identifiant, e["affaire_id"], e["preuve_id"], copie_id, outil,
              e["fichier"], e["sha256"], motif, Jsonb(precisions) if precisions else None),
         )  # fmt: skip
-    ctx.assistant.liberer()
     return {"id": identifiant}
 
 
@@ -560,22 +556,11 @@ class Question(BaseModel):
 
 
 @api.post("/question")
-def interpreter(corps: Question, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+def interpreter(corps: Question, acces: Jeton, ctx: Ctx) -> dict:
     """Propose une recherche pour une question. Rien n'est cherché ni inscrit : l'analyste relit
-    d'abord. `assistant` dit si le modèle a choisi les types de résultats, et sinon pourquoi."""
+    d'abord."""
     ctx.registre.verifier_acces(corps.affaire_id, acces)
-    choix, etat = None, "absent"
-    if ctx.assistant.installe:
-        # Le modèle et un moteur ensemble rempliraient la mémoire de la machine.
-        if conn.execute("SELECT 1 FROM noyau.analyse WHERE finie_le IS NULL LIMIT 1").fetchone():
-            etat = "analyse"
-        else:
-            try:
-                choix = ctx.assistant.choisir(corps.question)
-                etat = "utilise" if choix else "muet"
-            except Occupe:
-                etat = "occupe"
-    return traduire(corps.question, choix) | {"assistant": etat}
+    return traduire(corps.question)
 
 
 GenreLien = Literal["adresse", "domaine", "programme", "empreinte", "compte", "machine"]
@@ -879,14 +864,6 @@ def contexte_environnement() -> Contexte:
         ),
         analyses=Path(e["FORENSICX_ANALYSES"]),
         secret_administration=Path(e["FORENSICX_SECRET_ADMINISTRATION"]).read_text().strip(),
-        assistant=Assistant(
-            httpx2.Client(
-                base_url=e["FORENSICX_ASSISTANT"], timeout=DELAI_ASSISTANT, trust_env=False
-            )
-            if e.get("FORENSICX_MODELE")
-            else None,
-            e.get("FORENSICX_MODELE", ""),
-        ),
     )
 
 

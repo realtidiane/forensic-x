@@ -45,30 +45,42 @@ toute nouvelle mesure (`mesure_2`), avec les mêmes seuils.
 La toute première question a pris 81 s avec `llama3.1:8b`, le temps de lire le modèle sur le disque : le
 seuil de 60 s ne vaut donc qu'une fois le modèle en mémoire.
 
-`qwen3:8b` est retenu, de justesse. `deepseek-r1:8b` ne l'est pas : il raisonne avant de répondre,
-même quand on lui demande le contraire, et dépasse déjà la minute.
+`deepseek-r1:8b` est écarté : il raisonne avant de répondre, même quand on lui demande le contraire, et
+dépasse déjà la minute. `qwen3:8b` atteignait le seuil, de justesse, et a été préparé pour la livraison.
 
-Ses deux fautes sur les questions neuves :
+**L'essai d'installation l'a remis en cause.** « Quels fichiers ont été effacés ? » cherchait les dates
+de modification, pas les effacements : une réponse vide aurait pu passer pour une absence de preuve. La
+consigne a été corrigée, puis mesurée une seule fois sur 25 questions écrites avant la correction.
 
-- « entre le 1er et le 3 avril 2026 » : une faute des règles, pas du modèle. Corrigée après la mesure,
-  et vérifiée par un test. Le résultat reste écrit 23.
-- « Toutes les traces de « facture mars.docm » » : deux types choisis au lieu de tous. L'analyste ne
-  verrait pas les autres traces s'il ne relisait pas la recherche.
+| `qwen3:8b`, consigne corrigée | Justes |
+| --- | --- |
+| Questions déjà vues, 6, 25 et 25 | 5, 25 et 25 |
+| **Questions neuves, 25 (`mesure_3`)** | **19**, 12 s au plus |
 
-## Ce qui est livré
+Le modèle est refusé : le seuil était de 23. L'écart entre 25 et 19 montre que la consigne s'était
+ajustée aux questions connues, pas au besoin.
+
+## Ce qui est livré : des règles, sans modèle
+
+Les questions d'un enquêteur nomment presque toujours ce qu'elles cherchent : « alertes », « tâches
+planifiées », « fichiers effacés ». Une liste d'expressions le lit aussi bien, tout de suite et sans
+mémoire. Si aucune ne convient, la recherche porte sur tout.
+
+Les règles ont été réglées sur les 81 questions précédentes, puis mesurées une seule fois sur 25 autres
+(`mesure_4`) : **23 justes sur 25**. Les deux fautes (« récupérer » avec le navigateur, « ATT&CK » pris
+pour un nom) ont été corrigées ensuite ; le résultat reste écrit 23.
 
 - Un écran « Recherche » dans chaque affaire : tous les résultats, datés ou non, par type, texte et
   dates. Il manquait : la chronologie ignore ce qui n'a pas de date.
-- La question remplit les filtres, visibles et modifiables. Sans modèle, les règles seules suffisent
-  pour les dates et le texte.
-- Le modèle en option (`gerer.py activer-ia`), dans son conteneur, sans preuve ni Internet, avec son
-  empreinte vérifiée.
+- La question remplit les filtres, visibles et modifiables.
 
 ## Limites
 
-- 23 sur 25 est le seuil même : une question de moins et il était refusé. Sur 25 questions, la vraie
-  part de réussite peut aller d'environ trois quarts à presque toutes.
-- Claude a écrit les questions, la consigne et les règles. De vraies questions donneront sans doute un
-  moins bon résultat.
+- Claude a écrit `mesure_4` avant les règles, mais la connaissait en les écrivant : 23 sur 25 est
+  optimiste. De vraies questions d'analystes donneront sans doute moins.
+- Une recherche mal comprise peut cacher un résultat. Une liste vide ne prouve donc rien tant que les
+  filtres n'ont pas été relus.
 - Les règles ne lisent pas « hier », « la semaine dernière » ni une date sans année.
 - « La nuit du 5 au 6 » donne les deux jours entiers.
+- Un modèle plus grand, sur une machine avec une carte graphique, n'a pas été essayé. Le banc et la
+  livraison dans un conteneur sans Internet restent dans l'historique (commit 5bb7792).

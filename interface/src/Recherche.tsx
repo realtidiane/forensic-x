@@ -12,7 +12,6 @@ interface Proposition {
   /** En UTC, sans fuseau écrit. Le début est compris, la fin exclue. */
   debut: string | null;
   fin: string | null;
-  assistant: "utilise" | "absent" | "analyse" | "occupe" | "muet";
 }
 
 interface Reponse {
@@ -21,14 +20,8 @@ interface Reponse {
   constats: ConstatDate[];
 }
 
-const aRelire = "Les dates et le texte viennent de la question. Choisissez vous-même les résultats à montrer.";
-const explications: Record<Proposition["assistant"], string> = {
-  utilise: "Recherche préparée par l'assistant, qui n'a lu que votre question. Relisez-la : il peut se tromper de résultats.",
-  absent: aRelire,
-  analyse: `Une analyse est en cours : l'assistant lui laisse la mémoire de la machine. ${aRelire}`,
-  occupe: `L'assistant répond déjà à quelqu'un. ${aRelire}`,
-  muet: `L'assistant n'a pas su répondre. ${aRelire}`,
-};
+const aRelire =
+  "Recherche préparée par des règles fixes à partir des mots de la question. Relisez les filtres : elles peuvent se tromper.";
 const vides = { types: [] as TypeConstat[], recherche: "", debut: "", fin: "" };
 /** Une fin exclue s'affiche comme la dernière minute comprise. */
 const ecrireBorne = (valeur: string | null, retrait = 0) =>
@@ -69,7 +62,7 @@ export function Recherche({ affaire, preuves }: { affaire: string; preuves: Preu
         debut: ecrireBorne(p.debut),
         fin: ecrireBorne(p.fin, 1),
       });
-      setAvis(explications[p.assistant]);
+      setAvis(aRelire);
     } catch (probleme) {
       setErreur((probleme as Error).message);
     }

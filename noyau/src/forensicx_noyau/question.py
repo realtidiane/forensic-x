@@ -1,17 +1,11 @@
-"""Change une question en français en recherche.
+"""Change une question en français en recherche, par des règles fixes, sans modèle.
 
-Des règles lisent les dates et le texte exact à chercher. Un modèle local, s'il est installé,
-choisit seulement où chercher. Il ne reçoit que la question, jamais une preuve, et l'analyste
-voit et corrige la recherche. Mesures : docs/plans/2026-12-23-ia-questions.md."""
+L'analyste voit la recherche et la corrige. Des modèles locaux ont été mesurés, aucun n'est retenu :
+docs/plans/2026-12-23-ia-questions.md."""
 
-import json
-import logging
 import re
-import threading
 import unicodedata
 from datetime import datetime, timedelta
-
-import httpx2
 
 MOIS = {
     m: i for i, m in enumerate(
@@ -61,68 +55,70 @@ a y ne pas plus tres
 )
 EXACT = re.compile(r"«\s*([^»]+?)\s*»|\"([^\"]+)\"|(\S*[\w-][.\\/@_:$][\w-]\S*|\S*\d\S*)")
 
-TYPES = {
-    "alerte": "alertes des règles de détection",
-    "programme_examine": "fiche d'un fichier suspect examiné",
-    "regle_yara": "règles YARA qui ont reconnu un fichier",
-    "capacite": "ce qu'un programme sait faire",
-    "texte_programme": "textes trouvés dans un programme",
-    "visiteur_web": "visiteurs de notre serveur web",
-    "requete_web": "requêtes reçues par notre serveur web",
-    "evenement": "événements des journaux Windows",
-    "processus": "programmes en cours, lus en mémoire, avec leur PID",
-    "connexion": "connexions réseau lues en mémoire",
-    "zone_executable": "code injecté ou caché en mémoire",
-    "systeme": "version de Windows lue en mémoire",
-    "fichier_disque": "fichiers et dossiers présents sur le disque",
-    "modification_fichier": "fichiers dont le contenu a été modifié",
-    "changement_fichier": "fichiers effacés, supprimés, renommés ou créés",
-    "tache_planifiee": "tâches planifiées",
-    "visite_web": "pages visitées avec le navigateur du poste",
-    "telechargement_web": "fichiers téléchargés avec le navigateur",
-    "execution_programme": "programmes lancés sur le poste, et combien de fois",
-    "demarrage_automatique": "programmes qui démarrent avec Windows",
-    "service_windows": "services Windows",
-    "compte_windows": "comptes d'utilisateur du poste",
-    "peripherique_usb": "clés et disques USB branchés",
-    "saisie_windows": "ce que l'utilisateur a tapé ou cherché dans Windows",
-    "reglage_windows": "réglages : nom de l'ordinateur, version, fuseau",
-    "machine": "machines vues sur le réseau",
-    "adresse_externe": "adresses d'Internet avec lesquelles le réseau a échangé",
-    "echange_web": "pages web demandées, vues sur le réseau",
-    "nom_demande": "noms de domaine demandés (DNS)",
-    "certificat": "certificats de sécurité vus sur le réseau",
-    "fichier": "fichiers transférés, vus sur le réseau",
-    "flux": "connexions vues sur le réseau",
-}  # fmt: skip
-CONSIGNE = """Un enquêteur cherche dans une base de résultats. Tu choisis où chercher. Tu ne \
-réponds pas à la question.
-
-- « types » : le ou les types de résultats qui montrent la réponse, le plus précis d'abord. \
-Souvent un seul. Liste vide si la question demande tout, toutes les traces, si une chose \
-apparaît quelque part, ou parle d'une personne ou d'une adresse sans dire quel type de résultat.
-- « nom » : le nom propre d'un logiciel, d'une attaque ou d'un compte écrit dans la question, \
-sinon "".
-
-Exemples :
-- « Montre-moi ce qui concerne 203.0.113.24 » : types [], nom ""
-- « Est-ce que rapport.pdf apparaît quelque part ? » : types [], nom ""
-- « Tout ce qui s'est passé hier » : types [], nom ""
-- « Toutes les traces de « notes.txt » » : types [], nom ""
-- « Quels sites a-t-il visités ? » : types ["visite_web"], nom ""
-- « Qui est venu sur notre serveur web ? » : types ["visiteur_web"], nom ""
-- « Alertes Emotet » : types ["alerte"], nom "Emotet"
-
-Types :
-""" + "\n".join(f"- {k} : {v}" for k, v in TYPES.items())
-FORMAT = {
-    "type": "object",
-    "properties": {
-        "types": {"type": "array", "maxItems": 2, "items": {"enum": list(TYPES)}},
-        "nom": {"type": "string", "maxLength": 60},
-    },
-    "required": ["types", "nom"],
-}  # fmt: skip
+# Où chercher : la première expression présente l'emporte, sur la question sans accent. Rien ne
+# convient : on cherche partout, car un type de trop cacherait la réponse.
+INDICES = [
+    (type_, re.compile(rf"\b(?:{mots_})\b"))
+    for type_, mots_ in (
+        ("regle_yara", r"yara"),
+        ("alerte", r"alertes?"),
+        ("capacite", r"capacites?|techniques?|(sait|peut|sache) faire|chiffrement"),
+        ("texte_programme", r"textes? .*(programme|binaire|lisible)s?|chaines? de caracteres"),
+        ("zone_executable", r"(code|memoire) .*(injecte|cache|executable)|injecte"),
+        ("tache_planifiee", r"taches?"),
+        ("service_windows", r"services?"),
+        (
+            "demarrage_automatique",
+            r"demarre\w* (tout seul|avec)|demarrage|se (re)?lance\w*(-t-il)? (au|a chaque|avec)",
+        ),
+        ("certificat", r"certificats?"),
+        ("peripherique_usb", r"usb|cles? .*branchees?|peripheriques?"),
+        ("evenement", r"evenements?"),
+        ("nom_demande", r"dns|noms? de domaine|domaines? .*(demande|contacte|appele|resolu)\w*"),
+        ("visiteur_web", r"(visiteurs?|visite) .*(site|serveur)|(site|serveur).* visiteurs?"),
+        ("requete_web", r"requetes?|(notre|nos) (site|serveur)s?"),
+        ("telechargement_web", r"telecharge\w*|navigateur .*recuperer"),
+        (
+            "visite_web",
+            r"(sites?|pages?) .*(visite|consulte|navigateur|alle)\w*|consulte\w*|navigateur",
+        ),
+        (
+            "saisie_windows",
+            r"tape\w*|recherches? .*(tapee|faite|windows)s?|(a|a-t-(il|elle|on)) .*cherche",
+        ),
+        (
+            "changement_fichier",
+            r"(fichiers?|dossiers?|documents?) .*(cree|disparu|detruit)\w*"
+            r"|(efface|supprime|renomme)\w*",
+        ),
+        ("modification_fichier", r"fichiers? .*(modifie|contenu a change)\w*"),
+        ("processus", r"processus|pid|programmes? .*en memoire"),
+        ("connexion", r"(connexions?|communiqu\S*) .*memoire|memoire .*connexions?"),
+        ("fichier", r"(fichiers?|executables?|documents?) .*reseau"),
+        ("adresse_externe", r"adresses? (d'internet|etrangeres?|externes?)"),
+        ("machine", r"(machines?|ordinateurs?) .*reseau"),
+        ("flux", r"connexions?|trafic|flux"),
+        ("compte_windows", r"comptes?|utilisateurs du|a utilise cet"),
+        (
+            "reglage_windows",
+            r"version de windows|fuseau|nom (de l'ordinateur|du poste|de la machine)",
+        ),
+        (
+            "execution_programme",
+            r"(programmes?|logiciels?).* (execute|lance|ouvert)\w*|ete (lance|execute)\w*",
+        ),
+        ("fichier_disque", r"(fichiers?|documents?|est) .*disque"),
+    )
+]
+# Un nom propre se reconnaît à sa majuscule, ou à sa place dans la phrase.
+SIGLES = frozenset("windows usb dns rdp yara att ck pid pc ip http https web internet".split())
+MAJUSCULE = r"[A-Z][\w-]+"
+NOM = re.compile(rf"(?<=\s)(?!(?:Windows|Internet)\b){MAJUSCULE}(?:\s{MAJUSCULE})*")
+PLACE = re.compile(
+    r"\b(?:contien(?:t|nent)|utilisent?|lancent?|nommee?s?|appelee?s?|sous le nom)\s+([\w-]{3,})"
+    r"|^([\w-]{3,})\s+(?:a-t-(?:il|elle)|est-(?:il|elle))\b|\bfichiers?\s+(zip|rar|7z|exe|dll|pdf|docx?|xlsx?|ps1|bat|vbs|lnk|txt)\b",
+    re.I,
+)
 
 
 def simplifier(texte: str) -> str:
@@ -212,70 +208,26 @@ def ordinaire(mot: str) -> bool:
     )  # fmt: skip
 
 
-def mots(question: str, proposes: str) -> str:
-    """Un nom de fichier, une adresse ou un numéro se lit dans la question ; sinon, le mot du
-    modèle, s'il est bien dans la question et n'est pas un mot ordinaire."""
+def mots(question: str) -> str:
+    """Un nom de fichier, une adresse, un numéro ou un nom propre, recopié de la question. Dans le
+    doute, rien : un mot de trop cacherait des résultats."""
     exact = EXACT.search(question)
     if exact:
         return (exact[1] or exact[2] or exact[3]).strip(" .,;:?!()'\"")
-    gardes = [m for m in proposes.split() if not ordinaire(m)]
-    texte = " ".join(gardes)
-    return texte if texte and simplifier(texte) in simplifier(question) else ""
+    for m in NOM.finditer(question):
+        gardes = [n for n in m[0].split() if not ordinaire(n) and n.lower() not in SIGLES]
+        if gardes:
+            return " ".join(gardes)
+    place = PLACE.search(question)
+    mot = place and (place[1] or place[2] or place[3])
+    return mot if mot and not ordinaire(mot) and mot.lower() not in SIGLES - {"http"} else ""
 
 
-class Occupe(Exception):
-    """Le modèle répond déjà à quelqu'un."""
-
-
-class Assistant:
-    """Le modèle local. Sans adresse, il n'est pas installé et tout le reste marche."""
-
-    def __init__(self, client: httpx2.Client | None, modele: str = ""):
-        self._client, self._modele, self._verrou = client, modele, threading.Lock()
-
-    @property
-    def installe(self) -> bool:
-        return self._client is not None
-
-    def choisir(self, question: str) -> dict | None:
-        """Les types de résultats et un nom propre, ou None si le modèle n'a pas su répondre."""
-        if not self._verrou.acquire(blocking=False):
-            raise Occupe
-        try:
-            r = self._client.post("/api/chat", json={
-                "model": self._modele, "stream": False, "think": False, "format": FORMAT,
-                "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 200,
-                            "num_thread": 4},
-                "messages": [{"role": "system", "content": CONSIGNE},
-                             {"role": "user", "content": question}],
-            })  # fmt: skip
-            r.raise_for_status()
-            rendu = json.loads(r.json()["message"]["content"])
-            types = [t for t in rendu["types"] if t in TYPES]
-            return {"types": types, "nom": str(rendu["nom"])}
-        except (httpx2.HTTPError, ValueError, KeyError, TypeError) as e:
-            # Jamais la question elle-même : elle peut nommer une personne.
-            logging.warning("L'assistant n'a pas répondu : %s", type(e).__name__)
-            return None
-        finally:
-            self._verrou.release()
-
-    def liberer(self) -> None:
-        """Rend la mémoire du modèle avant une analyse. Un échec n'empêche pas l'analyse."""
-        if self._client is None:
-            return
-        try:
-            self._client.post("/api/generate", json={"model": self._modele, "keep_alive": 0},
-                              timeout=3)  # fmt: skip
-        except httpx2.HTTPError as e:
-            logging.warning("La mémoire de l'assistant n'est pas rendue : %s", type(e).__name__)
-
-
-def traduire(question: str, choix: dict | None) -> dict:
-    """La recherche proposée. Sans modèle, l'analyste choisit lui-même où chercher."""
+def traduire(question: str) -> dict:
+    """La recherche proposée."""
     du, au, reste = dates(question)
+    simple = simplifier(question)
     return {
-        "types": choix["types"] if choix else [],
-        "recherche": mots(reste, choix["nom"] if choix else ""),
-        "debut": du, "fin": au,
+        "types": next(([t] for t, indice in INDICES if indice.search(simple)), []),
+        "recherche": mots(reste), "debut": du, "fin": au,
     }  # fmt: skip

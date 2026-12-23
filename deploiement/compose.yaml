@@ -106,12 +106,10 @@ services:
       FORENSICX_SECRET_NOYAU: /run/secrets/noyau
       FORENSICX_ANALYSES: /donnees/analyses
       FORENSICX_SECRET_ADMINISTRATION: /run/secrets/administration
-      FORENSICX_ASSISTANT: http://assistant:11434
-      FORENSICX_MODELE: ${FORENSICX_MODELE:-}
     secrets: [base_noyau, noyau, administration]
     volumes:
       - ${FORENSICX_ANALYSES:?lancez ./gerer.py mettre-a-jour}:/donnees/analyses
-    networks: [analyses, facade, assistant]
+    networks: [analyses, facade]
     mem_limit: 512m
     depends_on:
       base-noyau: { condition: service_healthy }
@@ -142,31 +140,6 @@ services:
       noyau: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/sante', timeout=3)"]
-      interval: 5s
-      retries: 20
-
-  # Absent tant que « gerer.py activer-ia » ne l'a pas demandé. Il ne reçoit que la question tapée,
-  # jamais une preuve, et ne joint que le noyau.
-  assistant:
-    <<: *durci
-    profiles: [ia]
-    build: ../assistant
-    user: "${FORENSICX_UID}:${FORENSICX_GID}"
-    read_only: true
-    tmpfs: ["/tmp:size=256m"]
-    environment:
-      OLLAMA_HOST: 0.0.0.0:11434
-      OLLAMA_NUM_PARALLEL: "1"
-      OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_KEEP_ALIVE: 10m
-    volumes:
-      - ${FORENSICX_MODELES:-./donnees/modeles}:/modeles:ro
-    networks: [assistant]
-    mem_limit: 7g
-    cpus: 4
-    pids_limit: 128
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
       interval: 5s
       retries: 20
 
@@ -334,7 +307,6 @@ services:
 networks:
   preuves: { internal: true }
   analyses: { internal: true }
-  assistant: { internal: true }
   identites: { internal: true }
   facade: { internal: true }
   exterieur: {}
