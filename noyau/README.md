@@ -28,6 +28,7 @@ commun.
 
 - Deux outils sur la même preuve ne se confirment pas : ils lisent les mêmes octets. Un disque et les
   journaux qui en sont sortis non plus.
+- Une alerte seule ne suffit pas si les preuves sont à plus d'un jour l'une de l'autre.
 - Un lien n'a pas de note. Il montre ses points d'appui, ce qui le fragilise et ses constats.
 - L'avis d'un analyste n'existe que dans le journal du registre, avec l'empreinte du lien. Si le lien
   change ensuite, l'écran demande de le relire.

@@ -31,7 +31,7 @@ from .elements import (
 )
 
 # À augmenter quand une règle change : l'avis d'un analyste dit sur quelle version il porte.
-VERSION_REGLES = 1
+VERSION_REGLES = 2
 # La même connexion, ports compris, est dans deux preuves.
 CONNEXION = "meme_connexion"
 # Ce qui suffit à proposer un lien entre deux preuves d'origines différentes. Même une empreinte
@@ -184,9 +184,14 @@ def _meme_origine(sources: list[dict]) -> bool:
     return len({s["origine"] for s in sources}) == 1
 
 
-def _suffit(genre: str, appuis: set[str]) -> bool:
-    """Joindre un site connu par son nom est banal : il faut alors un autre point d'appui."""
+def _suffit(genre: str, appuis: set[str], sources: list[dict]) -> bool:
+    """Joindre un site connu par son nom est banal : il faut alors un autre point d'appui.
+
+    Une alerte seule ne relie que des faits proches : une règle peut citer un nom très courant."""
     banals = {INTERNET, CONNEXION} if NOMMEE in appuis else set()
+    ecart = _ecart(sources)
+    if ecart is not None and ecart > ELOIGNEES:
+        banals.add(ALERTE)
     return bool(appuis & (SUFFISANTS[genre] - banals))
 
 
@@ -237,7 +242,7 @@ def rapprocher(conn: psycopg.Connection, affaire: dict, journal: list[dict]) -> 
         appuis = {a for s in sources for a in s["appuis"]}
         if genre == "adresse" and valeur in connectees:
             appuis.add(CONNEXION)
-        propose = _suffit(genre, appuis) and not _meme_origine(sources)
+        propose = _suffit(genre, appuis, sources) and not _meme_origine(sources)
         sha256 = _empreinte(cle, sources, sorted(appuis))
         dernier = avis.get(cle)
         liens.append({

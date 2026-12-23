@@ -210,6 +210,16 @@ def test_joindre_un_site_connu_est_banal(client, affaire):
     assert len(lister(client)["liens"]) == 1
 
 
+def test_une_alerte_seule_ne_relie_pas_des_faits_eloignes(client, affaire, registre):
+    alerte = {"gravite": "high", "details": r"ImagePath : C:\Windows\System32\dns.exe"}
+    affaire(DISQUE, "hayabusa", ("alerte", "2020-09-17T12:00:00Z", alerte))
+    affaire(PREUVE, "volatility", ("processus", "2020-09-19T12:00:00Z", {"nom": "dns.exe"}))
+    assert lister(client)["liens"] == [] and lister(client)["communs"] == 1
+    # L'horloge déclarée compte aussi.
+    registre.avance = 2 * 86400
+    assert [x["valeur"] for x in lister(client)["liens"]] == ["dns.exe"]
+
+
 def test_programmes_de_windows_identiques(client, affaire):
     """Deux ordinateurs ont le même calc.exe : ce n'est pas un lien."""
     calc = {"nature": "fichier", "chemin": "/Windows/System32/calc.exe", "sha256": "ab" * 32}
