@@ -2,7 +2,7 @@ import {
   ArrowLeft, Ban, Check, CircleAlert, KeyRound, LockOpen, LogOut, RotateCcw, UserPlus,
 } from "lucide-react";
 import { type FormEvent, useState } from "react";
-import { annoncer, Carte, Champ, Depuis, Erreur, Icone, Pastille, valeurs } from "../composants";
+import { annoncer, Panneau, Champ, Depuis, Erreur, Icone, Pastille, valeurs } from "../composants";
 import { formaterDate } from "../format";
 import { appeler } from "../service";
 import { JournalDesComptes } from "./Journal";
@@ -36,7 +36,7 @@ export function Comptes() {
         </a>
       </div>
       <Erreur message={erreur} />
-      <div className="filtres alertes">
+      <div className="filtres">
         <input type="search" aria-label="Chercher un compte" placeholder="Nom, identifiant ou courriel" value={texte} onChange={(e) => setTexte(e.target.value)} />
         <select aria-label="Rôle" value={role} onChange={(e) => setRole(e.target.value)}>
           <option value="">Tous les rôles</option>
@@ -221,7 +221,7 @@ export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
       <Erreur message={erreur} />
       {c.bloque && <p className="erreur">Compte bloqué quelques minutes après {accorder(c.echecs, "erreur")} de suite.</p>}
       <div className="fiche">
-        <Carte titre={soi ? "Votre compte" : "Identité et rôles"}>
+        <Panneau titre={soi ? "Votre compte" : "Identité et rôles"}>
           {soi ? (
             <p>
               Vous ne modifiez pas votre propre compte : demandez à un autre administrateur, ou utilisez
@@ -239,9 +239,9 @@ export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
               }}
             />
           )}
-        </Carte>
+        </Panneau>
         <div className="pile">
-          <Carte titre="Accès">
+          <Panneau titre="Accès">
             <dl className="systeme">
               <div><dt>Rôles</dt><dd>{c.roles.join(", ") || "aucun"}</dd></div>
               <div>
@@ -255,8 +255,8 @@ export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
               <div><dt>Mot de passe changé</dt><dd>{c.mot_de_passe_change_le ? formaterDate(c.mot_de_passe_change_le) : "Jamais"}</dd></div>
               <div><dt>Compte créé</dt><dd>{c.cree_le ? formaterDate(c.cree_le) : "Date inconnue"}</dd></div>
             </dl>
-          </Carte>
-          <Carte
+          </Panneau>
+          <Panneau
             titre="Sessions ouvertes"
             action={!soi && c.sessions.length > 0 && (
               <button className="discret" onClick={() => demander("fermeture-sessions", c)}>
@@ -274,8 +274,8 @@ export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
                 ))}
               </ul>
             )}
-          </Carte>
-          <Carte titre="Dernières connexions">
+          </Panneau>
+          <Panneau titre="Dernières connexions">
             {c.connexions.length === 0 ? <p className="aide">Aucune connexion enregistrée.</p> : (
               <ul className="passages">
                 {c.connexions.slice(0, 8).map((x) => (
@@ -288,10 +288,10 @@ export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
                 ))}
               </ul>
             )}
-          </Carte>
-          <Carte titre="Ce qui a été fait à ce compte">
+          </Panneau>
+          <Panneau titre="Ce qui a été fait à ce compte">
             <JournalDesComptes identifiant={c.identifiant} version={version} />
-          </Carte>
+          </Panneau>
         </div>
       </div>
     </>

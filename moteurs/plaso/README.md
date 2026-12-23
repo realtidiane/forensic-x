@@ -1,7 +1,7 @@
 # Moteur de chronologie : Plaso
 
 Lance Plaso sur des journaux Windows et rend chaque événement daté au
-[format commun](../../docs/format-analyses.md). Les résultats alimentent l'onglet « Chronologie ».
+[format commun](../../docs/format-analyses.md). Les résultats alimentent l'écran « Chronologie ».
 
 **Entrée** : un journal `.evtx`, ou une archive `.zip` qui en contient.
 

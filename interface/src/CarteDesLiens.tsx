@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { GenreLien, Lien } from "./service";
 
-const HAUTEUR = 46;
-const LARGEUR = 900;
-const BOITE = 300;
+const HAUTEUR = 48;
+const LARGEUR = 1100;
+const BOITE = 330;
 /** Au-delà, les traits se confondent : la liste prend le relais. */
 const MAXIMUM = 14;
 const couper = (t: string, n = 36) => (t.length > n ? `${t.slice(0, n - 13)}…${t.slice(-12)}` : t);
@@ -25,7 +25,7 @@ export function CarteDesLiens(props: {
     !vise || vise === cle(l) || (preuve ? vise === preuve : l.sources.some((s) => s.preuve_id === vise));
   const viser = (c?: string) => () => setVise(c);
   return (
-    <figure className="carte" style={{ margin: "1rem 0" }}>
+    <figure className="panneau" style={{ margin: "1rem 0", padding: "1rem" }}>
       <div className="toile">
         <svg
           viewBox={`0 0 ${LARGEUR} ${rangs * HAUTEUR}`}

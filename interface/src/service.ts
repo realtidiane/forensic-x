@@ -146,6 +146,35 @@ export interface Activite {
   })[];
 }
 
+/** Quand chaque moteur a travaillé ces derniers jours, dans les affaires de la personne. */
+export interface Operations {
+  maintenant: string;
+  jours: number;
+  moteurs: { outil: string; vie: "pret" | "occupe" | "muet" }[];
+  operations: {
+    id: string;
+    affaire_id: string;
+    preuve_id: string;
+    outil: string;
+    etat: Analyse["etat"];
+    demandee_le: string;
+    finie_le: string | null;
+    /** Le vrai travail du moteur, attente exclue. Vide tant qu'il attend, ou s'il ne l'a pas dit. */
+    debut: string | null;
+    fin: string | null;
+  }[];
+}
+
+/** Les dernières preuves et les derniers gestes de toutes les affaires de la personne. */
+export interface ActiviteDuRegistre {
+  preuves: (Pick<Preuve, "id" | "nom" | "nature" | "sha256" | "taille" | "deposee_le"> & {
+    affaire_id: string;
+  })[];
+  gestes: (Pick<Entree, "sequence" | "acteur" | "action" | "date_utc" | "preuve_id"> & {
+    affaire_id: string;
+  })[];
+}
+
 /** Nombre de constats par tranche égale de temps, entre `debut` et `fin`. */
 export interface Densite {
   total: number;

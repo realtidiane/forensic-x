@@ -1,7 +1,7 @@
 import { createContext, type ReactNode, useContext, useEffect, useId, useState } from "react";
 import { instant, nommerOutil } from "./Analyses";
 import { decrire } from "./Chronologie";
-import { Empreinte, Erreur, valeurs } from "./composants";
+import { Attente, Empreinte, Erreur, Titre, valeurs } from "./composants";
 import { formaterDate } from "./format";
 import { appeler, type ConstatDate, type Nature, type Phrase, type Preuve, type RapportValide } from "./service";
 
@@ -79,11 +79,12 @@ export function Rapport(props: {
 
   return (
     <section aria-label="Rapport de l'affaire">
-      <p className="lecture">
+      <Titre nom="Rapport">
         Chaque phrase cite les constats qui la prouvent. Le rapport y ajoute les liens confirmés, les
         limites, et le chemin de chaque constat jusqu'à la preuve originale.
-      </p>
+      </Titre>
       <Erreur message={erreur} />
+      {!vue && !erreur && <Attente />}
       {props.ajouter && <NouvellePhrase affaire={affaire} ajouter={props.ajouter} noms={noms} />}
       {vue && vue.phrases.length === 0 && (
         <p className="vide">Le rapport ne contient encore aucune phrase.</p>
@@ -147,8 +148,8 @@ function NouvellePhrase(props: {
   if (!choix || choix.constats.length === 0)
     return (
       <p className="etape">
-        Pour écrire une phrase, choisissez d'abord ses constats : bouton « Citer » dans les onglets
-        Analyses, Liens et Chronologie.
+        Pour écrire une phrase, choisissez d'abord ses constats : bouton « Citer » dans les résultats,
+        les liens et la chronologie.
       </p>
     );
   const partir = async () => {

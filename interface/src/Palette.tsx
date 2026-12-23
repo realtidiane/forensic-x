@@ -1,30 +1,27 @@
-import { FolderOpen, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Icone } from "./composants";
-import type { ResumeAffaire } from "./service";
+import { simplifier } from "./format";
 
 export interface Destination {
   nom: string;
   detail?: string;
   vers: string;
   icone: LucideIcon;
+  /** Se cherche aussi, sans s'afficher : l'empreinte d'une preuve. */
+  indice?: string;
 }
 
-const simplifier = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 /** Aller n'importe où au clavier : Ctrl+K, quelques lettres, Entrée. */
-export function Palette(props: { pages: Destination[]; affaires: ResumeAffaire[]; fermer: () => void }) {
+export function Palette(props: { pages: Destination[]; fermer: () => void }) {
   const boite = useRef<HTMLDialogElement>(null);
   const [saisie, setSaisie] = useState("");
   const [rang, setRang] = useState(0);
   const id = useId();
   useEffect(() => boite.current?.showModal(), []);
   const mots = simplifier(saisie).split(/\s+/);
-  const vues = [
-    ...props.pages,
-    ...props.affaires.map((a) => ({ nom: a.reference, detail: a.intitule, vers: `#${a.id}`, icone: FolderOpen })),
-  ]
-    .filter((d) => mots.every((m) => simplifier(`${d.nom} ${d.detail ?? ""}`).includes(m)))
+  const vues = props.pages
+    .filter((d) => mots.every((m) => simplifier(`${d.nom} ${d.detail ?? ""} ${d.indice ?? ""}`).includes(m)))
     .slice(0, 30);
   const partir = (d?: Destination) => {
     if (!d) return;
@@ -32,14 +29,14 @@ export function Palette(props: { pages: Destination[]; affaires: ResumeAffaire[]
     boite.current?.close();
   };
   return (
-    <dialog ref={boite} className="palette" aria-label="Aller à une affaire ou à une page" onClose={props.fermer}>
+    <dialog ref={boite} className="palette" aria-label="Aller à une affaire, une preuve ou une page" onClose={props.fermer}>
       <input
         role="combobox"
         aria-expanded="true"
         aria-controls={id}
         aria-activedescendant={vues[rang] && `${id}-${rang}`}
-        aria-label="Affaire ou page"
-        placeholder="Affaire ou page"
+        aria-label="Affaire, preuve, empreinte ou page"
+        placeholder="Affaire, preuve, empreinte ou page"
         autoFocus
         value={saisie}
         onChange={(e) => {

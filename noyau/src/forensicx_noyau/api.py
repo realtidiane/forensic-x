@@ -25,7 +25,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.background import BackgroundTask
 
-from . import administration, export, liens, rapport, redaction
+from . import administration, export, liens, operations, rapport, redaction
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
 from .suivi import Suivi
@@ -55,7 +55,7 @@ FILTRES_ALERTES = (
 )
 MACHINES_MAX = 1000
 CONSTATS_PAR_LIEN = 50
-RECENTES_MAX = 12
+RECENTES_MAX = 60
 # Limites du calendrier de Python.
 SECONDES_MIN, SECONDES_MAX = -62_135_596_800, 253_402_300_799
 # Les journaux que le moteur disque sort d'une image.
@@ -197,6 +197,13 @@ def activite(acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
             (affaires, RECENTES_MAX),
         ).fetchall(),
     }
+
+
+@api.get("/analyses/operations")
+def lister_operations(acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    """Le travail des moteurs ces derniers jours, dans les affaires de la personne."""
+    affaires = [UUID(a["id"]) for a in ctx.registre.lister_affaires(acces)]
+    return operations.lister(conn, ctx.analyses, affaires)
 
 
 @api.post("/analyses", status_code=201)

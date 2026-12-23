@@ -105,11 +105,28 @@ async function motif(page, bouton, texte) {
   await page.getByRole("dialog").getByRole("button", { name: bouton }).click();
 }
 
-/** L'onglet Preuves de l'affaire d'essai, depuis le menu si elle n'est pas déjà ouverte. */
+/** Un écran de l'affaire ouverte. Sur téléphone, le menu s'ouvre d'abord. */
+async function ecran(page, nom) {
+  const menu = page.getByRole("button", { name: "Menu" });
+  if (await menu.isVisible()) await menu.click();
+  // Le nom d'un lien se termine parfois par un nombre ou un état.
+  await page.getByRole("navigation", { name: "Affaire ouverte" })
+    .getByRole("link", { name: new RegExp(`^${nom}( |$)`) }).click();
+}
+
+/** L'écran Preuves montre la fiche d'une seule preuve : la dernière déposée, ou celle choisie ici. */
+async function choisir(page, preuve) {
+  await page.getByRole("region", { name: "Preuves de l'affaire" }).getByRole("link", { name: preuve }).click();
+}
+
+/** L'écran Preuves de l'affaire d'essai, depuis le menu si elle n'est pas déjà ouverte. */
 async function preuves(page, menu = false) {
-  if (menu)
-    await page.getByRole("navigation", { name: "Affaires" }).getByRole("link", { name: reference }).click();
-  await page.getByRole("tab", { name: "Preuves" }).click();
+  const recentes = page.getByRole("navigation", { name: "Affaires récentes" });
+  if (menu) {
+    await page.getByRole("link", { name: "Tableau de bord" }).first().click();
+    await recentes.getByRole("link", { name: reference }).click();
+  }
+  await ecran(page, "Preuves");
 }
 
 try {
@@ -121,7 +138,7 @@ try {
   await awa.getByLabel("Référence").fill(reference);
   await awa.getByLabel("Intitulé").fill("Poste suspect de la comptabilité (fictif)");
   await awa.getByRole("button", { name: "Ouvrir l'affaire" }).click();
-  await awa.getByRole("tab", { name: "Accès" }).click();
+  await ecran(awa, "Accès");
   for (const nom of ["moussa", "fatou"]) {
     const liste = awa.getByLabel("Personne");
     const option = await liste.locator("option", { hasText: `(${nom})` }).getAttribute("value");
@@ -174,7 +191,7 @@ try {
   await motif(fatou, "Lancer l'analyse", "Processus et connexions du poste");
   await fatou.getByText("Analyse demandée.").waitFor();
   assert.equal(await fatou.getByRole("button", { name: "Détruire la copie" }).count(), 0);
-  await fatou.getByRole("tab", { name: "Analyses" }).click();
+  await ecran(fatou, "Analyses");
   if (MEMOIRE) {
     await fatou.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
     etape("analyse terminée");
@@ -193,15 +210,15 @@ try {
     await fatou.getByText("Volatility n'a pas reconnu cette capture").waitFor({ timeout: 120_000 });
     etape("analyse refusée avec une explication");
   }
-  await fatou.getByRole("tab", { name: "Preuves" }).click();
+  await ecran(fatou, "Preuves");
   await fatou.getByRole("button", { name: "Détruire la copie" }).click();
   await photo(fatou, "motif");
   await motif(fatou, "Détruire la copie", "Analyse terminée");
   await fatou.getByText("Copie de travail détruite.").waitFor();
 
-  await fatou.getByRole("tab", { name: "Journal" }).click();
-  await fatou.getByText("Copie détruite").waitFor();
-  const actions = await fatou.locator(".chaine strong").allTextContents();
+  await ecran(fatou, "Journal");
+  await fatou.locator(".chaine:not(.courte)").getByText("Copie détruite").waitFor();
+  const actions = await fatou.locator(".chaine:not(.courte) strong").allTextContents();
   for (const attendue of ["Affaire ouverte", "Incident : empreinte différente", "Preuve déposée",
     "Original vérifié", "Copie créée", "Analyse demandée", "Analyse finie", "Copie détruite"])
     assert(actions.includes(attendue), `${attendue} absente du journal : ${actions}`);
@@ -210,7 +227,7 @@ try {
   await photo(fatou, "journal");
   await fatou.setViewportSize({ width: 390, height: 844 });
   await photo(fatou, "journal-telephone");
-  await fatou.getByRole("tab", { name: "Preuves" }).click();
+  await ecran(fatou, "Preuves");
   await photo(fatou, "preuves-telephone");
   const largeur = await fatou.evaluate(() => document.documentElement.scrollWidth);
   assert(largeur <= 390, `La page déborde sur téléphone : ${largeur}px`);
@@ -232,7 +249,7 @@ try {
     await preuve.getByRole("button", { name: "Dater les événements" }).click();
     await motif(fatou, "Lancer l'analyse", "Suite des événements");
     await preuve.getByText("Plaso : analyse en cours").waitFor();
-    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await ecran(fatou, "Analyses");
     const ligne = fatou.getByRole("listitem").filter({ hasText: "Hayabusa" });
     await ligne.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
     etape("journaux analysés");
@@ -260,17 +277,17 @@ try {
     assert.equal(await arretee.getByRole("button").count(), 0);
     await photo(fatou, "analyse-annulee", false);
     etape("analyse arrêtée");
-    await fatou.getByRole("tab", { name: "Preuves" }).click();
+    await ecran(fatou, "Preuves");
     await preuve.getByRole("button", { name: "Dater les événements" }).click();
     await motif(fatou, "Lancer l'analyse", "Suite des événements");
     await preuve.getByText("Plaso : analyse en cours").waitFor();
-    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await ecran(fatou, "Analyses");
     const dates = fatou.getByRole("listitem").filter({ hasText: "Plaso" })
       .filter({ hasNotText: "Annulée" });
     await dates.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 600_000 });
     etape("événements datés");
     await fatou.getByRole("button", { name: "Événements (60433)" }).waitFor();
-    await fatou.getByRole("tab", { name: "Synthèse" }).click();
+    await ecran(fatou, "Synthèse");
     await fatou.getByRole("img", { name: /^Répartition de/ }).waitFor();
     await photo(fatou, "synthese", false);
     await fatou.getByRole("link", { name: "Tableau de bord" }).click();
@@ -278,7 +295,7 @@ try {
     await etat.getByRole("img", { name: /^Alertes :/ }).waitFor();
     await photo(fatou, "tableau-de-bord", false);
     await etat.getByRole("link", { name: reference }).click();
-    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    await ecran(fatou, "Chronologie");
     await fatou.getByLabel("Du").fill("11/09/2020 12:10");
     await fatou.getByLabel("au", { exact: true }).fill("11/09/2020 12:10");
     // Alerte d'Hayabusa et événement daté par Plaso, dans le même tableau.
@@ -287,13 +304,15 @@ try {
     await tableau.getByText("Microsoft-Windows-Sysmon, événement 11").first().waitFor();
     await photo(fatou, "chronologie", false);
 
+    await ecran(fatou, "Synthèse");
     await fatou.getByRole("button", { name: "Exporter l'affaire" }).click();
     const attente = fatou.waitForEvent("download", { timeout: 180_000 });
     await motif(fatou, "Créer l'archive", "Remise au magistrat");
     const archive = readFileSync(await (await attente).path());
     etape("affaire exportée");
-    await fatou.getByRole("tab", { name: "Journal" }).click();
-    await fatou.getByText("Affaire exportée").waitFor();
+    await ecran(fatou, "Journal");
+    // La Synthèse montre aussi ce geste, sans l'empreinte : attendre la chaîne du Journal.
+    await fatou.locator(".chaine:not(.courte)").getByText("Affaire exportée").waitFor();
     // Le journal affiche l'empreinte par groupes de caractères.
     const empreinte = createHash("sha256").update(archive).digest("hex");
     const journal = await fatou.getByRole("article").innerText();
@@ -320,7 +339,7 @@ try {
     await fatou.getByText("Analyse demandée.").waitFor();
     await preuve.getByRole("button", { name: "Décrire les échanges" }).click();
     await motif(fatou, "Lancer l'analyse", "Échanges avec le serveur web");
-    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await ecran(fatou, "Analyses");
     const resultats = (outil) =>
       fatou.getByRole("listitem").filter({ hasText: outil })
         .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
@@ -339,12 +358,12 @@ try {
     await fatou.getByRole("button", { name: /^Alertes/ }).waitFor();
     await fatou.getByText("SQL").first().waitFor();
     await photo(fatou, "reseau-alertes", false);
-    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    await ecran(fatou, "Chronologie");
     await fatou.getByLabel("Du").fill("28/10/2024 19:50");
     await fatou.getByLabel("au", { exact: true }).fill("28/10/2024 19:51");
     const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
     await tableau.getByText("UNION+SELECT").first().waitFor();
-    await tableau.getByText(/^Alerte/).first().waitFor();
+    await tableau.getByText(/^(Critique|Élevée|Moyenne|Faible)$/).first().waitFor();
     await photo(fatou, "reseau-chronologie", false);
   }
 
@@ -362,7 +381,7 @@ try {
     await motif(fatou, "Créer la copie", "Fichiers effacés");
     await preuve.getByRole("button", { name: "Lister les fichiers" }).click();
     await motif(fatou, "Lancer l'analyse", "Fichiers effacés");
-    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await ecran(fatou, "Analyses");
     await fatou.getByRole("listitem").filter({ hasText: "The Sleuth Kit" })
       .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
     etape("disque analysé");
@@ -374,7 +393,7 @@ try {
     await fatou.getByLabel("Chercher").fill("");
     await fatou.getByRole("button", { name: "Partitions (1)" }).click();
     await fatou.getByText("NTFS_DEL").waitFor();
-    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    await ecran(fatou, "Chronologie");
     await fatou.getByLabel("Du").fill("29/02/2004 20:00");
     await fatou.getByLabel("au", { exact: true }).fill("29/02/2004");
     const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
@@ -397,7 +416,7 @@ try {
     await motif(fatou, "Créer la copie", "Journaux du poste");
     await disque.getByRole("button", { name: "Lister les fichiers" }).click();
     await motif(fatou, "Lancer l'analyse", "Journaux du poste");
-    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await ecran(fatou, "Analyses");
     const ligne = (preuve, outil) =>
       fatou.getByRole("listitem").filter({ hasText: preuve }).filter({ hasText: outil })
         .getByRole("button", { name: "Voir les résultats" });
@@ -444,35 +463,35 @@ try {
     await fatou.getByRole("button", { name: "Analyser les journaux Windows" }).click();
     await motif(fatou, "Déposer et analyser", "Connexions au poste");
     await fatou.getByText("Leurs deux analyses sont demandées.").waitFor();
-    await fatou.getByRole("tab", { name: "Preuves" }).click();
+    await ecran(fatou, "Preuves");
     const extrait = fatou.getByRole("region", { name: /^extrait-/ });
     await extrait.getByText("depuis poste-windows.dd").waitFor();
-    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await ecran(fatou, "Analyses");
     await ligne("extrait-", "Hayabusa").waitFor({ timeout: 900_000 });
     await ligne("extrait-", "Plaso").waitFor({ timeout: 900_000 });
     etape("journaux du disque analysés");
 
     // Un disque et ses propres journaux ne se confirment pas ; d'autres journaux, si.
     if (JOURNAUX) {
-      await fatou.getByRole("tab", { name: "Liens" }).click();
+      await ecran(fatou, "Liens");
       const lien = fatou.getByRole("listitem", { name: "Machine PC01" });
       await lien.waitFor({ timeout: 60_000 });
       await lien.getByRole("button", { name: "Voir les constats" }).click();
       await lien.getByRole("region", { name: "Constats de PC01" }).getByText("Nom de l'ordinateur").waitFor();
       await photo(fatou, "liens", false);
-      await fatou.getByRole("tab", { name: "Chronologie" }).click();
-      await fatou.getByLabel("Seulement l'incident").check();
-      await fatou.getByText("Confirmez d'abord des liens dans l'onglet Liens.").waitFor();
-      await fatou.getByRole("tab", { name: "Liens" }).click();
+      await ecran(fatou, "Chronologie");
+      await fatou.getByRole("button", { name: "Incident confirmé" }).click();
+      await fatou.getByText("Confirmez d'abord des liens dans l'écran Liens.").waitFor();
+      await ecran(fatou, "Liens");
       await lien.getByRole("button", { name: "Confirmer le lien" }).click();
       await motif(fatou, "Confirmer le lien", "Nom lu aux deux endroits");
       await lien.getByText("Lien confirmé").waitFor();
       await photo(fatou, "lien-confirme", false);
-      await fatou.getByRole("tab", { name: "Chronologie" }).click();
-      await fatou.getByLabel("Seulement l'incident").check();
+      await ecran(fatou, "Chronologie");
+      await fatou.getByRole("button", { name: "Incident confirmé" }).click();
       await fatou.getByRole("region", { name: "Tableau chronologique" }).getByText("PC01").first().waitFor();
       await photo(fatou, "incident", false);
-      await fatou.getByRole("tab", { name: "Liens" }).click();
+      await ecran(fatou, "Liens");
       await lien.getByRole("button", { name: "Rejeter le lien" }).click();
       await motif(fatou, "Rejeter le lien", "Un autre poste porte ce nom");
       await lien.getByText("Lien rejeté").waitFor();
@@ -497,7 +516,7 @@ try {
       await phrase.getByRole("button", { name: "Voir les preuves (2)" }).click();
       await photo(fatou, "rapport", false);
       assert.equal(await fatou.getByRole("button", { name: "Valider le rapport" }).count(), 0);
-      await awa.getByRole("tab", { name: "Rapport" }).click();
+      await ecran(awa, "Rapport");
       await awa.getByRole("button", { name: "Valider le rapport" }).click();
       await motif(awa, "Valider le rapport", "Relu avec Fatou");
       const attente = awa.waitForEvent("download");
@@ -512,21 +531,23 @@ try {
     }
 
     // Une horloge déclarée en avance d'une heure : le disque la transmet à ses journaux.
-    await fatou.getByRole("tab", { name: "Preuves" }).click();
+    await ecran(fatou, "Preuves");
+    await choisir(fatou, "poste-windows.dd");
     await disque.getByRole("button", { name: "Déclarer un décalage d'horloge" }).click();
     await fatou.getByLabel("Heures").fill("1");
     await photo(fatou, "horloge", false);
     await motif(fatou, "Déclarer le décalage", "Comparée au serveur de temps");
     await fatou.getByText("Décalage d'horloge inscrit au journal.").waitFor();
+    await choisir(fatou, /^extrait-/);
     await extrait.getByText("en avance de 1 h, d'après la preuve d'origine").waitFor();
     await photo(fatou, "horloge-preuves");
-    await fatou.getByRole("tab", { name: "Chronologie" }).click();
+    await ecran(fatou, "Chronologie");
     const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
     await fatou.getByLabel("Du").fill("13/02/2019 14:00");
     await fatou.getByLabel("au", { exact: true }).fill("14/02/2019");
     await tableau.getByText("Heure d'origine :").first().waitFor();
     await photo(fatou, "horloge-chronologie", false);
-    await fatou.getByRole("tab", { name: "Journal" }).click();
+    await ecran(fatou, "Journal");
     await fatou.getByText("Horloge en avance de 1 h, auparavant à l'heure").waitFor();
     // Les journaux web, puis les journaux Windows.
     await fatou.getByText("Extraite de poste-windows.dd").nth(1).waitFor();
@@ -536,7 +557,7 @@ try {
 
   // Un fichier choisi dans le disque, extrait puis examiné. Ce faux programme n'a que son début.
   if (POSTE) {
-    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await ecran(fatou, "Analyses");
     const resultats = (preuve, outil) =>
       fatou.getByRole("listitem").filter({ hasText: preuve }).filter({ hasText: outil })
         .getByRole("button", { name: "Voir les résultats" });
@@ -579,7 +600,7 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
     await suspect.getByRole("button", { name: "Examiner le programme" }).click();
     await photo(fatou, "programme-demande", false);
     await motif(fatou, "Lancer l'analyse", "Script suspect");
-    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await ecran(fatou, "Analyses");
     await fatou.getByRole("listitem").filter({ hasText: "reglages.ps1" })
       .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
     await fatou.getByText("Règles YARA reconnues : 1").first().waitFor();

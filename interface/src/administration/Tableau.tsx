@@ -1,7 +1,7 @@
 import { Check, CircleAlert, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { nommerOutil } from "../Analyses";
-import { Carte, Depuis, Erreur, Icone, Pastille, Tuile } from "../composants";
+import { Panneau, Depuis, Erreur, Icone, Pastille, Tuile } from "../composants";
 import { formaterDate, formaterTaille } from "../format";
 import { Entrees } from "./Journal";
 import { accorder, useLecture } from "./outils";
@@ -167,10 +167,11 @@ export function Tableau() {
           />
         )}
       </div>
-      <section className="carte surveiller" aria-label="À surveiller">
+      <section className="panneau surveiller" aria-label="À surveiller">
         <header>
           <h2>À surveiller</h2>
         </header>
+        <div className="corps">
         {points.length === 0 ? (
           <Pastille ton="succes" icone={Check}>
             Tout fonctionne, rien ne demande d'action
@@ -187,16 +188,17 @@ export function Tableau() {
             ))}
           </ul>
         )}
+        </div>
       </section>
       <div className="grille">
         <div className="pile">
           {e.registre && (
-            <Carte titre="Activité du registre" action={<small>{accorder(e.registre.entrees, "entrée")} au journal</small>}>
+            <Panneau titre="Activité du registre" action={<small>{accorder(e.registre.entrees, "entrée")} au journal</small>}>
               <Jours jours={e.registre.activite} />
-            </Carte>
+            </Panneau>
           )}
           {e.moteurs && (
-            <Carte titre="Moteurs d'analyse">
+            <Panneau titre="Moteurs d'analyse" nu>
               <div className="defilement serre" tabIndex={0} role="region" aria-label="État des moteurs">
                 <table>
                   <thead>
@@ -231,18 +233,18 @@ export function Tableau() {
                   </tbody>
                 </table>
               </div>
-            </Carte>
+            </Panneau>
           )}
-          <Carte titre="Dernières actions" action={<a href="#journal">Tout le journal</a>}>
+          <Panneau titre="Dernières actions" action={<a href="#journal">Tout le journal</a>}>
             {entrees?.length ? (
               <Entrees entrees={entrees.slice(0, 5)} courte />
             ) : (
               <p className="aide">Aucune action sur les comptes.</p>
             )}
-          </Carte>
+          </Panneau>
         </div>
         <div className="pile">
-          <Carte titre="Serveur">
+          <Panneau titre="Serveur">
             <ul className="jauges">
               <Jauge
                 nom="Mémoire"
@@ -270,9 +272,9 @@ export function Tableau() {
             {e.registre?.dernier_scelle && (
               <p className="aide pied">Dernier scellé : {formaterDate(e.registre.dernier_scelle)}</p>
             )}
-          </Carte>
+          </Panneau>
           {!!e.comptes?.derniers_echecs.length && (
-            <Carte titre="Derniers échecs de connexion">
+            <Panneau titre="Derniers échecs de connexion">
               <ul className="passages">
                 {e.comptes.derniers_echecs.map((c) => (
                   <li key={c.date_utc + c.identifiant}>
@@ -281,7 +283,7 @@ export function Tableau() {
                   </li>
                 ))}
               </ul>
-            </Carte>
+            </Panneau>
           )}
         </div>
       </div>

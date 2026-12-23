@@ -1,10 +1,17 @@
-import { ArrowLeft } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  ArrowLeft, Bug, Database, type LucideIcon, MemoryStick, Network, ScrollText,
+} from "lucide-react";
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { FiltresAlertes, ReglesAlertes, type Tri, triVide } from "./Alertes";
-import { Depuis, Empreinte, Erreur, EtatAnalyse, Icone, nommerEtat } from "./composants";
+import {
+  Attente, Depuis, Empreinte, Erreur, EtatAnalyse, Gravite, Icone, nommerEtat, Titre,
+} from "./composants";
+import { DetailConstat } from "./DetailConstat";
 import { formaterAvance, formaterDate, formaterInstant, formaterTaille } from "./format";
 import { Citer } from "./Rapport";
-import { type Analyse, appeler, type Constat, type Preuve, type TypeConstat, type TypeReseau } from "./service";
+import {
+  type Analyse, appeler, type Constat, type ConstatDate, type Preuve, type TypeConstat, type TypeReseau,
+} from "./service";
 
 export const outils: Record<string, string> = {
   volatility: "Volatility 3",
@@ -17,6 +24,26 @@ export const outils: Record<string, string> = {
   extraction: "Extraction d'un fichier",
   zeek: "Zeek",
 };
+/** D'où vient ce que les moteurs lisent. Le menu d'une affaire range les résultats ainsi. */
+export const sources = {
+  memoire: { icone: MemoryStick, outils: ["volatility"] },
+  disque: { icone: Database, outils: ["sleuthkit", "extraction"] },
+  reseau: { icone: Network, outils: ["suricata", "zeek"] },
+  journaux: { icone: ScrollText, outils: ["hayabusa", "plaso", "web"] },
+  programmes: { icone: Bug, outils: ["programme"] },
+} satisfies Record<string, { icone: LucideIcon; outils: string[] }>;
+export type Source = keyof typeof sources;
+
+/** La dernière demande de chaque moteur pour chaque preuve : une analyse refaite remplace la première. */
+export const dernieres = (analyses: Analyse[]) =>
+  analyses.filter(
+    (a) =>
+      a.etat !== "annulee" &&
+      analyses.find(
+        (b) => b.preuve_id === a.preuve_id && b.outil === a.outil && b.etat !== "annulee",
+      ) === a,
+  );
+
 export const nommerOutil = (code: string) => outils[code] ?? code;
 /** Sans numéro tant que le moteur n'a pas donné sa version, ou s'il a été arrêté avant. */
 export const nommerVersion = (code: string, version: unknown) =>
@@ -50,7 +77,7 @@ export type GenreJournaux = "windows" | "web" | "fichier";
 export type ExtraireFichier = (analyse: Analyse, constat: Constat) => void;
 type AnalyserJournaux = (analyse: Analyse, genre: GenreJournaux) => void;
 
-export function Analyses(props: {
+interface Lecture {
   analyses: Analyse[];
   preuves: Preuve[];
   erreur?: string;
@@ -60,67 +87,147 @@ export function Analyses(props: {
   /** L'analyse dont on lit les résultats. */
   ouverte?: string;
   ouvrir: (analyse?: string) => void;
-}) {
-  const { ouverte, ouvrir } = props;
-  const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
-  const avances = new Map(props.preuves.map((p) => [p.id, p.avance_s]));
-  const analyse = props.analyses.find((a) => a.id === ouverte);
+}
 
-  if (analyse)
-    return (
-      <Resultats
-        analyse={analyse}
-        nom={noms.get(analyse.preuve_id) ?? ""}
-        avance={avances.get(analyse.preuve_id) ?? 0}
-        analyserJournaux={props.analyserJournaux}
-        extraireFichier={props.extraireFichier}
-        fermer={() => ouvrir()}
-      />
-    );
+/** Une ligne par analyse : la preuve, le moteur, l'état, et ce qu'on peut en faire. */
+function Liste({ analyses, preuves, annuler, ouvrir }: Lecture) {
+  const noms = new Map(preuves.map((p) => [p.id, p.nom]));
+  return (
+    <ul className="analyses">
+      {analyses.map((a) => (
+        <li key={a.id}>
+          <div>
+            <h2 className="mono">{noms.get(a.preuve_id)}</h2>
+            <small>{a.motif}</small>
+          </div>
+          <div>
+            {nommerVersion(a.outil, a.version)}
+            <br />
+            <small>demandée le {formaterDate(a.demandee_le)}</small>
+          </div>
+          <div>
+            <span role="status">
+              <EtatAnalyse analyse={a} />
+            </span>
+            {!a.finie_le && (
+              <small>
+                {" "}
+                depuis <Depuis instant={a.demandee_le} />
+              </small>
+            )}
+            {a.etat === "en_cours" && <div className="balayage" />}
+          </div>
+          <div className="suite">
+            {annuler && !a.finie_le && !a.annulee_le && (
+              <button className="discret" onClick={() => annuler(a)}>
+                Arrêter l'analyse
+              </button>
+            )}
+            {a.constats && (
+              <button className="discret" onClick={() => ouvrir(a.id)}>
+                Voir les résultats
+              </button>
+            )}
+          </div>
+          {a.message && (
+            <div className="message">
+              <p className={a.etat === "echouee" ? "erreur" : "aide"}>{a.message}</p>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Lire({ analyse, ...props }: Lecture & { analyse: Analyse; fermer?: () => void }) {
+  const preuve = props.preuves.find((p) => p.id === analyse.preuve_id);
+  return (
+    <Resultats
+      key={analyse.id}
+      analyse={analyse}
+      nom={preuve?.nom ?? ""}
+      avance={preuve?.avance_s ?? 0}
+      analyserJournaux={props.analyserJournaux}
+      extraireFichier={props.extraireFichier}
+      fermer={props.fermer}
+    />
+  );
+}
+
+/** Toutes les analyses de l'affaire, puis les résultats de celle qu'on ouvre. */
+export function Analyses(props: Lecture) {
+  const analyse = props.analyses.find((a) => a.id === props.ouverte);
+  if (analyse) return <Lire {...props} analyse={analyse} fermer={() => props.ouvrir()} />;
   return (
     <>
+      <Titre nom="Analyses">
+        Ce que chaque moteur a lu ou lit dans l'affaire. Les moteurs travaillent l'un après l'autre.
+      </Titre>
       <Erreur message={props.erreur} />
       {props.analyses.length === 0 && !props.erreur && (
         <p className="vide">
-          Aucune analyse. Un analyste en lance une depuis une copie de travail, dans l'onglet
-          Preuves.
+          Aucune analyse. Un analyste en lance une depuis une copie de travail, dans l'écran Preuves.
         </p>
       )}
-      <ul className="analyses">
-        {props.analyses.map((a) => (
-          <li key={a.id}>
-            <div>
-              <h2>{noms.get(a.preuve_id)}</h2>
-              <p>
-                {nommerVersion(a.outil, a.version)}, demandée le {formaterDate(a.demandee_le)}
-              </p>
-              <p>{a.motif}</p>
-              {a.message && <p className={a.etat === "echouee" ? "erreur" : "aide"}>{a.message}</p>}
-              {!a.finie_le && (
-                <p className="aide">
-                  Demandée il y a <Depuis instant={a.demandee_le} />
-                </p>
-              )}
-              {a.etat === "en_cours" && <div className="balayage" />}
-            </div>
-            <div className="suite">
-              <span role="status">
-                <EtatAnalyse analyse={a} />
-              </span>
-              {props.annuler && !a.finie_le && !a.annulee_le && (
-                <button className="discret" onClick={() => props.annuler?.(a)}>
-                  Arrêter l'analyse
-                </button>
-              )}
-              {a.constats && (
-                <button className="discret" onClick={() => ouvrir(a.id)}>
-                  Voir les résultats
-                </button>
-              )}
-            </div>
-          </li>
-        ))}
-      </ul>
+      {props.analyses.length > 0 && <Liste {...props} />}
+    </>
+  );
+}
+
+const attendus: Record<Source, string> = {
+  memoire: "une capture de mémoire Windows",
+  disque: "une image de disque",
+  reseau: "une capture réseau",
+  journaux: "des journaux Windows ou web",
+  programmes: "un programme ou un document suspect",
+};
+
+/** Les résultats d'une source, toutes preuves confondues : on choisit l'analyse sans quitter l'écran. */
+export function ResultatsDeSource(props: Lecture & { source: Source; nom: string }) {
+  const siennes = props.analyses.filter((a) =>
+    (sources[props.source].outils as string[]).includes(a.outil),
+  );
+  const lisibles = siennes.filter((a) => a.constats);
+  const autres = dernieres(siennes).filter((a) => !a.constats);
+  const lue = lisibles.find((a) => a.id === props.ouverte) ?? lisibles[0];
+  const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
+  return (
+    <>
+      <Titre
+        nom={props.nom}
+        actions={
+          lue && (
+            <label>
+              Analyse{" "}
+              <select
+                value={lue.id}
+                style={{ width: "auto", maxWidth: "min(26rem, 100%)" }}
+                onChange={(e) => props.ouvrir(e.target.value)}
+              >
+                {lisibles.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {noms.get(a.preuve_id)}, {nommerOutil(a.outil)}, {formaterDate(a.demandee_le)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
+        }
+      />
+      <Erreur message={props.erreur} />
+      {autres.length > 0 && (
+        <div style={{ marginBottom: "1rem" }}>
+          <Liste {...props} analyses={autres} />
+        </div>
+      )}
+      {siennes.length === 0 && !props.erreur && (
+        <p className="vide">
+          Rien à lire ici pour l'instant. Déposez {attendus[props.source]}, puis lancez son analyse
+          depuis une copie de travail, dans l'écran Preuves.
+        </p>
+      )}
+      {lue && <Lire {...props} analyse={lue} />}
     </>
   );
 }
@@ -166,11 +273,15 @@ const vues: [TypeConstat, string][] = [
   ["flux", "Connexions réseau"],
 ];
 
+/** Le nom d'un type de constat, tel que les résultats le titrent. */
+export const nommerType = (type: TypeConstat) => vues.find(([code]) => code === type)?.[1] ?? type;
+
 function Resultats(props: {
   analyse: Analyse;
   nom: string;
   avance: number;
-  fermer: () => void;
+  /** Absent quand l'écran ne sort pas d'une liste. */
+  fermer?: () => void;
   analyserJournaux?: AnalyserJournaux;
   extraireFichier?: ExtraireFichier;
 }) {
@@ -189,6 +300,9 @@ function Resultats(props: {
     constats: Constat[];
   }>();
   const [erreur, setErreur] = useState<string>();
+  const [lu, setLu] = useState<Constat>();
+  // Le détail d'un constat qui n'est plus dans le tableau tromperait.
+  useEffect(() => setLu(undefined), [type, recherche, page, tri]);
 
   useEffect(() => {
     if (parRegle) return;
@@ -216,23 +330,32 @@ function Resultats(props: {
 
   return (
     <section aria-label={`Résultats pour ${nom}`}>
-      <button className="discret" onClick={fermer}>
-        <Icone de={ArrowLeft} />
-        Toutes les analyses
-      </button>
-      <h2 className="sous-titre">{nom}</h2>
-      <p>
+      {fermer && (
+        <>
+          <button className="nu" onClick={fermer}>
+            <Icone de={ArrowLeft} />
+            Toutes les analyses
+          </button>
+          <Titre nom={nom} />
+        </>
+      )}
+      <p className="lecture">
+        {!fermer && (
+          <>
+            <span className="mono preuve">{nom}</span>.{" "}
+          </>
+        )}
         {nommerVersion(analyse.outil, analyse.version)}, {nommerEtat(analyse.etat)} le{" "}
         {analyse.finie_le && formaterDate(analyse.finie_le)}. {analyse.message}
       </p>
       {avance !== 0 && (
-        <p className="aide">
+        <p className="lecture">
           Horloge de cette machine déclarée {formaterAvance(avance)}. Les heures ci-dessous sont
           celles d'origine ; seule la chronologie les corrige.
         </p>
       )}
       {analyserJournaux && !!(analyse.constats?.journal_windows || analyse.constats?.journal_web) && (
-        <div className="boutons">
+        <div className="boutons" style={{ marginBottom: "0.75rem" }}>
           {!!analyse.constats.journal_windows && (
             <button onClick={() => analyserJournaux(analyse, "windows")}>
               Analyser les journaux Windows
@@ -244,16 +367,14 @@ function Resultats(props: {
         </div>
       )}
       {analyserJournaux && !!analyse.constats?.fichier_extrait && (
-        <div className="boutons">
+        <div className="boutons" style={{ marginBottom: "0.75rem" }}>
           <button onClick={() => analyserJournaux(analyse, "fichier")}>Examiner ce fichier</button>
         </div>
       )}
-      <div className="filtres">
-        <div role="group" aria-label="Type de résultat" className="boutons vues">
+      <div role="group" aria-label="Type de résultat" className="onglets">
           {vues.filter(([code]) => analyse.constats?.[code]).map(([code, libelle]) => (
             <button
               key={code}
-              className={code === type ? undefined : "discret"}
               aria-pressed={code === type}
               onClick={() => {
                 setType(code);
@@ -263,7 +384,8 @@ function Resultats(props: {
               {libelle} ({analyse.constats?.[code] ?? 0})
             </button>
           ))}
-        </div>
+      </div>
+      <div className="filtres">
         <label>
           Chercher{" "}
           <input
@@ -299,6 +421,7 @@ function Resultats(props: {
       ) : (
         <>
           <Erreur message={erreur} />
+          {resultat?.type !== type && !erreur && <Attente />}
           {resultat?.type === type && (
             <>
               <Tableau
@@ -306,6 +429,9 @@ function Resultats(props: {
                 type={resultat.type}
                 constats={resultat.constats}
                 extraire={props.extraireFichier}
+                lu={lu}
+                lire={setLu}
+                nom={nom}
               />
               <Pages {...resultat} page={page} aller={setPage} />
             </>
@@ -359,14 +485,6 @@ export const adresse = (hote: unknown, port: unknown) => {
   const nom = texte(hote);
   return nom && `${nom.includes(":") ? `[${nom}]` : nom}:${texte(port)}`;
 };
-
-const gravites: Record<string, string> = {
-  critical: "Critique",
-  high: "Élevée",
-  medium: "Moyenne",
-  low: "Faible",
-};
-export const gravite = (code: unknown) => gravites[texte(code)] ?? texte(code);
 
 const journalExtrait: [string, (c: Constat) => ReactNode][] = [
   [
@@ -426,7 +544,7 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
   alerte: [
     [
       "Gravité",
-      (c) => <span className={`gravite ${texte(c.donnees.gravite)}`}>{gravite(c.donnees.gravite)}</span>,
+      (c) => <Gravite code={texte(c.donnees.gravite)} />,
     ],
     ["Date", (c) => instant(c.date)],
     [
@@ -1082,14 +1200,29 @@ export const Evenement = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   </>
 );
 
+/** Un clic dans la ligne ouvre le détail, sauf s'il vise un bouton ou s'il termine une sélection. */
+export const choisirLigne = (e: MouseEvent, ouvrir: () => void) => {
+  if ((e.target as Element).closest("button, a") || window.getSelection()?.toString()) return;
+  ouvrir();
+};
+
 /** Le contenu vient d'une preuve, peut-être piégée : il s'affiche toujours comme du texte. */
 function Tableau(props: {
   analyse: Analyse;
   type: TypeConstat;
   constats: Constat[];
   extraire?: ExtraireFichier;
+  /** Le constat dont le détail est ouvert. */
+  lu?: Constat;
+  lire: (constat?: Constat) => void;
+  /** Le nom de la preuve. */
+  nom: string;
 }) {
-  const { analyse, type, constats } = props;
+  const { analyse, type, constats, lu, lire } = props;
+  const dater = (c: Constat): ConstatDate => ({
+    ...c, type, analyse_id: analyse.id, preuve_id: analyse.preuve_id, outil: analyse.outil,
+    date_origine: c.date,
+  });
   if (constats.length === 0) return <p className="vide">Aucun résultat.</p>;
   const extractible = type === "fichier_disque" && !!props.extraire;
   if (type === "systeme")
@@ -1155,6 +1288,7 @@ function Tableau(props: {
         {type === "alerte" &&
           " Une alerte est un indice à vérifier. Les plus graves sont en tête."}
       </p>
+      <div className={lu ? "avec-detail ouvert" : "avec-detail"}>
       <div className="defilement" tabIndex={0} role="region" aria-label="Tableau des résultats">
         <table>
           <thead>
@@ -1170,19 +1304,16 @@ function Tableau(props: {
           </thead>
           <tbody>
             {constats.map((c) => (
-              <tr key={c.numero}>
-                <td title={c.sources.map((s) => `${s.fichier}, ligne ${s.ligne}`).join("\n")}>
-                  {c.numero}
-                  <Citer
-                    constat={{
-                      ...c,
-                      type,
-                      analyse_id: analyse.id,
-                      preuve_id: analyse.preuve_id,
-                      outil: analyse.outil,
-                      date_origine: c.date,
-                    }}
-                  />
+              <tr
+                key={c.numero}
+                className={c.numero === lu?.numero ? "choisissable choisie" : "choisissable"}
+                onClick={(e) => choisirLigne(e, () => lire(c))}
+              >
+                <td>
+                  <button className="nu numero" aria-label={`Voir le constat ${c.numero}`} onClick={() => lire(c)}>
+                    {c.numero}
+                  </button>
+                  <Citer constat={dater(c)} />
                 </td>
                 {colonnes[type].map(([titre, valeur]) => (
                   <td key={titre}>{valeur(c)}</td>
@@ -1204,6 +1335,8 @@ function Tableau(props: {
             ))}
           </tbody>
         </table>
+      </div>
+      {lu && <DetailConstat constat={dater(lu)} preuve={props.nom} fermer={() => lire()} />}
       </div>
     </>
   );

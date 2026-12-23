@@ -555,6 +555,26 @@ class Registre:
                 {"sujet": sujet},
             ).fetchall()
 
+    def activite(self, sujet: str | None) -> dict:
+        """Les dernières preuves et les derniers gestes des affaires d'une personne."""
+        siennes = (
+            "(%(sujet)s::text IS NULL OR EXISTS (SELECT FROM registre.affaire_membre m"
+            " WHERE m.affaire_id = x.affaire_id AND m.sujet = %(sujet)s))"
+        )
+        with self._conn.cursor(row_factory=dict_row) as curseur:
+            preuves = curseur.execute(
+                "SELECT id, affaire_id, nom, nature, sha256, taille, deposee_le"  # noqa: S608
+                f" FROM registre.preuve x WHERE {siennes} ORDER BY deposee_le DESC LIMIT 500",
+                {"sujet": sujet},
+            ).fetchall()
+            gestes = curseur.execute(
+                "SELECT sequence, affaire_id, preuve_id, acteur, action, date_utc"  # noqa: S608
+                " FROM registre.entree_journal x WHERE affaire_id IS NOT NULL"
+                f" AND {siennes} ORDER BY sequence DESC LIMIT 30",
+                {"sujet": sujet},
+            ).fetchall()
+        return {"preuves": preuves, "gestes": gestes}
+
     def lire_affaire(self, affaire_id: UUID) -> dict | None:
         """Fiche d'une affaire, avec ses preuves et ses copies de travail."""
         with self._conn.cursor(row_factory=dict_row) as curseur:

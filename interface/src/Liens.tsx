@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { instant, nommerOutil, Pages } from "./Analyses";
 import { decrire } from "./Chronologie";
 import { CarteDesLiens } from "./CarteDesLiens";
-import { Erreur } from "./composants";
+import { Attente, Erreur, Titre } from "./composants";
 import { formaterDate } from "./format";
 import { Citer } from "./Rapport";
 import { appeler, type ConstatDate, type Decision, type GenreLien, type Lien, type Preuve } from "./service";
@@ -104,12 +104,12 @@ export function Liens(props: {
 
   return (
     <section aria-label="Liens entre les preuves">
-      <p className="lecture">
+      <Titre nom="Liens">
         Un lien rapproche des preuves différentes par un élément commun. C'est un indice, pas une
         conclusion : confirmez-le ou rejetez-le après avoir lu ses constats. Les liens confirmés
         forment la chronologie de l'incident.
-      </p>
-      <div className="filtres dates">
+      </Titre>
+      <div className="filtres">
         <label>
           Élément{" "}
           <select value={filtres.genre} onChange={(e) => filtrer({ genre: e.target.value })}>
@@ -148,6 +148,7 @@ export function Liens(props: {
         </label>
       </div>
       <Erreur message={erreur} />
+      {!vue && !erreur && <Attente />}
       {relecture && (
         <p role="status">
           Relevé des éléments en cours : {pluriel(vue.a_relever, "analyse")} à lire. La liste se

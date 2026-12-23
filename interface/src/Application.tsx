@@ -1,38 +1,52 @@
-import { FolderPlus, LayoutDashboard, LogOut, Menu, Moon, ScrollText, Search, ShieldCheck, Sun } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  FolderOpen, FolderPlus, HardDrive, LayoutDashboard, type LucideIcon, ScanSearch, ScrollText, ShieldCheck,
+} from "lucide-react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { Accueil } from "./Accueil";
 import { Avis } from "./administration/Avis";
 import { PageJournal } from "./administration/Journal";
 import { useActivite } from "./activite";
+import { Cadre, type Etape } from "./Cadre";
 import { DossierAffaire, onglets } from "./DossierAffaire";
-import { Annonces, Champ, Erreur, Icone, valeurs } from "./composants";
-import { type Destination, Palette } from "./Palette";
+import { Champ, Erreur, Icone, Titre, valeurs } from "./composants";
+import { PageAffaires, PageAnalyses, PagePreuves } from "./Listes";
+import { Palette } from "./Palette";
 import {
-  type Anomalie,
-  appeler,
-  keycloak,
-  type Moi,
-  type ResumeAffaire,
+  type ActiviteDuRegistre, type Anomalie, appeler, type Moi, type ResumeAffaire,
 } from "./service";
-import { useTheme } from "./theme";
 
 const lireAncre = () => window.location.hash.slice(1);
+/** Affaires montrées dans le menu quand aucune n'est ouverte. */
+const RECENTES = 6;
+
+interface Page {
+  nom: string;
+  ancre: string;
+  icone: LucideIcon;
+  marque?: ReactNode;
+}
 
 export function Application({ moi }: { moi: Moi }) {
   const [affaires, setAffaires] = useState<ResumeAffaire[]>();
+  const [registre, setRegistre] = useState<ActiviteDuRegistre>();
   const [erreur, setErreur] = useState<string>();
   const [ancre, setAncre] = useState(lireAncre);
   const [recherche, setRecherche] = useState(false);
-  const [deplie, setDeplie] = useState(false);
+  const [placeMenu, setPlaceMenu] = useState<HTMLElement | null>(null);
   const suivi = useActivite();
-  // « affaire/onglet/analyse », ou le nom d'une page.
+  // « affaire/écran/détail », ou le nom d'une page.
   const [page = "", onglet, analyse] = ancre.split("/");
   const dossier = /^[0-9a-f-]{36}$/.test(page);
 
   const chargerSuivi = suivi.charger;
   const charger = useCallback(async () => {
     try {
-      setAffaires(await appeler<ResumeAffaire[]>("GET", "/affaires"));
+      const [lues, activite] = await Promise.all([
+        appeler<ResumeAffaire[]>("GET", "/affaires"),
+        appeler<ActiviteDuRegistre>("GET", "/activite"),
+      ]);
+      setAffaires(lues);
+      setRegistre(activite);
       setErreur(undefined);
     } catch (e) {
       setErreur((e as Error).message);
@@ -42,12 +56,11 @@ export function Application({ moi }: { moi: Moi }) {
     await Promise.all([charger(), chargerSuivi()]);
   }, [charger, chargerSuivi]);
 
+  // Une analyse finie, une preuve déposée par quelqu'un d'autre : les listes suivent sans recharger.
+  const finies = suivi.activite?.recentes.filter((a) => a.finie_le).length;
+  useEffect(() => void charger(), [charger, finies]);
   useEffect(() => {
-    void charger();
-    const suivre = () => {
-      setAncre(lireAncre());
-      setDeplie(false);
-    };
+    const suivre = () => setAncre(lireAncre());
     const raccourci = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector("dialog[open]")) {
         e.preventDefault();
@@ -60,24 +73,138 @@ export function Application({ moi }: { moi: Moi }) {
       window.removeEventListener("hashchange", suivre);
       window.removeEventListener("keydown", raccourci);
     };
-  }, [charger]);
+  }, []);
+  // Choisir une autre preuve dans la liste ne remonte pas la page.
+  const ecran = onglet === "preuves" ? `${page}/preuves` : ancre;
   // Les navigateurs récents rendent une promesse : elle ne doit pas sortir de l'effet.
-  useEffect(() => void window.scrollTo(0, 0), [page, analyse]);
+  useEffect(() => void window.scrollTo(0, 0), [ecran]);
 
   const responsable = moi.roles.includes("responsable");
-  const controleur = moi.roles.includes("auditeur") || moi.roles.includes("gardien");
-  const pages: Destination[] = [
-    { nom: "Tableau de bord", vers: "#", icone: LayoutDashboard },
-    ...(controleur ? [{ nom: "Contrôler le registre", vers: "#controle", icone: ShieldCheck }] : []),
-    ...(moi.roles.includes("auditeur")
-      ? [{ nom: "Journal des comptes", vers: "#journal-des-comptes", icone: ScrollText }]
-      : []),
+  const auditeur = moi.roles.includes("auditeur");
+  const controleur = auditeur || moi.roles.includes("gardien");
+  const actives = suivi.activite?.affaires.reduce((n, a) => n + a.en_cours, 0) ?? 0;
+  const nombrePreuves = affaires?.reduce((n, a) => n + a.preuves, 0) ?? 0;
+  const espace: Page[] = [
+    { nom: "Tableau de bord", ancre: "", icone: LayoutDashboard },
+    { nom: "Affaires", ancre: "affaires", icone: FolderOpen, marque: !!affaires?.length && <b>{affaires.length}</b> },
+    { nom: "Preuves", ancre: "preuves", icone: HardDrive, marque: nombrePreuves > 0 && <b>{nombrePreuves}</b> },
+    {
+      nom: "Analyses", ancre: "analyses", icone: ScanSearch,
+      marque: actives > 0 && <b className="vif">{actives} en cours</b>,
+    },
+  ];
+  const controles: Page[] = [
+    ...(controleur ? [{ nom: "Contrôler le registre", ancre: "controle", icone: ShieldCheck }] : []),
+    ...(auditeur ? [{ nom: "Journal des comptes", ancre: "journal-des-comptes", icone: ScrollText }] : []),
   ];
   const courante = affaires?.find((a) => a.id === page);
   const activites = new Map(suivi.activite?.affaires.map((a) => [a.affaire_id, a]));
+  const derniere = (a: ResumeAffaire) => activites.get(a.id)?.derniere ?? a.creee_le;
+  const references = new Map(affaires?.map((a) => [a.id, a.reference]));
+  const preuves = new Map(registre?.preuves.map((p) => [p.id, p.nom]));
+
+  const lien = (p: Page) => (
+    <a key={p.ancre} href={`#${p.ancre}`} aria-current={page === p.ancre ? "page" : undefined}>
+      <Icone de={p.icone} />
+      {p.nom}
+      {p.marque}
+    </a>
+  );
+  const nomDePage =
+    page === "nouvelle" ? "Ouvrir une affaire" : [...espace, ...controles].find((p) => p.ancre === page)?.nom;
+  const fil: Etape[] = dossier
+    ? [
+        { nom: "Affaires", vers: "#affaires" },
+        ...(courante ? [{ nom: courante.reference, vers: `#${page}`, reference: true }] : []),
+        { nom: onglets.find((o) => o.code === onglet)?.nom ?? "Synthèse" },
+      ]
+    : [
+        ...(page === "nouvelle" ? [{ nom: "Affaires", vers: "#affaires" }] : []),
+        { nom: nomDePage ?? "Page inconnue" },
+      ];
+
+  const contenu = () => {
+    if (dossier)
+      return (
+        <DossierAffaire
+          key={page}
+          id={page}
+          moi={moi}
+          apres={actualiser}
+          onglet={onglet}
+          analyse={analyse}
+          suivie={activites.get(page)}
+          menu={placeMenu}
+        />
+      );
+    if (page === "nouvelle" && responsable) return <NouvelleAffaire apres={charger} />;
+    if (page === "controle" && controleur) return <Controle />;
+    if (page === "journal-des-comptes" && auditeur) return <PageJournal />;
+    const communs = { activite: suivi.activite, references, preuves };
+    if (page === "affaires")
+      return (
+        <PageAffaires affaires={affaires} activite={suivi.activite} erreur={erreur} responsable={responsable} />
+      );
+    if (page === "preuves")
+      return <PagePreuves registre={registre} references={references} total={nombrePreuves} erreur={erreur} />;
+    if (page === "analyses") return <PageAnalyses {...communs} erreur={suivi.erreur} />;
+    if (page)
+      return (
+        <p className="vide">
+          Cette page n'existe pas. <a href="#">Revenir au tableau de bord</a>
+        </p>
+      );
+    return (
+      <Accueil
+        {...communs}
+        affaires={affaires}
+        registre={registre}
+        erreur={erreur ?? suivi.erreur}
+        responsable={responsable}
+      />
+    );
+  };
 
   return (
-    <div className="cadre">
+    <Cadre
+      moi={moi}
+      fil={fil}
+      chercher={() => setRecherche(true)}
+      menu={
+        <>
+          <nav aria-label="Espace de travail">
+            <h2>Espace de travail</h2>
+            {espace.map(lien)}
+          </nav>
+          {controles.length > 0 && (
+            <nav aria-label="Contrôle">
+              <h2>Contrôle</h2>
+              {controles.map(lien)}
+            </nav>
+          )}
+          {/* L'affaire ouverte y range ses propres rubriques. */}
+          <div ref={setPlaceMenu} />
+          {!dossier && affaires && (
+            <nav aria-label="Affaires récentes">
+              <h2>Affaires récentes</h2>
+              {affaires.length === 0 && (
+                <p className="aide">{responsable ? "Aucune affaire ouverte." : "Aucune affaire ne vous est confiée."}</p>
+              )}
+              {[...affaires]
+                .sort((a, b) => derniere(b).localeCompare(derniere(a)))
+                .slice(0, RECENTES)
+                .map((a) => (
+                  <a key={a.id} href={`#${a.id}`} title={a.intitule}>
+                    <span>
+                      <span className="mono preuve">{a.reference}</span> {a.intitule}
+                    </span>
+                  </a>
+                ))}
+            </nav>
+          )}
+        </>
+      }
+    >
       {recherche && (
         <Palette
           pages={[
@@ -86,162 +213,35 @@ export function Application({ moi }: { moi: Moi }) {
                   nom: o.nom, detail: courante.reference, vers: `#${courante.id}/${o.code}`, icone: o.icone,
                 }))
               : []),
-            ...pages,
+            ...[...espace, ...controles].map((p) => ({ nom: p.nom, vers: `#${p.ancre}`, icone: p.icone })),
             ...(responsable ? [{ nom: "Ouvrir une affaire", vers: "#nouvelle", icone: FolderPlus }] : []),
+            ...(affaires ?? []).map((a) => ({
+              nom: a.reference, detail: a.intitule, vers: `#${a.id}`, icone: FolderOpen,
+            })),
+            ...(registre?.preuves ?? []).map((p) => ({
+              nom: p.nom, detail: references.get(p.affaire_id), vers: `#${p.affaire_id}/preuves/${p.id}`,
+              icone: HardDrive, indice: p.sha256,
+            })),
           ]}
-          affaires={affaires ?? []}
           fermer={() => setRecherche(false)}
         />
       )}
-      <header className={deplie ? "rail deplie" : "rail"}>
-        <div className="tete">
-          <a href="#" className="marque">
-            <img src="/icone.svg" alt="" width="26" height="26" />
-            FORENSIC-X
-          </a>
-          <button className="nu ouvrir-menu" aria-expanded={deplie} onClick={() => setDeplie(!deplie)}>
-            <Icone de={Menu} />
-            Menu
-          </button>
+      <Avis sujet={moi.sujet} identifiant={moi.identifiant} />
+      {moi.alerte && (
+        <p className="erreur" role="alert">
+          Au démarrage, le registre ne correspondait pas aux scellés externes : base restaurée ou
+          entrées supprimées. Suspendez les dépôts et prévenez la personne qui administre le
+          serveur. Un gardien ou un auditeur peut lancer « Contrôler le registre ».
+        </p>
+      )}
+      {dossier ? (
+        contenu()
+      ) : (
+        <div className="vue" key={page}>
+          {contenu()}
         </div>
-        <button className="chercher" onClick={() => setRecherche(true)}>
-          <Icone de={Search} />
-          Aller à…
-          <kbd>Ctrl K</kbd>
-        </button>
-        <nav className="menu" aria-label="Pages">
-          {pages.map((p) => (
-            <a key={p.vers} href={p.vers} aria-current={`#${page}` === p.vers ? "page" : undefined}>
-              <Icone de={p.icone} />
-              {p.nom}
-            </a>
-          ))}
-        </nav>
-        <nav className="affaires" aria-label="Affaires">
-          <div>
-            <h2>Affaires</h2>
-            {affaires && <small>{affaires.length}</small>}
-          </div>
-          {responsable && (
-            <a className="action ouvrir" href="#nouvelle">
-              <Icone de={FolderPlus} />
-              Ouvrir une affaire
-            </a>
-          )}
-          <Erreur message={erreur} />
-          {affaires?.length === 0 && (
-            <p className="aide">
-              {responsable ? "Aucune affaire ouverte." : "Aucune affaire ne vous est confiée."}
-            </p>
-          )}
-          <ul className="liste-affaires">
-            {affaires?.map((a) => {
-              const s = activites.get(a.id);
-              return (
-                <li key={a.id}>
-                  <a href={`#${a.id}`} aria-current={page === a.id ? "page" : undefined}>
-                    <span>
-                      <strong>{a.reference}</strong>
-                      <span>{a.intitule}</span>
-                      <small>
-                        {a.preuves} {a.preuves > 1 ? "preuves" : "preuve"}
-                        {a.statut === "cloturee" && ", clôturée"}
-                      </small>
-                    </span>
-                    <span className="marques">
-                      {!!s?.en_cours && (
-                        <span className="point" role="img" aria-label="analyse en cours" title="Analyse en cours" />
-                      )}
-                      {!!s?.echouees && (
-                        <span
-                          className="compteur"
-                          role="img"
-                          aria-label={`${s.echouees} en échec`}
-                          title="Analyses en échec, à reprendre"
-                        >
-                          {s.echouees}
-                        </span>
-                      )}
-                    </span>
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-        <PiedDeRail moi={moi} />
-      </header>
-
-      <main>
-        <Avis sujet={moi.sujet} identifiant={moi.identifiant} />
-        {moi.alerte && (
-          <p className="erreur" role="alert">
-            Au démarrage, le registre ne correspondait pas aux scellés externes : base restaurée ou
-            entrées supprimées. Suspendez les dépôts et prévenez la personne qui administre le
-            serveur. Un gardien ou un auditeur peut lancer « Contrôler le registre ».
-          </p>
-        )}
-        {page === "nouvelle" && responsable ? (
-          <NouvelleAffaire apres={charger} />
-        ) : page === "controle" && controleur ? (
-          <Controle />
-        ) : page === "journal-des-comptes" && moi.roles.includes("auditeur") ? (
-          <PageJournal />
-        ) : dossier ? (
-          <DossierAffaire
-            key={page}
-            id={page}
-            moi={moi}
-            apres={actualiser}
-            onglet={onglet}
-            analyse={analyse}
-            suivie={activites.get(page)}
-          />
-        ) : page ? (
-          <p className="vide">
-            Cette page n'existe pas. <a href="#">Revenir au tableau de bord</a>
-          </p>
-        ) : (
-          <Accueil
-            affaires={affaires}
-            activite={suivi.activite}
-            erreur={erreur ?? suivi.erreur}
-            responsable={responsable}
-          />
-        )}
-      </main>
-      <Annonces />
-    </div>
-  );
-}
-
-/** Qui est connecté, le thème et la déconnexion, au bas du menu. */
-export function PiedDeRail({ moi }: { moi: Moi }) {
-  const [theme, changerTheme] = useTheme();
-  return (
-    <div className="compte">
-      <div>
-        <span className="initiales" aria-hidden="true">
-          {moi.nom.split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase()}
-        </span>
-        <span>
-          {moi.nom}
-          <small>{moi.roles.join(", ")}</small>
-        </span>
-        <button
-          className="nu theme"
-          aria-label={theme === "nuit" ? "Passer en clair" : "Passer en sombre"}
-          title={theme === "nuit" ? "Passer en clair" : "Passer en sombre"}
-          onClick={changerTheme}
-        >
-          <Icone de={theme === "nuit" ? Sun : Moon} />
-        </button>
-      </div>
-      <button className="discret" onClick={() => keycloak.logout()}>
-        <Icone de={LogOut} />
-        Se déconnecter
-      </button>
-    </div>
+      )}
+    </Cadre>
   );
 }
 
@@ -265,7 +265,7 @@ function NouvelleAffaire({ apres }: { apres: () => Promise<void> }) {
   }
   return (
     <form className="formulaire" onSubmit={ouvrir}>
-      <h1>Ouvrir une affaire</h1>
+      <Titre nom="Ouvrir une affaire" />
       <Champ nom="reference" libelle="Référence" aide="Unique, par exemple 2026-014." />
       <Champ nom="intitule" libelle="Intitulé" />
       <Erreur message={erreur} />
@@ -294,11 +294,10 @@ function Controle() {
 
   return (
     <section>
-      <h1>Contrôler le registre</h1>
-      <p className="lecture">
+      <Titre nom="Contrôler le registre">
         Le contrôle compare le journal, les fiches, le coffre et les scellés externes. Le contrôle
         complet relit aussi chaque original, ce qui peut durer plusieurs minutes.
-      </p>
+      </Titre>
       <div className="boutons">
         <button disabled={enCours} onClick={() => lancer(false)}>
           Contrôler

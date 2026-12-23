@@ -1,8 +1,10 @@
+import { CalendarRange } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, gravite, instant, Navigateur, nommerOutil, outils, Pages, Programme, RequeteWeb, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
+import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, choisirLigne, instant, Navigateur, nommerOutil, outils, Pages, Programme, RequeteWeb, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
 import { Bande } from "./Bande";
-import { Erreur } from "./composants";
-import { formaterAvance, lireInstant } from "./format";
+import { Attente, Erreur, Gravite, Icone, Titre } from "./composants";
+import { DetailConstat } from "./DetailConstat";
+import { ecrireInstant, formaterAvance, lireInstant } from "./format";
 import { Citer } from "./Rapport";
 import { appeler, type ConstatDate, type Preuve } from "./service";
 
@@ -21,6 +23,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   const [page, setPage] = useState(0);
   const [vue, setVue] = useState<Reponse>();
   const [erreur, setErreur] = useState<string>();
+  const [lu, setLu] = useState<ConstatDate>();
   const noms = new Map(preuves.map((p) => [p.id, p.nom]));
   const decalees = preuves.filter((p) => p.avance_s !== 0);
   const debut = lireInstant(filtres.debut);
@@ -63,11 +66,45 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
     };
   }, [affaire, filtres.recherche, filtres.outil, debut, fin, invalide, incident, page]);
 
+  /** Tout ce qui s'est passé cinq minutes avant et après un constat, quelle que soit la source. */
+  const entourer = (date: string) => {
+    const autour = (minutes: number) => ecrireInstant(new Date(Date.parse(date) + minutes * 60_000));
+    setFiltres({ recherche: "", outil: "", debut: autour(-5), fin: autour(5) });
+    setIncident(false);
+    setPage(0);
+  };
+
   const { recherche, outil } = filtres;
   const demandes = Object.entries({ recherche, outil, debut, fin, incident: incident && "true" });
   return (
     <section aria-label="Chronologie de l'affaire">
+      <Titre
+        nom="Chronologie"
+        actions={
+          <div role="group" aria-label="Constats montrés" className="segments">
+            {[false, true].map((seul) => (
+              <button
+                key={String(seul)}
+                aria-pressed={incident === seul}
+                title={seul ? "Les constats des liens confirmés" : undefined}
+                onClick={() => {
+                  setIncident(seul);
+                  setPage(0);
+                }}
+              >
+                {seul ? "Incident confirmé" : "Tout"}
+              </button>
+            ))}
+          </div>
+        }
+      >
+        {vue && vue.total > 0
+          ? `${vue.total.toLocaleString("fr")} ${vue.total > 1 ? "constats datés" : "constat daté"}, du ${instant(vue.premier)} au ${instant(vue.dernier)} UTC. Ces dates viennent des machines analysées : leur horloge a pu être fausse ou modifiée.`
+          : "Tous les constats datés de l'affaire, toutes sources confondues."}
+      </Titre>
       {!invalide && (
+        <div className="panneau">
+        <div className="corps">
         <Bande
           affaire={affaire}
           filtres={Object.fromEntries(demandes.filter((d): d is [string, string] => !!d[1]))}
@@ -77,8 +114,10 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
             setPage(0);
           }}
         />
+        </div>
+        </div>
       )}
-      <div className="filtres dates">
+      <div className="filtres" style={{ marginTop: "1rem" }}>
         {(["debut", "fin"] as const).map((champ) => (
           <label key={champ}>
             {champ === "debut" ? "Du" : "au"}{" "}
@@ -108,17 +147,6 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
           Chercher{" "}
           <input type="search" value={filtres.recherche} onChange={filtrer("recherche")} />
         </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={incident}
-            onChange={(e) => {
-              setIncident(e.target.checked);
-              setPage(0);
-            }}
-          />{" "}
-          Seulement l'incident : les liens confirmés
-        </label>
         {actifs && (
           <button
             className="discret"
@@ -132,64 +160,90 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
           </button>
         )}
       </div>
-      <p id="format-date" className={invalide ? "erreur" : "aide"}>
+      <p id="format-date" className={invalide ? "erreur" : "cache"}>
         {inversees
           ? "La date de fin précède la date de début."
           : "Dates en UTC : jj/mm/aaaa, puis l'heure si besoin. Exemple : 11/09/2020 12:10."}
       </p>
       <Erreur message={erreur} />
+      {!vue && !erreur && <Attente />}
       {vue && vue.total === 0 && (
         <p className="vide">
           {actifs
             ? incident
-              ? "Aucun constat avec ces filtres. Confirmez d'abord des liens dans l'onglet Liens."
+              ? "Aucun constat avec ces filtres. Confirmez d'abord des liens dans l'écran Liens."
               : "Aucun résultat avec ces filtres."
-            : "Rien à dater pour l'instant. Analysez une capture de mémoire, des journaux, une capture réseau ou un disque depuis l'onglet Preuves."}
+            : "Rien à dater pour l'instant. Analysez une capture de mémoire, des journaux, une capture réseau ou un disque depuis l'écran Preuves."}
         </p>
       )}
       {vue && vue.total > 0 && (
         <>
-          <p className="aide">
-            Du {instant(vue.premier)} au {instant(vue.dernier)}. Ces dates viennent
-            des machines analysées : leur horloge a pu être fausse ou modifiée.
-          </p>
           {decalees.length > 0 && (
-            <p className="aide">
+            <p className="lecture">
               Dates corrigées d'après l'horloge déclarée :{" "}
               {decalees.map((p) => `${p.nom} (${formaterAvance(p.avance_s)})`).join(", ")}. L'heure
               d'origine reste indiquée sous chaque date corrigée.
             </p>
           )}
+          <div className={lu ? "avec-detail ouvert" : "avec-detail"}>
           <div className="defilement" tabIndex={0} role="region" aria-label="Tableau chronologique">
             <table>
               <thead>
                 <tr>
                   <th scope="col">Date</th>
+                  <th scope="col">Gravité</th>
                   <th scope="col">Constat</th>
                   <th scope="col">Source</th>
+                  <th scope="col">
+                    <span className="cache">Citer dans le rapport</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {vue.constats.map((c) => (
-                  <tr key={`${c.analyse_id}-${c.numero}`}>
+                  <tr
+                    key={`${c.analyse_id}-${c.numero}`}
+                    className={c === lu ? "choisissable choisie" : "choisissable"}
+                    onClick={(e) => choisirLigne(e, () => setLu(c))}
+                  >
                     <td>
-                      {instant(c.date)}
+                      <button
+                        className="nu heure"
+                        aria-label={`${instant(c.date)}, voir le constat ${c.numero}`}
+                        onClick={() => setLu(c)}
+                      >
+                        {instant(c.date)}
+                      </button>
                       {c.date !== c.date_origine && (
                         <small>Heure d'origine : {instant(c.date_origine)}</small>
                       )}
                     </td>
-                    <td className="texte">{decrire(c)}</td>
+                    <td>{c.type === "alerte" && <Gravite code={texte(c.donnees.gravite)} />}</td>
+                    <td className="texte">{decrire(c, true)}</td>
                     <td className="texte">
                       {noms.get(c.preuve_id)}
                       <small>
                         {nommerOutil(c.outil)}, constat {c.numero}
                       </small>
+                    </td>
+                    <td>
                       <Citer constat={c} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+          {lu && (
+            <DetailConstat constat={lu} preuve={noms.get(lu.preuve_id) ?? ""} fermer={() => setLu(undefined)}>
+              {lu.date && (
+                <button className="citer" onClick={() => entourer(lu.date ?? "")}>
+                  <Icone de={CalendarRange} />
+                  5 minutes autour
+                </button>
+              )}
+            </DetailConstat>
+          )}
           </div>
           <Pages {...vue} page={page} aller={setPage} />
         </>
@@ -204,12 +258,13 @@ const Trajet = ({ donnees: d }: { donnees: ConstatDate["donnees"] }) => (
   </small>
 );
 
-export function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
+/** `sansGravite` : le tableau a déjà une colonne pour elle. */
+export function decrire({ type, type_date, donnees: d }: ConstatDate, sansGravite = false): ReactNode {
   switch (type) {
     case "alerte":
       return (
         <>
-          <span className={`gravite ${texte(d.gravite)}`}>Alerte {gravite(d.gravite).toLowerCase()}</span>{" "}
+          {!sansGravite && <Gravite code={texte(d.gravite)} alerte />}{" "}
           {texte(d.regle)}
           {d.origine ? (
             <Trajet donnees={d} />

@@ -1,4 +1,6 @@
-import { Check, CircleAlert, CircleSlash, Clock, type LucideIcon, TriangleAlert, X } from "lucide-react";
+import {
+  Check, CircleAlert, CircleSlash, Clock, Dot, type LucideIcon, OctagonAlert, TriangleAlert, X,
+} from "lucide-react";
 import {
   type InputHTMLAttributes,
   type ReactNode,
@@ -119,19 +121,58 @@ export function DialogueMotif({ demande, fermer }: { demande: DemandeMotif; ferm
 
 /** Une icône accompagne toujours un texte : elle est ignorée des lecteurs d'écran. */
 export function Icone({ de: Dessin }: { de: LucideIcon }) {
-  return <Dessin className="icone" aria-hidden="true" strokeWidth={2} />;
+  return <Dessin className="icone" aria-hidden="true" strokeWidth={1.75} />;
 }
 
-/** Panneau titré, l'unité de composition des tableaux de bord. */
-export function Carte(props: { titre: string; action?: ReactNode; children: ReactNode }) {
+/** Un tableau ou un graphique dans son cadre. `nu` : le contenu va jusqu'au bord. */
+export function Panneau(props: { titre: string; action?: ReactNode; nu?: boolean; children: ReactNode }) {
   return (
-    <section className="carte" aria-label={props.titre}>
+    <section className="panneau" aria-label={props.titre}>
+      <header>
+        <h2>{props.titre}</h2>
+        {props.action}
+      </header>
+      {props.nu ? props.children : <div className="corps">{props.children}</div>}
+    </section>
+  );
+}
+
+/** Une partie d'écran sans cadre, séparée de la suivante par un trait. */
+export function Volet(props: { titre: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="volet" aria-label={props.titre}>
       <header>
         <h2>{props.titre}</h2>
         {props.action}
       </header>
       {props.children}
     </section>
+  );
+}
+
+/** Le titre d'un écran, ce qu'il montre, et les actions qui le concernent. */
+export function Titre(props: { nom: string; children?: ReactNode; actions?: ReactNode }) {
+  return (
+    <header className="titre">
+      <div>
+        <h1>{props.nom}</h1>
+        {props.children && <p>{props.children}</p>}
+      </div>
+      {props.actions && <div className="boutons">{props.actions}</div>}
+    </header>
+  );
+}
+
+/** La place du contenu qui arrive. Ne paraît qu'après un instant : une réponse rapide ne clignote pas. */
+export function Attente() {
+  return (
+    <div className="attente" role="status">
+      <span className="cache">Chargement</span>
+      <i />
+      <i />
+      <i />
+      <i />
+    </div>
   );
 }
 
@@ -208,6 +249,18 @@ const nomsGravites = [
   ["medium", "Moyenne", "moyennes"],
   ["low", "Faible", "faibles"],
 ] as const;
+const signes: Record<string, LucideIcon> = { critical: OctagonAlert, high: TriangleAlert };
+
+/** Une gravité : le signe, le mot et la couleur disent la même chose. */
+export function Gravite({ code, alerte }: { code: string; alerte?: boolean }) {
+  const nom = nomsGravites.find(([c]) => c === code)?.[1] ?? code;
+  return (
+    <span className={`gravite ${code}`}>
+      <Icone de={signes[code] ?? Dot} />
+      {alerte ? `Alerte ${nom.toLowerCase()}` : nom}
+    </span>
+  );
+}
 export type Gravites = Partial<Record<string, number>>;
 export const compterGraves = (g: Gravites | null | undefined) => (g?.critical ?? 0) + (g?.high ?? 0);
 
