@@ -29,6 +29,7 @@ journal.csv, .json    Toutes les entrées du journal pour cette affaire
 analyses.json         Outils, versions, états et empreintes des manifestes
 liens.json            Liens proposés entre les preuves, avis des analystes et constats cités
 analyses/             Pour chaque analyse, son manifeste et ses constats (.csv)
+rapports/             Rapports validés, tels que leur empreinte est inscrite au journal
 EMPREINTES.sha256     Empreinte de chaque fichier. À vérifier avec : sha256sum -c
 
 Cette archive ne contient ni les preuves, ni les sorties brutes des outils. L'empreinte de
@@ -99,12 +100,12 @@ def _constats(conn: psycopg.Connection, analyse: dict, type_: str) -> Iterator[s
         yield from _csv(colonnes, lignes)
 
 
-def _nom_sur(texte: str) -> str:
+def nom_sur(texte: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "-", texte).strip("-.")[:60] or "sans-nom"
 
 
 def nom_archive(affaire: dict) -> str:
-    return f"{_nom_sur(affaire['reference'])}-{datetime.now(UTC):%Y%m%d-%H%M}.zip"
+    return f"{nom_sur(affaire['reference'])}-{datetime.now(UTC):%Y%m%d-%H%M}.zip"
 
 
 def ecrire(
@@ -133,11 +134,16 @@ def ecrire(
             ajouter("analyses.json", _json(fiches))
             trouves = liens.rapprocher(conn, affaire, journal)
             ajouter("liens.json", _json([x for x in trouves if x["propose"] or x["avis"]]))
+            for numero, contenu in conn.execute(
+                "SELECT numero, contenu FROM noyau.rapport WHERE affaire_id = %s ORDER BY numero",
+                (affaire["id"],),
+            ).fetchall():
+                ajouter(f"rapports/rapport-{numero}.html", [contenu])
             for rang, a in enumerate(fiches, 1):
-                nom = _nom_sur(noms.get(str(a["preuve_id"]), ""))
+                nom = nom_sur(noms.get(str(a["preuve_id"]), ""))
                 dossier = f"analyses/{rang:03}-{a['outil']}-{nom}"
                 if a["sha256_manifeste"]:
-                    ajouter(f"{dossier}/manifeste.json", [_manifeste(analyses, a)])
+                    ajouter(f"{dossier}/manifeste.json", [lire_manifeste_inscrit(analyses, a)])
                 for type_ in sorted(a["constats"] or {}):
                     ajouter(f"{dossier}/{type_}.csv", _constats(conn, a, type_))
         archive.writestr("EMPREINTES.sha256", "\n".join(empreintes) + "\n")
@@ -160,7 +166,7 @@ def _ajouter(archive: zipfile.ZipFile, empreintes: list[str]) -> Callable:
     return ajouter
 
 
-def _manifeste(analyses: Path, a: dict) -> bytes:
+def lire_manifeste_inscrit(analyses: Path, a: dict) -> bytes:
     contenu = lire_fichier(analyses / a["outil"] / "resultats", str(a["id"]), "manifeste.json")
     if contenu is None or hashlib.sha256(contenu).hexdigest() != a["sha256_manifeste"]:
         raise ResultatInvalide(

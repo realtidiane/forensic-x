@@ -329,6 +329,40 @@ def test_avis_sur_un_lien(comptes, dossier):
     comptes["anal"]("POST", chemin, 404, corps)
 
 
+def test_phrases_et_rapport(client, comptes, dossier):
+    analyser(client, comptes, deposer(comptes["gard"], dossier)["id"])
+    chemin, phrase = f"/affaires/{dossier}/phrases", "5c0f2a3e-0b7a-4a57-8f0c-0d8f6a3e1b22"
+    cite = {"analyse_id": "0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11", "numero": 3}
+    corps = {"phrase_id": phrase, "nature": "fait", "texte": "Un programme a été lancé.",
+             "constats": [cite], "sha256": "a" * 64}  # fmt: skip
+    comptes["gard"]("POST", chemin, 403, corps)
+    comptes["anal"]("POST", chemin, 422, corps | {"constats": []})
+    comptes["anal"]("POST", chemin, 422, corps | {"nature": "rumeur"})
+    comptes["anal"]("POST", chemin, 400, corps | {"constats": [cite | {"analyse_id": phrase}]})
+    comptes["anal"]("POST", chemin, 204, corps)
+    comptes["anal"]("POST", f"{chemin}/{phrase}/retrait", 204, {"motif": "Imprécis"})
+    comptes["anal"]("POST", f"{chemin}/{phrase}/retrait", 400, {"motif": "Encore"})
+    comptes["anal"]("POST", f"{chemin}/{dossier}/retrait", 400, {"motif": "Inconnue"})
+
+    rapport = {"motif": "Relu", "sha256": "b" * 64}
+    comptes["anal"]("POST", f"/affaires/{dossier}/rapports", 403, rapport)
+    assert comptes["resp"]("POST", f"/affaires/{dossier}/rapports", 201, rapport) == {
+        "avertissement": None
+    }
+    historique = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)
+    par_action = {e["action"]: e for e in historique}
+    ajout = par_action["phrase_ajoutee"]
+    assert ajout["motif"] == "Un programme a été lancé."
+    assert ajout["details"] == {
+        "phrase_id": phrase, "nature": "fait", "sha256": "a" * 64,
+        "constats": "0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11/3", "modele": None,
+    }  # fmt: skip
+    assert par_action["phrase_retiree"]["details"] == {"phrase_id": phrase}
+    assert par_action["rapport_valide"]["details"] == {"sha256": "b" * 64}
+    comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-anal", 204)
+    comptes["anal"]("POST", chemin, 404, corps)
+
+
 def analyser(client, comptes, preuve, analyse="0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11"):
     copie = comptes["anal"]("POST", f"/preuves/{preuve}/copies", 201, {"motif": "x"})["id"]
     corps = {"analyse_id": analyse, "outil": "sleuthkit", "motif": "Lister"}

@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from psycopg_pool import ConnectionPool
-from pydantic import AwareDatetime, BaseModel, StringConstraints
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.requests import ClientDisconnect
 
 from . import cles, membres, scelles
@@ -106,6 +106,21 @@ class AvisLien(Motif):
     valeur: Annotated[Texte, StringConstraints(max_length=300)]
     sha256: Sha256
     decision: Literal["confirme", "rejete"]
+
+
+class ConstatCite(BaseModel):
+    analyse_id: UUID
+    numero: Annotated[int, Field(ge=1)]
+
+
+class NouvellePhrase(BaseModel):
+    phrase_id: UUID
+    nature: Literal["fait", "interpretation"]
+    texte: Texte
+    constats: Annotated[list[ConstatCite], Field(min_length=1, max_length=20)]
+    sha256: Sha256
+    # Le modèle d'IA qui a rédigé la proposition, relue par la personne qui l'ajoute.
+    modele: Texte | None = None
 
 
 class FinAnalyse(BaseModel):
@@ -295,6 +310,33 @@ def donner_avis(affaire_id: UUID, corps: AvisLien, conn: Conn, r: Reg, p: Analys
         affaire_id, acteur=p.acteur, motif=corps.motif, confirme=corps.decision == "confirme",
         genre=corps.genre, valeur=corps.valeur, sha256=corps.sha256,
     )  # fmt: skip
+
+
+@api.post("/affaires/{affaire_id}/phrases", status_code=204)
+def ajouter_phrase(
+    affaire_id: UUID, corps: NouvellePhrase, conn: Conn, r: Reg, p: Analyste
+) -> None:
+    """Appelée par le noyau, qui a vérifié que les constats existent et calculé leur empreinte."""
+    exiger_membre(conn, affaire_id, p)
+    r.ajouter_phrase(affaire_id, acteur=p.acteur, **corps.model_dump(mode="json"))
+
+
+@api.post("/affaires/{affaire_id}/phrases/{phrase_id}/retrait", status_code=204)
+def retirer_phrase(
+    affaire_id: UUID, phrase_id: UUID, corps: Motif, conn: Conn, r: Reg, p: Analyste
+) -> None:
+    exiger_membre(conn, affaire_id, p)
+    r.retirer_phrase(affaire_id, phrase_id, acteur=p.acteur, motif=corps.motif)
+
+
+@api.post("/affaires/{affaire_id}/rapports", status_code=201)
+def valider_rapport(
+    affaire_id: UUID, corps: NouvelExport, ctx: Ctx, conn: Conn, r: Reg, p: Responsable
+) -> dict:
+    """Appelée par le noyau, qui garde le rapport dont voici l'empreinte."""
+    exiger_membre(conn, affaire_id, p)
+    r.valider_rapport(affaire_id, acteur=p.acteur, motif=corps.motif, sha256=corps.sha256)
+    return {"avertissement": _sceller(ctx, conn)}
 
 
 @api.post("/affaires/{affaire_id}/receptions", status_code=201)
