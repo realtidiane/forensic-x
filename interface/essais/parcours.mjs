@@ -513,6 +513,35 @@ try {
       await fatou.getByRole("listitem").filter({ hasText: avis }).getByText("PC01").waitFor();
   }
 
+  // Un script fabriqué, sans danger : il cite trois réglages de Windows qu'une règle publique cherche.
+  if (POSTE) {
+    const texte = String.raw`Software\Microsoft\Windows\Currentversion\Internet Settings
+ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
+    const script = { name: "reglages.ps1", mimeType: "text/plain", buffer: Buffer.from(texte) };
+    await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
+    await remplir("", script);
+    await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
+    await moussa.getByRole("region", { name: "reglages.ps1" }).waitFor();
+    await fatou.reload();
+    const suspect = fatou.getByRole("region", { name: "reglages.ps1" });
+    await suspect.getByRole("button", { name: "Créer une copie de travail" }).click();
+    await motif(fatou, "Créer la copie", "Script suspect");
+    await suspect.getByRole("button", { name: "Examiner le programme" }).click();
+    await photo(fatou, "programme-demande", false);
+    await motif(fatou, "Lancer l'analyse", "Script suspect");
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await fatou.getByRole("listitem").filter({ hasText: "reglages.ps1" })
+      .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
+    await fatou.getByText("Règles YARA reconnues : 1").first().waitFor();
+    await photo(fatou, "programme-fiche", false);
+    await fatou.getByRole("button", { name: "Règles reconnues (1)" }).click();
+    await fatou.getByText("Get_Windows_Proxy_Configuration").waitFor();
+    await photo(fatou, "programme-regles", false);
+    await fatou.getByRole("button", { name: /^Textes utiles/ }).click();
+    await fatou.getByText("http://203.0.113.77/outil.exe").waitFor();
+    etape("programme examiné");
+  }
+
   await moussa.getByRole("link", { name: "Contrôler le registre" }).click();
   await moussa.getByRole("button", { name: "Contrôler et relire les originaux" }).click();
   await moussa.getByText("Aucune anomalie.").waitFor({ timeout: 180_000 });

@@ -1,5 +1,6 @@
 FROM python:3.13-slim AS construction
-RUN apt-get update && apt-get install -y --no-install-recommends curl && pip install --no-cache-dir "uv>=0.9"
+RUN apt-get update && apt-get install -y --no-install-recommends curl g++ \
+    && pip install --no-cache-dir "uv>=0.9"
 COPY installer_regles.sh /
 RUN /installer_regles.sh /opt/regles
 WORKDIR /moteur
