@@ -230,7 +230,7 @@ export function DossierAffaire({ id, moi, apres, analyse: analyseOuverte, suivie
       suite: (motif) =>
         void agir(
           () => appeler("POST", `/analyses/${analyse.id}/fichiers`, { numero: constat.numero, motif }),
-          "Extraction demandée. Son avancement est dans l'onglet Analyses.",
+          "Extraction demandée. Elle est dans la liste des analyses.",
         ),
     });
 

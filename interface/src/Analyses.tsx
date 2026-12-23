@@ -676,8 +676,15 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
       ),
     ],
     ["Indices", (c) => <span className="lignes">{texte(c.donnees.indices) || "Aucun"}</span>],
-    ["Première requête", (c) => instant(c.donnees.premiere)],
-    ["Dernière requête", (c) => instant(c.donnees.derniere)],
+    [
+      "Première et dernière",
+      (c) => (
+        <>
+          {instant(c.donnees.premiere)}
+          {c.donnees.derniere !== c.donnees.premiere && <small>{instant(c.donnees.derniere)}</small>}
+        </>
+      ),
+    ],
     ["Logiciels annoncés", (c) => <span className="lignes">{texte(c.donnees.logiciels)}</span>],
   ],
   requete_web: [
