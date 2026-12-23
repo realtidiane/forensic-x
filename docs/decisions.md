@@ -98,3 +98,4 @@
 | 2026-12-23 | Interface en deux thèmes, nuit par défaut et jour ; le mouvement ne signale que ce qui travaille ou vient de finir | odus veut une interface vivante et professionnelle ; une animation décorative fatigue et ralentit la machine |
 | 2026-12-23 | Une analyse en cours montre le temps écoulé, jamais un pourcentage | Les moteurs ne disent pas où ils en sont : un chiffre serait inventé |
 | 2026-12-23 | La bande de temps se resserre sur 98 % des constats et compte ceux qu'elle ne montre pas | Quelques dates fausses (1601, 2099) écraseraient tout le reste |
+| 2026-12-23 | Page de connexion : un thème Keycloak fait de couleurs, d'une police et de quelques textes, choisi par défaut sur le serveur | Aucune page de Keycloak n'est recopiée, donc ses mises à jour de sécurité s'appliquent. Le réglage du serveur vaut aussi pour un royaume déjà installé |

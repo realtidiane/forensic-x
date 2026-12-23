@@ -1,0 +1,157 @@
+/* Mêmes couleurs que interface/src/style.css, thème « nuit ». */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next Variable";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next Variable";
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
+:root.pf-v5-theme-dark {
+  color-scheme: dark;
+  --encre: #e6eff1;
+  --encre-douce: #9db4bc;
+  --rail: #0b2029;
+  --papier: #17323d;
+  --creux: #122b35;
+  --survol: #1f3f4b;
+  --trait: #2b4c58;
+  --bord-champ: #5d7f8b;
+  --action: #7fd0da;
+  --action-vive: #a8e4ea;
+  --sur-action: #06232b;
+  --kraft: #d9b778;
+  --incident: #ff9189;
+  --incident-fond: #45272d;
+  --pf-v5-global--FontFamily--text: "Atkinson Hyperlegible Next Variable", sans-serif;
+  --pf-v5-global--FontFamily--heading: "Atkinson Hyperlegible Next Variable", sans-serif;
+  --pf-v5-global--Color--100: var(--encre);
+  --pf-v5-global--Color--200: var(--encre-douce);
+  --pf-v5-global--BackgroundColor--100: var(--papier);
+  --pf-v5-global--BorderColor--100: var(--trait);
+  --pf-v5-global--primary-color--100: var(--action);
+  --pf-v5-global--link--Color: var(--action);
+  --pf-v5-global--link--Color--hover: var(--action-vive);
+  --pf-v5-global--danger-color--100: var(--incident);
+}
+
+.login-pf body {
+  color: var(--encre);
+  background: var(--rail);
+}
+.pf-v5-c-login__container {
+  grid-template-columns: minmax(0, 27rem);
+  row-gap: 0;
+  padding: 1.5rem 1rem;
+}
+/* L'étiquette de scellé de la marque, à la place du logo de Keycloak. */
+.pf-v5-c-login__header {
+  margin: 0;
+  padding: 0 0 1.25rem;
+}
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-align: left;
+  color: var(--encre) !important;
+}
+#kc-header-wrapper::before {
+  content: "";
+  width: 2.25rem;
+  height: 2.25rem;
+  background: url("../img/icone.svg") center / contain no-repeat;
+}
+.pf-v5-c-login__main {
+  margin: 0;
+  color: var(--encre);
+  background: var(--papier);
+  border-radius: 10px;
+}
+.pf-v5-c-login__main-header {
+  border-top: 0;
+}
+.pf-v5-c-login__main-header .pf-v5-c-title {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: var(--creux);
+  --pf-v5-c-form-control--Color: var(--encre);
+  border: 1px solid var(--bord-champ);
+  border-radius: 6px;
+}
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  border: 0;
+}
+.pf-v5-c-form-control.pf-m-error {
+  border-color: var(--incident);
+}
+.pf-v5-c-form-control > :is(input, select):focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.pf-v5-c-input-group {
+  gap: 0.4rem;
+}
+.pf-v5-c-button {
+  border-radius: 6px;
+}
+.pf-v5-c-button.pf-m-control,
+.pf-v5-c-button::after {
+  border-radius: 6px;
+}
+.pf-v5-c-button:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--action);
+  outline-offset: 2px;
+}
+.pf-v5-c-button.pf-m-primary {
+  font-weight: 600;
+  color: var(--sur-action);
+  background: var(--action);
+}
+.pf-v5-c-button.pf-m-primary:hover {
+  background: var(--action-vive);
+}
+.pf-v5-c-button.pf-m-secondary {
+  color: var(--action);
+}
+.pf-v5-c-button.pf-m-control {
+  color: var(--encre);
+  background: var(--creux);
+}
+.pf-v5-c-button.pf-m-control::after {
+  border-color: var(--bord-champ);
+}
+.pf-v5-c-helper-text__item-text.pf-m-error,
+.pf-v5-c-form__label-required {
+  color: var(--incident);
+}
+.pf-v5-c-alert {
+  color: var(--encre);
+  background: var(--survol);
+  border-radius: 6px;
+}
+.pf-v5-c-alert.pf-m-danger {
+  background: var(--incident-fond);
+}
+.pf-v5-c-check__input {
+  accent-color: var(--action);
+}
+.pf-v5-c-form-control.pf-m-readonly {
+  background: var(--survol);
+}
