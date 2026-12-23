@@ -411,8 +411,9 @@ class Registre:
             )  # fmt: skip
 
     def demander_analyse(
-        self, copie_id: UUID, analyse_id: UUID, *, outil: str, acteur: str, motif: str
-    ) -> dict:
+        self, copie_id: UUID, analyse_id: UUID, *, outil: str, acteur: str, motif: str,
+        objet: str | None = None,
+    ) -> dict:  # fmt: skip
         """Inscrit la demande et désigne la copie à analyser. Le registre ne lance rien."""
         with self._conn.transaction():
             ligne = self._conn.execute(
@@ -433,7 +434,7 @@ class Registre:
                 details={
                     "analyse_id": str(analyse_id), "copie_id": str(copie_id), "outil": outil,
                     "sha256": sha256,
-                },
+                } | ({"objet": objet} if objet else {}),
             )  # fmt: skip
         return {
             "affaire_id": affaire_id, "preuve_id": preuve_id, "nom": nom, "sha256": sha256,

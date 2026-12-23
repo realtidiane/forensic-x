@@ -17,7 +17,7 @@ NATURES = {"fait": "Faits constatés", "interpretation": "Interprétation de l'a
 OUTILS = {
     "volatility": "Volatility 3", "hayabusa": "Hayabusa", "plaso": "Plaso", "zeek": "Zeek",
     "sleuthkit": "The Sleuth Kit", "suricata": "Suricata", "web": "Journaux web",
-    "programme": "Examen de programme",
+    "programme": "Examen de programme", "extraction": "Extraction d'un fichier",
 }  # fmt: skip
 ETATS = {
     "en_attente": "en attente", "en_cours": "en cours", "terminee": "terminée",
@@ -41,7 +41,7 @@ TYPES = {
     "requete_web": "Requête reçue par un serveur web", "visiteur_web": "Visiteur d'un serveur web",
     "journal_web": "Journal de serveur web", "programme_examine": "Fichier examiné",
     "regle_yara": "Règle YARA reconnue", "capacite": "Capacité d'un programme",
-    "texte_programme": "Texte d'un programme",
+    "texte_programme": "Texte d'un programme", "fichier_extrait": "Fichier extrait",
 }  # fmt: skip
 GENRES = {
     "adresse": "Adresse IP", "domaine": "Domaine", "programme": "Programme",

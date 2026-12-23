@@ -120,6 +120,7 @@ def analyses(tmp_path):
         "sleuthkit",
         "web",
         "programme",
+        "extraction",
     ):
         for dossier in ("demandes", "resultats"):
             (tmp_path / outil / dossier).mkdir(parents=True)
@@ -179,16 +180,22 @@ def repondre(analyses, analyse):
     """Écrit les fichiers d'un moteur pour l'analyse demandée."""
 
     def _repondre(*constats, etat="terminee", message="", brut=None, **manifeste):
-        dossier = analyses / "volatility" / "resultats" / analyse
-        dossier.mkdir(exist_ok=True)
-        lignes = brut or "".join(json.dumps(c) + "\n" for c in constats).encode()
-        (dossier / "constats.jsonl").write_bytes(lignes)
-        contenu = {
-            "version": "2.28.2", "sha256_entree": SHA,
-            "sha256_sorties": {"constats.jsonl": hashlib.sha256(lignes).hexdigest()},
-        } | manifeste  # fmt: skip
-        (dossier / "manifeste.json").write_text(json.dumps(contenu))
-        (dossier / "etat.json").write_text(json.dumps({"etat": etat, "message": message}))
-        return dossier
+        return ecrire_resultat(
+            analyses / "volatility" / "resultats" / analyse,
+            *constats, etat=etat, message=message, brut=brut, **manifeste,
+        )  # fmt: skip
 
     return _repondre
+
+
+def ecrire_resultat(dossier, *constats, etat="terminee", message="", brut=None, **manifeste):
+    dossier.mkdir(exist_ok=True)
+    lignes = brut or "".join(json.dumps(c) + "\n" for c in constats).encode()
+    (dossier / "constats.jsonl").write_bytes(lignes)
+    contenu = {
+        "version": "2.28.2", "sha256_entree": SHA,
+        "sha256_sorties": {"constats.jsonl": hashlib.sha256(lignes).hexdigest()},
+    } | manifeste  # fmt: skip
+    (dossier / "manifeste.json").write_text(json.dumps(contenu))
+    (dossier / "etat.json").write_text(json.dumps({"etat": etat, "message": message}))
+    return dossier

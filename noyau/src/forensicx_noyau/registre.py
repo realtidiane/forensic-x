@@ -92,9 +92,10 @@ class Registre:
         )  # fmt: skip
 
     def demander(
-        self, copie_id: UUID, analyse_id: UUID, outil: str, motif: str, autorisation: str
-    ) -> dict:
-        corps = {"analyse_id": str(analyse_id), "outil": outil, "motif": motif}
+        self, copie_id: UUID, analyse_id: UUID, outil: str, motif: str, autorisation: str,
+        objet: str | None = None,
+    ) -> dict:  # fmt: skip
+        corps = {"analyse_id": str(analyse_id), "outil": outil, "motif": motif, "objet": objet}
         return self._appeler(
             "POST", f"/api/copies/{copie_id}/analyses", {"Authorization": autorisation}, corps
         )

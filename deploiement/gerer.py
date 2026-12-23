@@ -54,6 +54,7 @@ def completer(dossiers: dict[str, Path]) -> None:
             "sleuthkit",
             "web",
             "programme",
+            "extraction",
         )  # fmt: skip
         for d in ("demandes", "resultats")
     ]

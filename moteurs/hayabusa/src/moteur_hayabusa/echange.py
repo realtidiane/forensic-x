@@ -53,7 +53,8 @@ class Bilan:
     manifeste: dict = field(default_factory=dict)
 
 
-Analyse = Callable[[Path, Path], Bilan]
+# Reçoit la copie, le dossier des sorties brutes et, si la demande en porte, ses `precisions`.
+Analyse = Callable[..., Bilan]
 
 
 def maintenant() -> str:
@@ -126,28 +127,29 @@ def lancer(nom: str, programme: Path, arguments: list[str], bruts: Path) -> dict
     }  # fmt: skip
 
 
-def _lire_demande(chemin: Path, d: Dossiers) -> tuple[Path, str]:
+def _lire_demande(chemin: Path, d: Dossiers) -> tuple[Path, str, dict]:
     try:
         demande = json.loads(chemin.read_text(encoding="utf-8"))
         if demande["version"] != 1:
             raise Echec("Cette version de demande n'est pas prise en charge.")
         fichier = (d.copies / demande["fichier"]).resolve()
         attendue = str(demande["sha256"])
+        options = {"precisions": demande["precisions"]} if "precisions" in demande else {}
     except (OSError, ValueError, KeyError, TypeError) as e:
         raise Echec("Demande illisible.") from e
     if not fichier.is_relative_to(d.copies.resolve()) or not fichier.is_file():
         raise Echec("La copie de travail est introuvable. A-t-elle été détruite ?")
-    return fichier, attendue
+    return fichier, attendue, options
 
 
 def _analyser(demande: Path, resultat: Path, d: Dossiers, analyser: Analyse) -> tuple[str, str]:
-    copie, attendue = _lire_demande(demande, d)
+    copie, attendue, options = _lire_demande(demande, d)
     if empreinte(copie) != attendue:
         raise Echec("La copie de travail diffère de l'original. Créez une nouvelle copie.")
     bruts = resultat / "bruts"
     bruts.mkdir()
     debut = maintenant()
-    bilan = analyser(copie, bruts)
+    bilan = analyser(copie, bruts, **options)
     _ecrire(resultat / "constats.jsonl", _lignes(bilan.constats))
     sorties = [p for p in sorted(bruts.rglob("*")) if p.is_file()]
     ecrire_json(

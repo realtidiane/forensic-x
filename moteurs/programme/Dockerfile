@@ -15,7 +15,8 @@ RUN /opt/moteur/bin/python -m moteur_programme.regles /opt/regles/regles.yar /op
 FROM python:3.13-slim
 COPY --from=construction /opt/moteur /opt/moteur
 COPY --from=construction /opt/regles /opt/regles
-ENV PATH=/opt/moteur/bin:/usr/local/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
+# vivisect, dont capa et FLOSS se servent, veut un nom de compte : le numéro donné par compose n'en a pas.
+ENV PATH=/opt/moteur/bin:/usr/local/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 HOME=/tmp USER=moteur
 RUN capa --version && floss --version && timeout --version
 USER 65534:65534
 CMD ["moteur-programme"]

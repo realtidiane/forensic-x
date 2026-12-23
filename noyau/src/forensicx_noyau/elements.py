@@ -69,7 +69,7 @@ HABITUEL = re.compile(r"\\appdata\\local\\(microsoft|programs|google|packages)\\
 # Types sans élément utile, ou qui répètent un autre constat.
 SANS_ELEMENT = (
     "partition", "systeme", "certificat", "modification_fichier", "journal_windows",
-    "peripherique_usb", "journal_web", "visiteur_web",
+    "peripherique_usb", "journal_web", "visiteur_web", "fichier_extrait",
     "regle_yara", "capacite",
 )  # fmt: skip
 # Volatility ne lit que les quatorze premiers caractères du nom d'un processus.

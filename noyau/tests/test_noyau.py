@@ -7,7 +7,7 @@ import zipfile
 from uuid import uuid4
 
 import pytest
-from conftest import AFFAIRE, COPIE, PREUVE, SHA, constat
+from conftest import AFFAIRE, COPIE, PREUVE, SHA, constat, ecrire_resultat
 
 
 def fiche(client):
@@ -426,7 +426,8 @@ def test_export(client, suivi, analyse, repondre, registre, analyses):
     assert lignes[0]["sources"] == "bruts/windows.pslist.json:0"
     assert tableau("journal.csv")[0]["motif"] == "'=1+1"
     assert sorted(p.name for p in analyses.iterdir()) == [
-        "hayabusa", "plaso", "programme", "sleuthkit", "suricata", "volatility", "web", "zeek",
+        "extraction", "hayabusa", "plaso", "programme", "sleuthkit", "suricata", "volatility",
+        "web", "zeek",
     ]  # fmt: skip
 
 
@@ -441,3 +442,47 @@ def test_export_refuse(client, suivi, analyse, repondre, registre):
     r = exporter(client)
     assert r.status_code == 409 and "changé" in r.json()["detail"]
     assert registre.exports == []
+
+
+def test_extraire_un_fichier_du_disque(client, suivi, analyses, registre):
+    demande = {"copie_id": str(COPIE), "outil": "sleuthkit", "motif": "Disque"}
+    disque = client.post("/api/analyses", json=demande).json()["id"]
+    fichier = {"nature": "fichier", "octets": 12, "entree_reutilisee": False, "efface": True,
+               "chemin": "/Temp/outil.exe", "entree": "30-128-1", "partition": 63}  # fmt: skip
+    ecrire_resultat(
+        analyses / "sleuthkit" / "resultats" / disque,
+        *(constat("fichier_disque", **fichier | autre) for autre in (
+            {}, {"nature": "dossier"}, {"octets": 0}, {"entree_reutilisee": True})),
+        constat(),
+    )  # fmt: skip
+    suivi.avancer()
+    chemin = f"/api/analyses/{disque}/fichiers"
+
+    def demander(numero, **options):
+        return client.post(chemin, json={"numero": numero, "motif": "Suspect"}, **options)
+
+    assert [demander(n).status_code for n in (2, 3, 4, 5, 6)] == [409, 409, 409, 404, 404]
+    assert demander(1, headers={"Authorization": "Bearer moussa"}).status_code == 404
+    r = demander(1)
+    assert r.status_code == 201, r.text
+    assert demander(1).status_code == 409
+    assert registre.demandes[-1]["objet"] == "/Temp/outil.exe"
+    extraction = r.json()["id"]
+    suivi.avancer()
+    recue = json.loads((analyses / "extraction/demandes" / f"{extraction}.json").read_text())
+    assert recue["precisions"] == {
+        nom: fichier[nom] for nom in ("chemin", "entree", "partition", "octets", "efface")
+    }
+    dossier = analyses / "extraction" / "resultats" / extraction
+    lignes = (json.dumps(constat("fichier_extrait")) + "\n").encode()
+    ecrire_resultat(dossier, brut=lignes, sha256_sorties={
+        "constats.jsonl": hashlib.sha256(lignes).hexdigest(),
+        "bruts/fichier-extrait.zip": "e" * 64,
+    })  # fmt: skip
+    (dossier / "bruts").mkdir()
+    (dossier / "bruts" / "fichier-extrait.zip").write_bytes(b"zip")
+    suivi.avancer()
+    corps = {"motif": "Suite", "genre": "fichier"}
+    assert client.post(f"/api/analyses/{extraction}/journaux", json=corps).status_code == 201
+    (extrait,) = registre.extraits
+    assert extrait["prefixe"] == "fichier" and extrait["nature"].endswith(": /Temp/outil.exe")

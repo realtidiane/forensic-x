@@ -110,6 +110,7 @@ export type TypeConstat =
   | "regle_yara"
   | "capacite"
   | "texte_programme"
+  | "fichier_extrait"
   | TypeReseau;
 
 export interface Analyse {

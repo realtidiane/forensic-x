@@ -228,6 +228,7 @@ def restaurer(a: argparse.Namespace) -> int:
         "sleuthkit",
         "web",
         "programme",
+        "extraction",
     )
     moteurs = tuple(f"moteur-{outil}" for outil in outils)
     docker("compose", "stop", "registre", "comptes", "noyau", *moteurs)

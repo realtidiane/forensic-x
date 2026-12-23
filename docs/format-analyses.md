@@ -11,6 +11,7 @@ Version 1. Toutes les dates sont en UTC, au format ISO 8601.
 | `version` | `1` |
 | `fichier` | Chemin de la copie de travail, relatif au dossier des copies |
 | `sha256` | Empreinte de l'original, vérifiée sur la copie avant l'analyse |
+| `precisions` | Facultatif. Pour l'extraction seulement : le fichier voulu (`chemin`, `entree`, `partition`, `octets`, `efface`), tel que le moteur disque l'a listé |
 
 Pour annuler, la plateforme écrit `demandes/<analyse>.annulation`, vide. Le moteur arrête l'outil,
 efface les sorties inachevées et rend l'état `annulee`.
@@ -81,6 +82,10 @@ la plateforme peut déposer comme preuve extraite. Un `changement_fichier` vient
 changements de NTFS (`$UsnJrnl`) : `nom`, `ancien_nom`, `dossier`, `ancien_dossier`, `nature` et
 `entree`. Son `type_date` vaut `creation`, `renommage` ou `effacement`. `dossier` est le chemin
 actuel du dossier, ou `null` s'il a disparu.
+
+Le moteur d'extraction est le même programme, lancé autrement. Il rend un seul `fichier_extrait` :
+`chemin`, `nom`, `octets`, `octets_attendus`, `sha256`, `partition`, `entree` et `efface`. Le fichier
+est dans `bruts/fichier-extrait.zip`, que la plateforme peut déposer comme preuve extraite.
 
 Trois types viennent de fichiers de Windows, gardés dans `bruts/traces-windows.zip` sous le nom
 `volume-PARTITION/ENTREE`. Ils portent `chemin`, `partition`, `entree` et `sha256` de ce fichier. Une

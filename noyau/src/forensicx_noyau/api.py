@@ -19,6 +19,7 @@ import psycopg
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.background import BackgroundTask
@@ -60,6 +61,7 @@ JOURNAUX = {
     "web": (
         "journaux-web.zip", "Journaux de serveurs web extraits d'un disque", "journaux-web",
     ),
+    "fichier": ("fichier-extrait.zip", "Fichier extrait d'un disque", "fichier"),
 }  # fmt: skip
 # Une date fausse peut toucher les limites du calendrier : la correction ne les dépasse pas.
 DATE_CORRIGEE = (
@@ -149,21 +151,63 @@ def lister(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> list[dict]:
 
 @api.post("/analyses", status_code=201)
 def demander(corps: NouvelleAnalyse, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    return _demander(corps.copie_id, corps.outil, corps.motif, acces, ctx, conn)
+
+
+class FichierVoulu(BaseModel):
+    numero: Annotated[int, Field(ge=1, le=2**31 - 1)]
+    motif: Motif
+
+
+@api.post("/analyses/{analyse_id}/fichiers", status_code=201)
+def extraire_fichier(
+    analyse_id: UUID, corps: FichierVoulu, acces: Jeton, ctx: Ctx, conn: Conn
+) -> dict:
+    """Demande au moteur disque de sortir un fichier qu'il a listé, depuis la même copie."""
+    _verifier_analyse(analyse_id, acces, ctx, conn)
+    ligne = conn.execute(
+        "SELECT a.copie_id, c.donnees FROM noyau.analyse a JOIN noyau.constat c"
+        " ON c.analyse_id = a.id WHERE a.id = %s AND a.outil = 'sleuthkit' AND c.numero = %s"
+        " AND c.type = 'fichier_disque'",
+        (analyse_id, corps.numero),
+    ).fetchone()
+    if ligne is None:
+        raise HTTPException(404, "Ce fichier n'est pas dans la liste de ce disque.")
+    copie_id, d = ligne
+    if d["nature"] != "fichier" or not d["octets"]:
+        raise HTTPException(409, "Seul un fichier qui a un contenu peut être extrait.")
+    if d["entree_reutilisee"]:
+        raise HTTPException(
+            409, "La place de ce fichier effacé a resservi : son contenu est celui d'un autre."
+        )
+    champs = ("chemin", "entree", "partition", "octets", "efface")
+    return _demander(
+        copie_id, "extraction", corps.motif, acces, ctx, conn, {nom: d[nom] for nom in champs}
+    )
+
+
+def _demander(
+    copie_id: UUID, outil: str, motif: str, acces: str, ctx: Contexte, conn,
+    precisions: dict | None = None,
+) -> dict:  # fmt: skip
     identifiant = uuid4()
     with conn.transaction():
         # Un second clic attend ici, puis est refusé avant toute inscription au journal.
         conn.execute("LOCK TABLE noyau.analyse IN SHARE ROW EXCLUSIVE MODE")
         if conn.execute(
             "SELECT 1 FROM noyau.analyse WHERE copie_id = %s AND outil = %s AND finie_le IS NULL",
-            (corps.copie_id, corps.outil),
+            (copie_id, outil),
         ).fetchone():
             raise HTTPException(409, "Cette copie est déjà en cours d'analyse.")
-        e = ctx.registre.demander(corps.copie_id, identifiant, corps.outil, corps.motif, acces)
+        e = ctx.registre.demander(
+            copie_id, identifiant, outil, motif, acces,
+            objet=precisions["chemin"][:1000] if precisions else None,
+        )  # fmt: skip
         conn.execute(
             "INSERT INTO noyau.analyse (id, affaire_id, preuve_id, copie_id, outil, fichier,"
-            " sha256, motif) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-            (identifiant, e["affaire_id"], e["preuve_id"], corps.copie_id, corps.outil,
-             e["fichier"], e["sha256"], corps.motif),
+            " sha256, motif, precisions) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (identifiant, e["affaire_id"], e["preuve_id"], copie_id, outil,
+             e["fichier"], e["sha256"], motif, Jsonb(precisions) if precisions else None),
         )  # fmt: skip
     return {"id": identifiant}
 
@@ -173,7 +217,7 @@ class AvecMotif(BaseModel):
 
 
 class Versement(AvecMotif):
-    genre: Literal["windows", "web"] = "windows"
+    genre: Literal["windows", "web", "fichier"] = "windows"
 
 
 @api.post("/analyses/{analyse_id}/annulation", status_code=204)
@@ -205,22 +249,24 @@ def _verifier_analyse(analyse_id: UUID, acces: str, ctx: Contexte, conn) -> None
 
 @api.post("/analyses/{analyse_id}/journaux", status_code=201)
 def verser_journaux(analyse_id: UUID, corps: Versement, acces: Jeton, ctx: Ctx, conn: Conn):
-    """Dépose comme preuve les journaux sortis d'une image, pour les analyser."""
+    """Dépose comme preuve les journaux ou le fichier sortis d'une image, pour les analyser."""
     _verifier_analyse(analyse_id, acces, ctx, conn)
     archive_attendue, nature, prefixe = JOURNAUX[corps.genre]
     chemin = f"bruts/{archive_attendue}"
-    outil, attendue = conn.execute(
-        "SELECT outil, sha256_manifeste FROM noyau.analyse WHERE id = %s", (analyse_id,)
+    outil, attendue, precisions = conn.execute(
+        "SELECT outil, sha256_manifeste, precisions FROM noyau.analyse WHERE id = %s", (analyse_id,)
     ).fetchone()
+    if precisions:
+        nature = f"{nature} : {precisions['chemin'][-300:]}"
     racine = ctx.analyses / outil / "resultats"
     lu = lire_manifeste(racine, str(analyse_id)) if attendue else None
     if lu is None or chemin not in lu[0].sha256_sorties:
-        raise HTTPException(404, "Cette analyse n'a sorti aucun journal de cette sorte.")
+        raise HTTPException(404, "Cette analyse n'a sorti aucun fichier de cette sorte.")
     if lu[1] != attendue:
         raise ResultatInvalide("Le manifeste a changé depuis son inscription au journal.")
     archive = ouvrir(racine, str(analyse_id), "bruts", archive_attendue)
     if archive is None:
-        raise ResultatInvalide("L'archive des journaux a disparu.")
+        raise ResultatInvalide("L'archive extraite a disparu.")
     with archive as f:
         # Le registre compare l'empreinte reçue à celle du manifeste.
         return ctx.registre.deposer_extrait(

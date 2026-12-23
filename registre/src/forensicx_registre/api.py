@@ -92,6 +92,8 @@ class Horloge(Motif):
 class DemandeAnalyse(Motif):
     analyse_id: UUID
     outil: Texte
+    # Ce qui est cherché dans la copie, si ce n'est pas toute la copie.
+    objet: Texte | None = None
 
 
 Sha256 = Annotated[str, StringConstraints(pattern="^[0-9a-f]{64}$")]
@@ -444,8 +446,9 @@ def demander_analyse(
     """Appelée par le noyau avec le jeton de l'analyste : le registre reste seul juge des accès."""
     exiger_membre(conn, r.affaire_de_copie(copie_id), p)
     return r.demander_analyse(
-        copie_id, corps.analyse_id, outil=corps.outil, acteur=p.acteur, motif=corps.motif
-    )
+        copie_id, corps.analyse_id, outil=corps.outil, acteur=p.acteur, motif=corps.motif,
+        objet=corps.objet,
+    )  # fmt: skip
 
 
 @api.post("/analyses/{analyse_id}/annulation", status_code=204)
@@ -474,7 +477,7 @@ def noyau(ctx: Ctx, x_forensicx_secret: Annotated[str, Header()] = "") -> None:
 async def deposer_extrait(
     analyse_id: UUID, nature: Texte, motif: Texte, sha256: Sha256, request: Request, ctx: Ctx,
     p: Annotated[Personne, Depends(identite)],
-    prefixe: Literal["extrait", "journaux-web"] = "extrait",
+    prefixe: Literal["extrait", "journaux-web", "fichier"] = "extrait",
 ) -> dict:  # fmt: skip
     """Le noyau envoie ce qu'une analyse a sorti d'une preuve, à la demande d'un analyste.
 

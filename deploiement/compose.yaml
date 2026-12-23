@@ -183,6 +183,17 @@ services:
       - ${FORENSICX_ANALYSES}/sleuthkit/demandes:/demandes:ro
       - ${FORENSICX_ANALYSES}/sleuthkit/resultats:/resultats
 
+  # Le même programme que le moteur disque, pour sortir un seul fichier choisi par l'analyste.
+  moteur-extraction:
+    <<: [*durci, *moteur]
+    build: ../moteurs/sleuthkit
+    command: ["python3", "-c", "from moteur_sleuthkit.fichier import principal; principal()"]
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${FORENSICX_COPIES}:/copies:ro
+      - ${FORENSICX_ANALYSES}/extraction/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/extraction/resultats:/resultats
+
   moteur-suricata:
     <<: [*durci, *moteur]
     build: ../moteurs/suricata

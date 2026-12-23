@@ -23,6 +23,7 @@ export const outils: Record<string, string> = {
   suricata: "Suricata",
   web: "Journaux web",
   programme: "Examen de programme",
+  extraction: "Extraction d'un fichier",
   zeek: "Zeek",
 };
 export const nommerOutil = (code: string) => outils[code] ?? code;
@@ -53,7 +54,9 @@ export function useAnalyses(affaire: string) {
   return { analyses, erreur, charger };
 }
 
-export type GenreJournaux = "windows" | "web";
+export type GenreJournaux = "windows" | "web" | "fichier";
+/** Demande au moteur disque de sortir un fichier de l'image. */
+export type ExtraireFichier = (analyse: Analyse, constat: Constat) => void;
 type AnalyserJournaux = (analyse: Analyse, genre: GenreJournaux) => void;
 
 export function Analyses(props: {
@@ -62,6 +65,7 @@ export function Analyses(props: {
   erreur?: string;
   annuler?: (analyse: Analyse) => void;
   analyserJournaux?: AnalyserJournaux;
+  extraireFichier?: ExtraireFichier;
 }) {
   const [ouverte, setOuverte] = useState<string>();
   const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
@@ -75,6 +79,7 @@ export function Analyses(props: {
         nom={noms.get(analyse.preuve_id) ?? ""}
         avance={avances.get(analyse.preuve_id) ?? 0}
         analyserJournaux={props.analyserJournaux}
+        extraireFichier={props.extraireFichier}
         fermer={() => setOuverte(undefined)}
       />
     );
@@ -126,6 +131,7 @@ const vues: [TypeConstat, string][] = [
   ["regle_yara", "Règles reconnues"],
   ["capacite", "Capacités"],
   ["texte_programme", "Textes utiles"],
+  ["fichier_extrait", "Fichier extrait"],
   ["visiteur_web", "Visiteurs"],
   ["requete_web", "Requêtes reçues"],
   ["evenement", "Événements"],
@@ -166,6 +172,7 @@ function Resultats(props: {
   avance: number;
   fermer: () => void;
   analyserJournaux?: AnalyserJournaux;
+  extraireFichier?: ExtraireFichier;
 }) {
   const { analyse, nom, avance, fermer, analyserJournaux } = props;
   const [type, setType] = useState<TypeConstat>(
@@ -235,6 +242,11 @@ function Resultats(props: {
           )}
         </div>
       )}
+      {analyserJournaux && !!analyse.constats?.fichier_extrait && (
+        <div className="boutons">
+          <button onClick={() => analyserJournaux(analyse, "fichier")}>Examiner ce fichier</button>
+        </div>
+      )}
       <div className="filtres">
         <div role="group" aria-label="Type de résultat" className="boutons vues">
           {vues.filter(([code]) => analyse.constats?.[code]).map(([code, libelle]) => (
@@ -288,7 +300,12 @@ function Resultats(props: {
           <Erreur message={erreur} />
           {resultat?.type === type && (
             <>
-              <Tableau analyse={analyse} type={resultat.type} constats={resultat.constats} />
+              <Tableau
+                analyse={analyse}
+                type={resultat.type}
+                constats={resultat.constats}
+                extraire={props.extraireFichier}
+              />
               <Pages {...resultat} page={page} aller={setPage} />
             </>
           )}
@@ -552,6 +569,7 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
   ],
   journal_windows: journalExtrait,
   journal_web: journalExtrait,
+  fichier_extrait: journalExtrait.map(([titre, valeur]) => [titre === "Journal" ? "Fichier" : titre, valeur]),
   programme_examine: [
     [
       "Fichier",
@@ -1057,9 +1075,15 @@ export const Evenement = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
 );
 
 /** Le contenu vient d'une preuve, peut-être piégée : il s'affiche toujours comme du texte. */
-function Tableau(props: { analyse: Analyse; type: TypeConstat; constats: Constat[] }) {
+function Tableau(props: {
+  analyse: Analyse;
+  type: TypeConstat;
+  constats: Constat[];
+  extraire?: ExtraireFichier;
+}) {
   const { analyse, type, constats } = props;
   if (constats.length === 0) return <p className="vide">Aucun résultat.</p>;
+  const extractible = type === "fichier_disque" && !!props.extraire;
   if (type === "systeme")
     return (
       <dl className="systeme">
@@ -1076,10 +1100,12 @@ function Tableau(props: { analyse: Analyse; type: TypeConstat; constats: Constat
   return (
     <>
       <p className="aide">
-        {!["machine", "zone_executable", "journal_windows", "journal_web", "partition", "programme_examine", "regle_yara", "capacite", "texte_programme"].includes(type) &&
+        {!["machine", "zone_executable", "journal_windows", "journal_web", "partition", "programme_examine", "regle_yara", "capacite", "texte_programme", "fichier_extrait"].includes(type) &&
           "Heures en UTC."}
         {(type === "journal_windows" || type === "journal_web") &&
           "Journaux sortis de l'image, sans la modifier. Le reste du disque n'est pas extrait."}
+        {type === "fichier_extrait" &&
+          "Fichier sorti de l'image, sans la modifier et sans le lancer."}
         {type === "programme_examine" &&
           "Aucun fichier n'a été lancé. La date, l'éditeur et la description sont écrits par l'auteur du fichier : ils peuvent mentir."}
         {type === "regle_yara" &&
@@ -1131,6 +1157,7 @@ function Tableau(props: { analyse: Analyse; type: TypeConstat; constats: Constat
                   {titre}
                 </th>
               ))}
+              {extractible && <th scope="col">Examiner</th>}
             </tr>
           </thead>
           <tbody>
@@ -1152,6 +1179,19 @@ function Tableau(props: { analyse: Analyse; type: TypeConstat; constats: Constat
                 {colonnes[type].map(([titre, valeur]) => (
                   <td key={titre}>{valeur(c)}</td>
                 ))}
+                {extractible && (
+                  <td>
+                    {c.donnees.nature === "fichier" && !!c.donnees.octets && !c.donnees.entree_reutilisee && (
+                      <button
+                        className="discret"
+                        aria-label={`Extraire ${texte(c.donnees.chemin)}`}
+                        onClick={() => props.extraire?.(analyse, c)}
+                      >
+                        Extraire
+                      </button>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Analyses, type GenreJournaux, nommerEtat, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
+import { Analyses, type ExtraireFichier, type GenreJournaux, nommerEtat, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
 import { Chronologie } from "./Chronologie";
 import { Liens } from "./Liens";
 import { Citations, Rapport } from "./Rapport";
@@ -161,9 +161,14 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
 
   const analyserJournaux = (analyse: Analyse, genre: GenreJournaux) =>
     setDemande({
-      question: `Analyser les journaux ${genre === "web" ? "web" : "Windows"} de ce disque ?`,
-      consequence: `Ils sont déposés dans l'affaire comme une nouvelle preuve, avec leur empreinte et le lien vers le disque. ${
-        genre === "web"
+      question:
+        genre === "fichier"
+          ? "Examiner ce fichier, sans le lancer ?"
+          : `Analyser les journaux ${genre === "web" ? "web" : "Windows"} de ce disque ?`,
+      consequence: `${genre === "fichier" ? "Il est déposé" : "Ils sont déposés"} dans l'affaire comme une nouvelle preuve, avec ${genre === "fichier" ? "son" : "leur"} empreinte et le lien vers le disque. ${
+        genre === "fichier"
+          ? "YARA, capa et FLOSS l'étudient ensuite."
+          : genre === "web"
           ? "Chaque requête reçue par le serveur est ensuite relevée, avec les indices d'attaque."
           : "Hayabusa y cherche des traces d'attaque, puis Plaso date tous les événements."
       }`,
@@ -176,12 +181,28 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
             { motif, genre },
           );
           const copie = await appeler<{ id: string }>("POST", `/preuves/${depot.id}/copies`, { motif });
-          for (const outil of genre === "web" ? ["web"] : ["hayabusa", "plaso"])
+          for (const outil of genre === "fichier" ? ["programme"] : genre === "web" ? ["web"] : ["hayabusa", "plaso"])
             await appeler("POST", "/analyses", { copie_id: copie.id, outil, motif });
           return depot;
-        }, genre === "web"
+        }, genre === "fichier"
+          ? "Fichier déposé dans l'affaire. Son examen est demandé."
+          : genre === "web"
           ? "Journaux déposés dans l'affaire. Leur analyse est demandée."
           : "Journaux déposés dans l'affaire. Leurs deux analyses sont demandées."),
+    });
+
+  const extraireFichier: ExtraireFichier = (analyse, constat) =>
+    setDemande({
+      question: "Extraire ce fichier du disque ?",
+      consequence: `« ${constat.donnees.chemin} » est sorti de la copie de travail, sans être lancé. L'image est d'abord relue en entier. Vous pourrez ensuite l'examiner.${
+        constat.donnees.efface ? " Il est effacé : son contenu peut être celui d'un autre fichier." : ""
+      }`,
+      bouton: "Extraire le fichier",
+      suite: (motif) =>
+        void agir(
+          () => appeler("POST", `/analyses/${analyse.id}/fichiers`, { numero: constat.numero, motif }),
+          "Extraction demandée. Son avancement est dans l'onglet Analyses.",
+        ),
     });
 
   const donnerAvis = (lien: Lien, decision: Decision) =>
@@ -365,6 +386,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
           erreur={suivi.erreur}
           annuler={peut("analyste") ? annuler : undefined}
           analyserJournaux={peut("analyste") ? analyserJournaux : undefined}
+          extraireFichier={peut("analyste") ? extraireFichier : undefined}
         />
       )}
       {onglet === "liens" && (
@@ -477,6 +499,8 @@ function FichePreuve(props: {
     });
   const adaptees: Outil[] = /^journaux-web-.*\.zip$/i.test(p.nom) && p.origine_id
     ? ["web"]
+    : /^fichier-.*\.zip$/i.test(p.nom) && p.origine_id
+    ? ["programme"]
     : /\.(evtx|zip)$/i.test(p.nom)
     ? /zip$/i.test(p.nom) && !p.origine_id
       ? ["hayabusa", "plaso", "web", "sleuthkit", "programme"]
@@ -771,6 +795,9 @@ function Journal({ affaire }: { affaire: Affaire }) {
                   Horloge {formaterAvance(Number(e.details.avance_s))}, auparavant{" "}
                   {formaterAvance(Number(e.details.avance_precedente_s))}
                 </p>
+              )}
+              {e.action === "analyse_demandee" && !!e.details.objet && (
+                <p>Fichier demandé : {String(e.details.objet)}</p>
               )}
               {e.action === "preuve_deposee" && !!e.details.origine_id && (
                 <p>Extraite de {noms.get(String(e.details.origine_id))}</p>

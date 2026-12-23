@@ -513,6 +513,34 @@ try {
       await fatou.getByRole("listitem").filter({ hasText: avis }).getByText("PC01").waitFor();
   }
 
+  // Un fichier choisi dans le disque, extrait puis examiné. Ce faux programme n'a que son début.
+  if (POSTE) {
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    const resultats = (preuve, outil) =>
+      fatou.getByRole("listitem").filter({ hasText: preuve }).filter({ hasText: outil })
+        .getByRole("button", { name: "Voir les résultats" });
+    const retour = fatou.getByRole("button", { name: "Toutes les analyses" });
+    if (await retour.count()) await retour.click();
+    await resultats("poste-windows.dd", "The Sleuth Kit").click();
+    await fatou.getByRole("button", { name: /^Fichiers du disque/ }).click();
+    await fatou.getByLabel("Chercher").fill("Awa/copie.exe");
+    await fatou.getByRole("button", { name: "Extraire /Users/Awa/copie.exe" }).click();
+    await photo(fatou, "fichier-extraction", false);
+    await motif(fatou, "Extraire le fichier", "Programme lancé trois fois");
+    await fatou.getByText("Extraction demandée.").waitFor();
+    if (await retour.count()) await retour.click();
+    await resultats("poste-windows.dd", "Extraction d'un fichier").click({ timeout: 900_000 });
+    await fatou.getByText(createHash("sha256").update("MZ programme fictif").digest("hex")).waitFor();
+    await photo(fatou, "fichier-extrait", false);
+    await fatou.getByRole("button", { name: "Examiner ce fichier" }).click();
+    await motif(fatou, "Déposer et analyser", "Programme lancé trois fois");
+    await fatou.getByText("Son examen est demandé.").waitFor();
+    await retour.click();
+    await resultats("fichier-poste-windows.zip", "Examen de programme").click({ timeout: 900_000 });
+    await fatou.getByText("copie.exe").first().waitFor();
+    etape("fichier extrait du disque et examiné");
+  }
+
   // Un script fabriqué, sans danger : il cite trois réglages de Windows qu'une règle publique cherche.
   if (POSTE) {
     const texte = String.raw`Software\Microsoft\Windows\Currentversion\Internet Settings

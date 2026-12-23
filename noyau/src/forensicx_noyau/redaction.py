@@ -344,6 +344,14 @@ def _texte_programme(d: dict, _: str) -> str:
     )
 
 
+def _extrait(d: dict, _: str) -> str:
+    etat = " effacé" if d.get("efface") else ""
+    return (
+        f"le fichier{etat} {_cite(d.get('chemin'))} a été extrait, sans être lancé. Le contenu"
+        f" extrait a pour empreinte SHA-256 {d.get('sha256')}"
+    )
+
+
 PHRASES: dict[str, Callable[[dict, str], str]] = {
     "alerte": _alerte, "evenement": _evenement, "processus": _processus, "connexion": _connexion,
     "zone_executable": _zone, "fichier_disque": _fichier, "modification_fichier": _fichier,
@@ -356,7 +364,7 @@ PHRASES: dict[str, Callable[[dict, str], str]] = {
     "adresse_externe": _adresse, "partition": _partition, "journal_windows": _journal,
     "journal_web": _journal, "requete_web": _requete, "visiteur_web": _visiteur,
     "programme_examine": _examine, "regle_yara": _regle, "capacite": _capacite,
-    "texte_programme": _texte_programme,
+    "texte_programme": _texte_programme, "fichier_extrait": _extrait,
 }  # fmt: skip
 
 
