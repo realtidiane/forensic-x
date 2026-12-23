@@ -103,6 +103,9 @@ export type TypeConstat =
   | "peripherique_usb"
   | "saisie_windows"
   | "reglage_windows"
+  | "requete_web"
+  | "visiteur_web"
+  | "journal_web"
   | TypeReseau;
 
 export interface Analyse {

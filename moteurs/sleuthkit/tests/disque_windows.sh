@@ -3,7 +3,7 @@
 # où Windows les garde. Il faut ntfs-3g, sudo et DOSSIER/journaux.zip, téléchargé par
 # moteurs/hayabusa/tests/journaux_publics.sh. Le volume reçoit aussi un journal des changements fictif :
 # un fichier Secret.zip créé, renommé puis effacé. Une tâche planifiée, un historique d'Edge et un
-# registre, fictifs eux aussi, complètent le tout.
+# registre, fictifs eux aussi, complètent le tout, avec le journal d'un serveur web.
 set -euo pipefail
 dossier=${1:?Usage : disque_windows.sh DOSSIER}
 [ ! -f "$dossier/poste-windows.dd" ] || exit 0
@@ -56,6 +56,13 @@ $admin cp "$t/ruches/NTUSER.DAT" "$t/volume/Users/Awa/"
 printf 'MZ programme fictif' | $admin tee "$t/volume/Users/Awa/copie.exe" >/dev/null
 head -c 4096 /dev/zero | $admin tee "$t/volume/Users/Awa/zeros.exe" >/dev/null
 echo "Exemple" | $admin tee "$t/volume/Users/Awa/Documents/lettre.txt" >/dev/null
+web=$t/volume/xampp/apache/logs
+$admin mkdir -p "$web"
+$admin tee "$web/access.log" >/dev/null <<'FIN'
+10.0.0.8 - - [19/Sep/2020:04:20:00 +0200] "GET / HTTP/1.1" 200 512 "-" "Mozilla/5.0"
+10.0.0.5 - - [19/Sep/2020:04:21:07 +0200] "GET /article.php?id=1%20UNION%20SELECT%201 HTTP/1.1" 200 90 "-" "sqlmap/1.8"
+10.0.0.5 - awa [19/Sep/2020:04:24:30 +0200] "POST /uploads/porte.php HTTP/1.1" 200 17 "-" "Mozilla/5.0"
+FIN
 numero=$(stat -c %i "$t/volume/Users/Awa/Documents")
 $admin umount "$t/volume"
 # Linux ne tient pas ce journal et refuse d'en créer un. Il s'écrit donc à côté d'un fichier système

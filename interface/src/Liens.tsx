@@ -19,6 +19,7 @@ const appuis: Record<string, string> = {
   meme_connexion: "La même connexion, ports compris, est dans deux preuves",
   alerte: "Cité par une alerte critique ou élevée",
   internet: "Relié à une adresse d'Internet",
+  attaque_web: "Une de ses requêtes à un serveur web ressemble à une attaque",
   telechargement: "Téléchargé, ou reçu par le réseau",
   injection: "Son processus contient un programme injecté",
   dossier_inhabituel: "Rangé dans un dossier inhabituel pour un programme",

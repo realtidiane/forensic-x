@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Analyses, nommerEtat, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
+import { Analyses, type GenreJournaux, nommerEtat, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
 import { Chronologie } from "./Chronologie";
 import { Liens } from "./Liens";
 import { Citations, Rapport } from "./Rapport";
@@ -58,7 +58,13 @@ const analysesPossibles = {
     bouton: "Lister les fichiers",
     question: "Lister les fichiers du disque ?",
     consequence:
-      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il sort aussi les journaux Windows, et aucun autre fichier. Une image en plusieurs morceaux (.E01, .E02…) se dépose dans une seule archive .zip.",
+      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il sort aussi les journaux de Windows et des serveurs web. Une image en plusieurs morceaux (.E01, .E02…) se dépose dans une seule archive .zip.",
+  },
+  web: {
+    bouton: "Lire le journal web",
+    question: "Lire le journal de ce serveur web ?",
+    consequence:
+      "Chaque requête reçue est relevée, avec les visiteurs et les indices d'attaque. Il faut le journal des accès d'Apache, de nginx ou d'IIS, seul, compressé ou dans une archive.",
   },
   zeek: {
     bouton: "Décrire les échanges",
@@ -147,24 +153,29 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
         ),
     });
 
-  const analyserJournaux = (analyse: Analyse) =>
+  const analyserJournaux = (analyse: Analyse, genre: GenreJournaux) =>
     setDemande({
-      question: "Analyser les journaux Windows de ce disque ?",
-      consequence:
-        "Ils sont déposés dans l'affaire comme une nouvelle preuve, avec leur empreinte et le lien vers le disque. Hayabusa y cherche des traces d'attaque, puis Plaso date tous les événements.",
+      question: `Analyser les journaux ${genre === "web" ? "web" : "Windows"} de ce disque ?`,
+      consequence: `Ils sont déposés dans l'affaire comme une nouvelle preuve, avec leur empreinte et le lien vers le disque. ${
+        genre === "web"
+          ? "Chaque requête reçue par le serveur est ensuite relevée, avec les indices d'attaque."
+          : "Hayabusa y cherche des traces d'attaque, puis Plaso date tous les événements."
+      }`,
       bouton: "Déposer et analyser",
       suite: (motif) =>
         void agir(async () => {
           const depot = await appeler<{ id: string; avertissement: string | null }>(
             "POST",
             `/analyses/${analyse.id}/journaux`,
-            { motif },
+            { motif, genre },
           );
           const copie = await appeler<{ id: string }>("POST", `/preuves/${depot.id}/copies`, { motif });
-          for (const outil of ["hayabusa", "plaso"])
+          for (const outil of genre === "web" ? ["web"] : ["hayabusa", "plaso"])
             await appeler("POST", "/analyses", { copie_id: copie.id, outil, motif });
           return depot;
-        }, "Journaux déposés dans l'affaire. Leurs deux analyses sont demandées."),
+        }, genre === "web"
+          ? "Journaux déposés dans l'affaire. Leur analyse est demandée."
+          : "Journaux déposés dans l'affaire. Leurs deux analyses sont demandées."),
     });
 
   const donnerAvis = (lien: Lien, decision: Decision) =>
@@ -458,10 +469,15 @@ function FichePreuve(props: {
           "Décalage d'horloge inscrit au journal.",
         ),
     });
-  const adaptees: Outil[] = /\.(evtx|zip)$/i.test(p.nom)
+  const adaptees: Outil[] = /^journaux-web-.*\.zip$/i.test(p.nom) && p.origine_id
+    ? ["web"]
+    : /\.(evtx|zip)$/i.test(p.nom)
     ? /zip$/i.test(p.nom) && !p.origine_id
-      ? ["hayabusa", "plaso", "sleuthkit"]
+      ? ["hayabusa", "plaso", "web", "sleuthkit"]
       : ["hayabusa", "plaso"]
+    : // « access.log », « access_log », « access.log.2.gz »…
+      /([._]log([._-][\w.-]+)?|\.(txt|gz|tgz|tar))$/i.test(p.nom)
+      ? ["web"]
     : /\.(pcap|pcapng|cap)$/i.test(p.nom)
       ? ["suricata", "zeek"]
       : /\.(dd|img|e01)$/i.test(p.nom)

@@ -220,6 +220,21 @@ def test_une_alerte_seule_ne_relie_pas_des_faits_eloignes(client, affaire, regis
     assert [x["valeur"] for x in lister(client)["liens"]] == ["dns.exe"]
 
 
+def test_visiteurs_d_un_serveur_web(client, affaire):
+    """Un visiteur ordinaire commun à deux preuves n'est pas un lien, même venu d'Internet."""
+    requete = {"origine": SERVEUR, "adresse": "/", "indices": None}
+    affaire(DISQUE, "web", ("requete_web", "2020-09-19T12:00:00Z", requete))
+    affaire(PREUVE, "web", ("requete_web", "2020-09-19T13:00:00Z", requete))
+    assert lister(client)["liens"] == [] and lister(client)["communs"] == 1
+    requete |= {"adresse": "/?id=1 union select 1", "indices": "injection SQL"}
+    affaire(PREUVE, "web", ("requete_web", "2020-09-19T13:00:00Z", requete))
+    (lien,) = lister(client)["liens"]
+    assert (lien["valeur"], lien["appuis"]) == (SERVEUR, ["attaque_web"])
+    # Les robots sondent tous les serveurs : loin dans le temps, ce n'est plus un lien.
+    affaire(PREUVE, "web", ("requete_web", "2020-09-29T13:00:00Z", requete))
+    assert lister(client)["liens"] == []
+
+
 def test_programmes_de_windows_identiques(client, affaire):
     """Deux ordinateurs ont le même calc.exe : ce n'est pas un lien."""
     calc = {"nature": "fichier", "chemin": "/Windows/System32/calc.exe", "sha256": "ab" * 32}

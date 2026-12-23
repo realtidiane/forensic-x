@@ -54,7 +54,13 @@ FILTRES_ALERTES = (
 MACHINES_MAX = 1000
 CONSTATS_PAR_LIEN = 50
 # Les journaux que le moteur disque sort d'une image.
-ARCHIVE_JOURNAUX = "bruts/journaux-windows.zip"
+# L'archive que le moteur disque a rangée, ce qu'elle contient et le début de son nom de preuve.
+JOURNAUX = {
+    "windows": ("journaux-windows.zip", "Journaux Windows extraits d'un disque", "extrait"),
+    "web": (
+        "journaux-web.zip", "Journaux de serveurs web extraits d'un disque", "journaux-web",
+    ),
+}  # fmt: skip
 # Une date fausse peut toucher les limites du calendrier : la correction ne les dépasse pas.
 DATE_CORRIGEE = (
     "CASE WHEN h.avance IS NULL THEN date ELSE least(greatest(date - make_interval("
@@ -70,7 +76,7 @@ Motif = Annotated[
 ]
 Recherche = Annotated[str, StringConstraints(max_length=200)]
 Filtre = Annotated[str, StringConstraints(max_length=2000)] | None
-Outil = Literal["volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit"]
+Outil = Literal["volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit", "web"]
 
 
 def _page(recherche: str, page: int) -> dict:
@@ -164,6 +170,10 @@ class AvecMotif(BaseModel):
     motif: Motif
 
 
+class Versement(AvecMotif):
+    genre: Literal["windows", "web"] = "windows"
+
+
 @api.post("/analyses/{analyse_id}/annulation", status_code=204)
 def annuler(analyse_id: UUID, corps: AvecMotif, acces: Jeton, ctx: Ctx, conn: Conn) -> None:
     _verifier_analyse(analyse_id, acces, ctx, conn)
@@ -192,27 +202,29 @@ def _verifier_analyse(analyse_id: UUID, acces: str, ctx: Contexte, conn) -> None
 
 
 @api.post("/analyses/{analyse_id}/journaux", status_code=201)
-def verser_journaux(analyse_id: UUID, corps: AvecMotif, acces: Jeton, ctx: Ctx, conn: Conn):
-    """Dépose comme preuve les journaux Windows sortis d'une image, pour les analyser."""
+def verser_journaux(analyse_id: UUID, corps: Versement, acces: Jeton, ctx: Ctx, conn: Conn):
+    """Dépose comme preuve les journaux sortis d'une image, pour les analyser."""
     _verifier_analyse(analyse_id, acces, ctx, conn)
+    archive_attendue, nature, prefixe = JOURNAUX[corps.genre]
+    chemin = f"bruts/{archive_attendue}"
     outil, attendue = conn.execute(
         "SELECT outil, sha256_manifeste FROM noyau.analyse WHERE id = %s", (analyse_id,)
     ).fetchone()
     racine = ctx.analyses / outil / "resultats"
     lu = lire_manifeste(racine, str(analyse_id)) if attendue else None
-    if lu is None or ARCHIVE_JOURNAUX not in lu[0].sha256_sorties:
-        raise HTTPException(404, "Cette analyse n'a sorti aucun journal Windows.")
+    if lu is None or chemin not in lu[0].sha256_sorties:
+        raise HTTPException(404, "Cette analyse n'a sorti aucun journal de cette sorte.")
     if lu[1] != attendue:
         raise ResultatInvalide("Le manifeste a changé depuis son inscription au journal.")
-    archive = ouvrir(racine, str(analyse_id), *ARCHIVE_JOURNAUX.split("/"))
+    archive = ouvrir(racine, str(analyse_id), "bruts", archive_attendue)
     if archive is None:
         raise ResultatInvalide("L'archive des journaux a disparu.")
     with archive as f:
         # Le registre compare l'empreinte reçue à celle du manifeste.
         return ctx.registre.deposer_extrait(
             analyse_id, f, os.fstat(f.fileno()).st_size, acces, motif=corps.motif,
-            nature="Journaux Windows extraits d'un disque",
-            sha256=lu[0].sha256_sorties[ARCHIVE_JOURNAUX],
+            nature=nature,
+            prefixe=prefixe, sha256=lu[0].sha256_sorties[chemin],
         )  # fmt: skip
 
 

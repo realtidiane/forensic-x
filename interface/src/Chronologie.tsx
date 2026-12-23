@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, gravite, instant, Navigateur, nommerOutil, outils, Pages, Programme, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
+import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, gravite, instant, Navigateur, nommerOutil, outils, Pages, Programme, RequeteWeb, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
 import { Erreur } from "./composants";
 import { formaterAvance, lireInstant } from "./format";
 import { Citer } from "./Rapport";
@@ -295,6 +295,12 @@ export function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode
       );
     case "reglage_windows":
       return texte(d.nom);
+    case "requete_web":
+      return (
+        <>
+          Requête reçue par un serveur web : <RequeteWeb donnees={d} />
+        </>
+      );
     case "echange_web":
     case "nom_demande":
     case "session_tls":

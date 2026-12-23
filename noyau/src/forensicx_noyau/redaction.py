@@ -220,6 +220,26 @@ def _web(d: dict, _: str) -> str:
     )
 
 
+def _requete(d: dict, _: str) -> str:
+    methode = f" par la méthode {d['methode']}" if d.get("methode") else ""
+    octets = f", {_octets(d['octets'])}" if d.get("octets") is not None else ""
+    indices = f". Indices relevés, à vérifier : {_court(d['indices'])}" if d.get("indices") else ""
+    return (
+        f"l'adresse {d.get('origine')} a demandé {_cite(d.get('adresse'))} au serveur web{methode}"
+        f" (réponse {d.get('statut')}{octets}){indices}"
+    )
+
+
+def _visiteur(d: dict, _: str) -> str:
+    indices = f". Indices relevés, à vérifier : {_court(d['indices'])}" if d.get("indices") else ""
+    return (
+        f"l'adresse {d.get('adresse')} a envoyé {d.get('requetes')} requête(s) au serveur web,"
+        f" dont {d.get('refusees')} refusée(s),"
+        f" du {_iso(d.get('premiere')).removeprefix('le ')} au"
+        f" {_iso(d.get('derniere')).removeprefix('le ')}{indices}"
+    )
+
+
 def _nom(d: dict, _: str) -> str:
     reponses = f". Réponse : {_court(d['reponses'])}" if d.get("reponses") else ""
     return f"l'adresse {d.get('origine')} a demandé le nom {_cite(d.get('nom'))}{reponses}"
@@ -302,6 +322,7 @@ PHRASES: dict[str, Callable[[dict, str], str]] = {
     "echange_web": _web, "nom_demande": _nom, "session_tls": _tls, "certificat": _certificat,
     "fichier": _fichier_reseau, "echange": _echange, "flux": _flux, "machine": _machine,
     "adresse_externe": _adresse, "partition": _partition, "journal_windows": _journal,
+    "journal_web": _journal, "requete_web": _requete, "visiteur_web": _visiteur,
 }  # fmt: skip
 
 

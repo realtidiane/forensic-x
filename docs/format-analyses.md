@@ -69,7 +69,7 @@ que cette machine a demandés au domaine). Une `adresse_externe` porte `adresse`
 `octets_envoyes` se lit toujours depuis la machine du réseau surveillé. Leurs `sources` donnent au
 plus 50 lignes.
 
-Le moteur The Sleuth Kit rend quinze types. Une `partition` porte `debut` (en secteurs), `octets`,
+Le moteur The Sleuth Kit rend seize types. Une `partition` porte `debut` (en secteurs), `octets`,
 `description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`
 porte `chemin`, `nature`, `efface`, `entree_reutilisee`, `octets`, `cree_le`, `modifie_le`, `lu_le`,
 `change_le`, `partition` et `entree`, et sous NTFS les dates du nom, `nom_cree_le` et
@@ -112,6 +112,14 @@ empreintes de mots de passe ne sont pas recopiées. Ils portent `chemin`, `parti
 - `reglage_windows` : `nom` et `valeur`.
 
 Pour un démarrage ou un service, la date est celle de la clé, commune à toutes ses valeurs.
+
+Le moteur des journaux web rend deux types. Un `visiteur_web`, sans date, porte `adresse`,
+`requetes`, `refusees` (réponses 400 et plus), `premiere`, `derniere`, `logiciels` et `indices`, une
+valeur par ligne avec son nombre. Une `requete_web` porte `origine`, `compte`, `methode`, `site`,
+`adresse`, `statut`, `octets`, `page_precedente`, `logiciel`, `indices`, `journal` et `ligne`, sa place
+dans ce journal. Son `type_date` vaut `requete`. Leurs `sources` donnent une ligne de
+`bruts/requetes.txt`, où chaque requête lue est recopiée. Un `journal_web`, rendu par le moteur
+disque, a les champs d'un `journal_windows` ; son archive est `bruts/journaux-web.zip`.
 
 Une analyse rend au plus un million de constats, 1 Mo par ligne.
 
