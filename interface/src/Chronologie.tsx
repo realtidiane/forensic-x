@@ -1,6 +1,6 @@
 import { CalendarRange } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, choisirLigne, instant, Navigateur, nommerOutil, outils, Pages, Programme, RequeteWeb, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
+import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, choisirLigne, instant, Navigateur, nommerOutil, nommerType, outils, Pages, Programme, RequeteWeb, Resume, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
 import { Bande } from "./Bande";
 import { Attente, Erreur, Gravite, Icone, Titre } from "./composants";
 import { DetailConstat } from "./DetailConstat";
@@ -23,8 +23,6 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   const [page, setPage] = useState(0);
   const [vue, setVue] = useState<Reponse>();
   const [erreur, setErreur] = useState<string>();
-  const [lu, setLu] = useState<ConstatDate>();
-  const noms = new Map(preuves.map((p) => [p.id, p.nom]));
   const decalees = preuves.filter((p) => p.avance_s !== 0);
   const debut = lireInstant(filtres.debut);
   const fin = lireInstant(filtres.fin, true);
@@ -185,70 +183,88 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
               d'origine reste indiquée sous chaque date corrigée.
             </p>
           )}
-          <div className={lu ? "avec-detail ouvert" : "avec-detail"}>
-          <div className="defilement" tabIndex={0} role="region" aria-label="Tableau chronologique">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Gravité</th>
-                  <th scope="col">Constat</th>
-                  <th scope="col">Source</th>
-                  <th scope="col">
-                    <span className="cache">Citer dans le rapport</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {vue.constats.map((c) => (
-                  <tr
-                    key={`${c.analyse_id}-${c.numero}`}
-                    className={c === lu ? "choisissable choisie" : "choisissable"}
-                    onClick={(e) => choisirLigne(e, () => setLu(c))}
-                  >
-                    <td>
-                      <button
-                        className="nu heure"
-                        aria-label={`${instant(c.date)}, voir le constat ${c.numero}`}
-                        onClick={() => setLu(c)}
-                      >
-                        {instant(c.date)}
-                      </button>
-                      {c.date !== c.date_origine && (
-                        <small>Heure d'origine : {instant(c.date_origine)}</small>
-                      )}
-                    </td>
-                    <td>{c.type === "alerte" && <Gravite code={texte(c.donnees.gravite)} />}</td>
-                    <td className="texte">{decrire(c, true)}</td>
-                    <td className="texte">
-                      {noms.get(c.preuve_id)}
-                      <small>
-                        {nommerOutil(c.outil)}, constat {c.numero}
-                      </small>
-                    </td>
-                    <td>
-                      <Citer constat={c} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {lu && (
-            <DetailConstat constat={lu} preuve={noms.get(lu.preuve_id) ?? ""} fermer={() => setLu(undefined)}>
-              {lu.date && (
-                <button className="citer" onClick={() => entourer(lu.date ?? "")}>
-                  <Icone de={CalendarRange} />
-                  5 minutes autour
-                </button>
-              )}
-            </DetailConstat>
-          )}
-          </div>
+          <TableauConstats constats={vue.constats} preuves={preuves} nom="Tableau chronologique" entourer={entourer} />
           <Pages {...vue} page={page} aller={setPage} />
         </>
       )}
     </section>
+  );
+}
+
+/** Des constats de plusieurs analyses, et le détail de celui qu'on choisit. */
+export function TableauConstats(props: {
+  constats: ConstatDate[];
+  preuves: Preuve[];
+  nom: string;
+  avecType?: boolean;
+  entourer?: (date: string) => void;
+}) {
+  const { constats, avecType, entourer } = props;
+  const [choisi, setLu] = useState<ConstatDate>();
+  // Le détail d'un constat qui n'est plus dans le tableau tromperait.
+  const lu = choisi && constats.includes(choisi) ? choisi : undefined;
+  const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
+  return (
+    <div className={lu ? "avec-detail ouvert" : "avec-detail"}>
+      <div className="defilement" tabIndex={0} role="region" aria-label={props.nom}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              {avecType && <th scope="col">Résultat</th>}
+              <th scope="col">Gravité</th>
+              <th scope="col">Constat</th>
+              <th scope="col">Source</th>
+              <th scope="col">
+                <span className="cache">Citer dans le rapport</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {constats.map((c) => (
+              <tr
+                key={`${c.analyse_id}-${c.numero}`}
+                className={c === lu ? "choisissable choisie" : "choisissable"}
+                onClick={(e) => choisirLigne(e, () => setLu(c))}
+              >
+                <td>
+                  <button
+                    className="nu heure"
+                    aria-label={`${instant(c.date) || "Sans date"}, voir le constat ${c.numero}`}
+                    onClick={() => setLu(c)}
+                  >
+                    {instant(c.date) || "Sans date"}
+                  </button>
+                  {c.date !== c.date_origine && <small>Heure d'origine : {instant(c.date_origine)}</small>}
+                </td>
+                {avecType && <td>{nommerType(c.type)}</td>}
+                <td>{c.type === "alerte" && <Gravite code={texte(c.donnees.gravite)} />}</td>
+                <td className="texte">{decrire(c, true)}</td>
+                <td className="texte">
+                  {noms.get(c.preuve_id)}
+                  <small>
+                    {nommerOutil(c.outil)}, constat {c.numero}
+                  </small>
+                </td>
+                <td>
+                  <Citer constat={c} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {lu && (
+        <DetailConstat constat={lu} preuve={noms.get(lu.preuve_id) ?? ""} fermer={() => setLu(undefined)}>
+          {entourer && lu.date && (
+            <button className="citer" onClick={() => entourer(lu.date ?? "")}>
+              <Icone de={CalendarRange} />
+              5 minutes autour
+            </button>
+          )}
+        </DetailConstat>
+      )}
+    </div>
   );
 }
 
@@ -259,8 +275,11 @@ const Trajet = ({ donnees: d }: { donnees: ConstatDate["donnees"] }) =>
     </small>
   ) : null;
 
-/** `sansGravite` : le tableau a déjà une colonne pour elle. */
-export function decrire({ type, type_date, donnees: d }: ConstatDate, sansGravite = false): ReactNode {
+/** `sansGravite` : le tableau a déjà une colonne pour elle.
+ * Sans date, rien ne dit que la chose a été créée, lancée ou changée : le texte ne l'affirme pas. */
+export function decrire(c: ConstatDate, sansGravite = false): ReactNode {
+  const { type, type_date, donnees: d } = c;
+  const datee = !!c.date;
   switch (type) {
     case "alerte":
       return (
@@ -279,7 +298,7 @@ export function decrire({ type, type_date, donnees: d }: ConstatDate, sansGravit
     case "processus":
       return (
         <>
-          Processus démarré : {texte(d.nom)} ({texte(d.pid)})
+          {datee ? "Processus démarré" : "Processus"} : {texte(d.nom)} ({texte(d.pid)})
           <code>{texte(d.ligne_de_commande)}</code>
         </>
       );
@@ -307,7 +326,7 @@ export function decrire({ type, type_date, donnees: d }: ConstatDate, sansGravit
     case "modification_fichier":
       return (
         <>
-          {type_date === "creation" ? "Fichier créé" : "Fichier modifié"}
+          {datee && (type_date === "creation" ? "Fichier créé" : "Fichier modifié")}
           <FichierDisque donnees={d} />
         </>
       );
@@ -321,7 +340,7 @@ export function decrire({ type, type_date, donnees: d }: ConstatDate, sansGravit
     case "tache_planifiee":
       return (
         <>
-          Tâche planifiée créée : <TachePlanifiee donnees={d} />
+          {datee ? "Tâche planifiée créée" : "Tâche planifiée"} : <TachePlanifiee donnees={d} />
         </>
       );
     case "visite_web":
@@ -336,7 +355,9 @@ export function decrire({ type, type_date, donnees: d }: ConstatDate, sansGravit
     case "execution_programme":
       return (
         <>
-          {type_date === "execution"
+          {!datee
+            ? "Programme connu de Windows"
+            : type_date === "execution"
             ? "Dernier lancement connu"
             : type_date === "modification"
               ? "Programme modifié, connu de Windows"
@@ -348,35 +369,35 @@ export function decrire({ type, type_date, donnees: d }: ConstatDate, sansGravit
     case "demarrage_automatique":
       return (
         <>
-          Démarrage automatique ajouté ou changé : <Demarrage donnees={d} />
+          {datee ? "Démarrage automatique ajouté ou changé" : "Démarrage automatique"} : <Demarrage donnees={d} />
         </>
       );
     case "service_windows":
       return (
         <>
-          Service ajouté ou changé : <Service donnees={d} />
+          {datee ? "Service ajouté ou changé" : "Service"} : <Service donnees={d} />
         </>
       );
     case "compte_windows":
       return (
         <>
-          Compte Windows créé ou renommé : <CompteWindows donnees={d} />
+          {datee ? "Compte Windows créé ou renommé" : "Compte Windows"} : <CompteWindows donnees={d} />
         </>
       );
     case "peripherique_usb":
       return (
         <>
-          Clé USB branchée : <ClefUsb donnees={d} />
+          {datee ? "Clé USB branchée" : "Clé USB connue de Windows"} : <ClefUsb donnees={d} />
         </>
       );
     case "saisie_windows":
       return (
         <>
-          Dernière saisie de {texte(d.utilisateur)} : <Saisie donnees={d} />
+          {datee ? "Dernière saisie" : "Saisie"} de {texte(d.utilisateur)} : <Saisie donnees={d} />
         </>
       );
     case "reglage_windows":
-      return texte(d.nom);
+      return <Resume constat={c} type={type} />;
     case "requete_web":
       return (
         <>
@@ -397,6 +418,6 @@ export function decrire({ type, type_date, donnees: d }: ConstatDate, sansGravit
         </>
       );
     default:
-      return <code>{JSON.stringify(d)}</code>;
+      return <Resume constat={c} type={type} />;
   }
 }

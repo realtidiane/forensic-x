@@ -26,6 +26,7 @@ from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.background import BackgroundTask
 
 from . import administration, export, liens, operations, rapport, redaction
+from .question import traduire
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
 from .suivi import Suivi
@@ -409,8 +410,11 @@ class FiltreDates:
 Dates = Annotated[FiltreDates, Depends()]
 
 
-def _constats_dates(f: FiltreDates, acces: str, ctx: Contexte, conn) -> tuple[str, str, dict]:
-    """La date corrigée, la fin de la requête et ses valeurs."""
+def _filtrer_constats(
+    f: FiltreDates, acces: str, ctx: Contexte, conn, types: list[str] | None = None
+) -> tuple[str, str, dict]:
+    """La date corrigée, la fin de la requête et ses valeurs. Sans `types`, seulement les constats
+    datés ; avec une liste, même vide, ceux qui n'ont pas de date aussi."""
     if f.incident:
         fiche, journal = ctx.registre.lire_affaire(f.affaire, acces)
         choisis = [
@@ -423,7 +427,9 @@ def _constats_dates(f: FiltreDates, acces: str, ctx: Contexte, conn) -> tuple[st
     # Sans correction, la base suit son index au lieu de tout trier.
     corrigee = DATE_CORRIGEE if avances else "date"
     conditions = (
-        "a.affaire_id = %(affaire)s AND date IS NOT NULL"  # noqa: S608
+        "a.affaire_id = %(affaire)s"  # noqa: S608
+        f"{' AND date IS NOT NULL' if types is None else ''}"
+        f"{' AND type = ANY(%(types)s)' if types else ''}"
         " AND a.id IN (SELECT DISTINCT ON (preuve_id, outil) id FROM noyau.analyse"
         "   WHERE affaire_id = %(affaire)s AND etat IN ('terminee', 'partielle')"
         "   ORDER BY preuve_id, outil, finie_le DESC)"
@@ -440,6 +446,7 @@ def _constats_dates(f: FiltreDates, acces: str, ctx: Contexte, conn) -> tuple[st
         f" WHERE {conditions} AND {RECHERCHE}"
     )
     champs = {"affaire": f.affaire, "outil": f.outil, "debut": f.debut, "fin": f.fin}
+    champs |= {"types": types}
     champs |= _page(f.recherche, 0)
     champs |= {"preuves": list(avances), "avances": list(avances.values())}
     champs |= dict(zip(("analyses", "numeros"), liens.constats_des_liens(choisis), strict=True))
@@ -452,7 +459,7 @@ def chronologie(f: Dates, acces: Jeton, ctx: Ctx, conn: Conn, page: int = 0) -> 
 
     `date` tient compte de l'horloge déclarée pour chaque preuve, `date_origine` jamais.
     `incident` ne garde que les constats des liens confirmés."""
-    corrigee, filtre, champs = _constats_dates(f, acces, ctx, conn)
+    corrigee, filtre, champs = _filtrer_constats(f, acces, ctx, conn)
     champs |= _page(f.recherche, page)
     total, premier, dernier = conn.execute(
         f"SELECT count(*), min({corrigee}), max({corrigee}){filtre}", champs
@@ -479,7 +486,7 @@ def densite(
     Quelques dates aberrantes (1601, 2099) écraseraient tout le reste. Sans dates choisies, la
     période rendue est celle de 98 % des constats si elle est bien plus courte ; `hors` compte
     ceux qui n'y sont pas et `tout` rend la période entière."""
-    corrigee, filtre, champs = _constats_dates(f, acces, ctx, conn)
+    corrigee, filtre, champs = _filtrer_constats(f, acces, ctx, conn)
     secondes = f"extract(epoch FROM {corrigee})::float8"
     total, premier, dernier, bornes = conn.execute(
         f"SELECT count(*), min({secondes}), max({secondes}),"  # noqa: S608
@@ -517,6 +524,43 @@ def densite(
         "debut": datetime.fromtimestamp(bas, UTC), "fin": datetime.fromtimestamp(haut, UTC),
         "sources": sorted(sources.values(), key=lambda s: s["outil"]),
     }  # fmt: skip
+
+
+@api.get("/recherche")
+def rechercher(
+    f: Dates, acces: Jeton, ctx: Ctx, conn: Conn,
+    type: Annotated[list[TypeConstat], Query(max_length=40)] = [],  # noqa: B006
+    page: int = 0,
+) -> dict:  # fmt: skip
+    """Les constats de toutes les analyses d'une affaire, datés ou non, filtrés par type."""
+    corrigee, filtre, champs = _filtrer_constats(f, acces, ctx, conn, type)
+    champs |= _page(f.recherche, page)
+    total = conn.execute(f"SELECT count(*){filtre}", champs).fetchone()[0]
+    lignes = conn.cursor(row_factory=dict_row).execute(
+        f"SELECT analyse_id, preuve_id, outil, numero, type, {corrigee} AS date,"  # noqa: S608
+        " date AS date_origine, type_date, sources, donnees"
+        f"{filtre} ORDER BY {corrigee}, analyse_id, numero LIMIT %(limite)s OFFSET %(decalage)s",
+        champs,
+    )
+    return {"total": total, "par_page": PAR_PAGE, "constats": lignes.fetchall()}
+
+
+class Question(BaseModel):
+    affaire_id: UUID
+    question: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True, min_length=3, max_length=300, pattern=r"^[^\x00]*$"
+        ),
+    ]
+
+
+@api.post("/question")
+def interpreter(corps: Question, acces: Jeton, ctx: Ctx) -> dict:
+    """Propose une recherche pour une question. Rien n'est cherché ni inscrit : l'analyste relit
+    d'abord."""
+    ctx.registre.verifier_acces(corps.affaire_id, acces)
+    return traduire(corps.question)
 
 
 GenreLien = Literal["adresse", "domaine", "programme", "empreinte", "compte", "machine"]

@@ -89,6 +89,13 @@ cinq fois la taille des journaux.
 sans les preuves. L'empreinte de l'archive est inscrite au journal. Pour vérifier une copie :
 `sha256sum archive.zip`, puis comparer avec l'entrée « Affaire exportée ».
 
+## Recherche
+
+L'écran « Recherche » d'une affaire cherche dans tous les résultats, datés ou non. Une question en
+français y remplit les filtres : des règles fixes y lisent le type de résultat, le texte et les dates.
+L'analyste relit et corrige ces filtres. Aucun modèle d'intelligence artificielle n'est utilisé ; mesures
+dans `docs/plans/2026-12-23-ia-questions.md`.
+
 ## Mise à jour
 
 ```bash
