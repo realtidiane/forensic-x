@@ -14,7 +14,7 @@ https://{$FORENSICX_HOTE}:8443 {
 		Referrer-Policy no-referrer
 	}
 
-	@noyau path /api/analyses /api/analyses/* /api/chronologie /api/exports /api/liens /api/liens/*
+	@noyau path /api/analyses /api/analyses/* /api/chronologie /api/exports /api/liens /api/liens/* /api/rapport /api/rapport/*
 	handle @noyau {
 		reverse_proxy noyau:8000
 	}

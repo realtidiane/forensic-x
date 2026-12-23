@@ -113,7 +113,7 @@ dialog::backdrop { background: rgb(18 48 58 / 0.55); }
 .champ { display: grid; gap: 0.2rem; margin: 0.9rem 0; }
 .champ > label { font-weight: 600; }
 .champ > label small { font-weight: 400; }
-input, select { font: inherit; width: 100%; padding: 0.5rem 0.6rem; color: inherit; background: var(--papier); border: 1px solid #7e949b; border-radius: 4px; }
+input, select, textarea { font: inherit; width: 100%; padding: 0.5rem 0.6rem; color: inherit; background: var(--papier); border: 1px solid #7e949b; border-radius: 4px; }
 .ligne select { width: auto; }
 .paire { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.25rem; }
 .duree { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 0.75rem; }
@@ -149,7 +149,7 @@ td small { display: block; white-space: normal; overflow-wrap: anywhere; color: 
 .systeme > div { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem; padding: 0.3rem 0; border-bottom: 1px solid var(--trait); }
 .systeme dt { color: var(--encre-douce); }
 .systeme dd { overflow-wrap: anywhere; }
-input[type="checkbox"] { width: auto; }
+input[type="checkbox"], input[type="radio"] { width: auto; }
 .liens { margin-top: 0.75rem; }
 .liens > li { padding: 1.25rem 0; border-top: 1px solid var(--trait); }
 .liens h2 { overflow-wrap: anywhere; }
@@ -160,6 +160,21 @@ input[type="checkbox"] { width: auto; }
 .avis-rejete { margin: 0.75rem 0; padding: 0.6rem 0.9rem; border-left: 4px solid var(--encre-douce); background: var(--fond); }
 .constats { max-height: 26rem; overflow-y: auto; }
 .pied { margin-top: 1.5rem; }
+.citer { display: block; margin-top: 0.25rem; padding: 0.05rem 0.5rem; font-size: 0.875rem; color: var(--action); background: transparent; border-color: var(--trait); }
+.citer:hover { color: var(--encre); background: var(--fond); }
+.citer[aria-pressed="true"] { color: #fff; background: var(--action); border-color: var(--action); }
+.panier { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1rem; padding: 0.75rem 1rem; border-top: 3px solid var(--kraft); background: var(--papier); box-shadow: 0 -0.5rem 1rem rgb(18 48 58 / 0.12); }
+.etape { margin: 1rem 0 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--trait); border-radius: 4px; }
+.choix { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0 0 1rem; }
+.choix legend { font-weight: 600; }
+.phrases > li { padding: 1rem 0; border-top: 1px solid var(--trait); }
+.phrase { max-width: 65ch; font-size: 1.125rem; overflow-wrap: anywhere; }
+.phrases .boutons { margin-top: 0.6rem; }
+.cites { margin: 0.6rem 0; }
+.cites li { display: flex; justify-content: space-between; align-items: start; gap: 1rem; padding: 0.5rem 0; border-top: 1px dashed var(--trait); }
+.cites li > div { min-width: 0; overflow-wrap: anywhere; }
+.cites small, .cites code { display: block; }
+.valides li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: start; gap: 0.75rem 1.5rem; padding: 1rem 0; border-top: 1px solid var(--trait); }
 
 /* Journal : le trait continu montre que chaque entrée dépend de la précédente. */
 .chaine li { display: grid; grid-template-columns: 11rem 1fr max-content; gap: 1.5rem; position: relative; padding-bottom: 1.25rem; }

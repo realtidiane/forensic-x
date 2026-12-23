@@ -27,6 +27,7 @@ class FauxRegistre:
         self.exports, self.code_export, self.annulations = [], 201, []
         self.avance, self.extraits = 0, []
         self.autres_preuves, self.avis = [], []
+        self.phrases, self.rapports, self.code_rapport = [], [], 201
 
     def __call__(self, requete: httpx2.Request) -> httpx2.Response:
         if self.panne:
@@ -44,6 +45,8 @@ class FauxRegistre:
             return httpx2.Response(204)
         if requete.headers.get("Authorization") != "Bearer fatou":
             return httpx2.Response(404, json={"detail": "Introuvable."})
+        if requete.url.path == "/api/moi":
+            return httpx2.Response(200, json={"nom": "Fatou <b>Sow</b>"})
         if requete.url.path.endswith("/historique"):
             return httpx2.Response(200, json=[
                 {"sequence": 1, "action": "affaire_ouverte", "motif": "=1+1", "details": {"a": "é"}}
@@ -52,6 +55,10 @@ class FauxRegistre:
                  "acteur": "Fatou (fatou)", "date_utc": "2026-12-22T10:00:00Z",
                  "details": {k: a[k] for k in ("genre", "valeur", "sha256")}}
                 for n, a in enumerate(self.avis, 2)
+            ] + self.phrases + [
+                {"sequence": 900 + n, "action": "rapport_valide", "motif": r["motif"],
+                 "details": {"sha256": r["sha256"]}}
+                for n, r in enumerate(self.rapports)
             ])  # fmt: skip
         if requete.method == "GET":
             return httpx2.Response(200, json={
@@ -65,6 +72,28 @@ class FauxRegistre:
         if requete.url.path.endswith("/liens"):
             self.avis.append(json.loads(requete.content))
             return httpx2.Response(204)
+        if requete.url.path.endswith("/phrases"):
+            p = json.loads(requete.content)
+            p["constats"] = " ".join(f"{c['analyse_id']}/{c['numero']}" for c in p["constats"])
+            self.phrases.append({
+                "sequence": 100 + len(self.phrases), "action": "phrase_ajoutee",
+                "motif": p.pop("texte"), "acteur": "Fatou (fatou)",
+                "date_utc": "2026-12-22T10:00:00+00:00", "details": p,
+            })  # fmt: skip
+            return httpx2.Response(204)
+        if requete.url.path.endswith("/retrait"):
+            self.phrases.append({
+                "sequence": 100 + len(self.phrases), "action": "phrase_retiree", "motif": "x",
+                "details": {"phrase_id": requete.url.path.split("/")[5]},
+            })  # fmt: skip
+            return httpx2.Response(204)
+        if requete.url.path.endswith("/rapports"):
+            if self.code_rapport == 201:
+                self.rapports.append(json.loads(requete.content))
+            return httpx2.Response(
+                self.code_rapport,
+                json={"avertissement": None, "detail": "Rôle requis : responsable."},
+            )
         if requete.url.path.endswith("/annulation"):
             self.annulations.append(json.loads(requete.content)["motif"])
             return httpx2.Response(204)

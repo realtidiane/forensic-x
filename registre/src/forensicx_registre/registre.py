@@ -144,6 +144,58 @@ class Registre:
                 details={"genre": genre, "valeur": valeur, "sha256": sha256},
             )  # fmt: skip
 
+    def ajouter_phrase(
+        self, affaire_id: UUID, phrase_id: UUID, *, acteur: str, texte: str, nature: str,
+        constats: list[dict], sha256: str,
+    ) -> None:  # fmt: skip
+        """Une phrase du rapport, avec les constats qu'elle cite et leur empreinte.
+
+        Elle ne se modifie pas : elle se retire, et les deux restent au journal."""
+        with self._conn.transaction():
+            self._affaire_ouverte(affaire_id)
+            for analyse in {c["analyse_id"] for c in constats}:
+                demande = self._analyse(analyse, "analyse_demandee")
+                if demande is None or demande[0] != affaire_id:
+                    raise ErreurRegistre("Un constat cité n'est pas dans cette affaire.")
+            journal.ajouter(
+                self._conn, acteur=acteur, action="phrase_ajoutee", motif=texte,
+                affaire_id=affaire_id,
+                details={
+                    "phrase_id": str(phrase_id), "nature": nature,
+                    # Le journal n'accepte pas de liste : « analyse/numéro », séparés par un blanc.
+                    "constats": " ".join(f"{c['analyse_id']}/{c['numero']}" for c in constats),
+                    "sha256": sha256,
+                },
+            )  # fmt: skip
+
+    def retirer_phrase(self, affaire_id: UUID, phrase_id: UUID, *, acteur: str, motif: str) -> None:
+        with self._conn.transaction():
+            journal.verrouiller(self._conn)
+            self._affaire_ouverte(affaire_id)
+            actions = [
+                a
+                for (a,) in self._conn.execute(
+                    "SELECT action FROM registre.entree_journal WHERE affaire_id = %s"
+                    " AND action IN ('phrase_ajoutee', 'phrase_retiree')"
+                    " AND details->>'phrase_id' = %s",
+                    (affaire_id, str(phrase_id)),
+                )
+            ]
+            if actions != ["phrase_ajoutee"]:
+                raise ErreurRegistre("Cette phrase n'est plus dans le rapport.")
+            journal.ajouter(
+                self._conn, acteur=acteur, action="phrase_retiree", motif=motif,
+                affaire_id=affaire_id, details={"phrase_id": str(phrase_id)},
+            )  # fmt: skip
+
+    def valider_rapport(self, affaire_id: UUID, *, acteur: str, motif: str, sha256: str) -> None:
+        with self._conn.transaction():
+            self._affaire_ouverte(affaire_id)
+            journal.ajouter(
+                self._conn, acteur=acteur, action="rapport_valide", motif=motif,
+                affaire_id=affaire_id, details={"sha256": sha256},
+            )  # fmt: skip
+
     def deposer(
         self,
         affaire_id: UUID,

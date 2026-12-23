@@ -1,5 +1,6 @@
 """API du noyau. Chaque route demande d'abord au registre si la personne a accès à l'affaire."""
 
+import hashlib
 import json
 import logging
 import os
@@ -8,6 +9,7 @@ import threading
 from collections.abc import Callable, Iterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -15,13 +17,13 @@ from uuid import UUID, uuid4
 import httpx2
 import psycopg
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
-from pydantic import AwareDatetime, BaseModel, StringConstraints
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.background import BackgroundTask
 
-from . import export, liens
+from . import export, liens, rapport, redaction
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
 from .suivi import Suivi
@@ -414,6 +416,143 @@ def donner_avis(corps: NouvelAvis, acces: Jeton, ctx: Ctx, conn: Conn) -> None:
     ctx.registre.inscrire_avis(
         corps.affaire_id, corps.model_dump(mode="json", exclude={"affaire_id"}), acces
     )
+
+
+class ConstatCite(BaseModel):
+    analyse_id: UUID
+    numero: Annotated[int, Field(ge=1, le=2_000_000_000)]
+
+
+@api.get("/rapport")
+def lire_rapport(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    fiche, journal = ctx.registre.lire_affaire(affaire, acces)
+    valides = conn.cursor(row_factory=dict_row).execute(
+        "SELECT id, numero, valide_le, sha256 FROM noyau.rapport WHERE affaire_id = %s"
+        " ORDER BY numero DESC",
+        (affaire,),
+    )
+    return {"phrases": rapport.etablir(conn, fiche, journal), "valides": valides.fetchall()}
+
+
+class Citations(BaseModel):
+    affaire_id: UUID
+    constats: Annotated[list[ConstatCite], Field(min_length=1, max_length=20)]
+
+
+def _citer(conn, fiche: dict, constats: list[ConstatCite]) -> list[dict]:
+    """Les constats demandés, dans cet ordre. Le même cité deux fois ne compte qu'une fois."""
+    cites = [{"analyse_id": str(a), "numero": n} for a, n in
+             dict.fromkeys((c.analyse_id, c.numero) for c in constats)]  # fmt: skip
+    trouves = rapport.lire_constats(conn, fiche, cites)
+    if len(trouves) != len(cites):
+        raise HTTPException(409, "Un constat cité n'existe plus dans cette affaire.")
+    return [trouves[rapport.cle(c)] for c in cites]
+
+
+@api.post("/rapport/proposition")
+def proposer_phrase(corps: Citations, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    """Ce que disent les constats, écrit par des règles fixes. Rien n'est gardé."""
+    fiche = ctx.registre.verifier_acces(corps.affaire_id, acces)
+    noms = {p["id"]: p["nom"] for p in fiche["preuves"]}
+    lus = _citer(conn, fiche, corps.constats)
+    phrases = (redaction.decrire(c, noms.get(str(c["preuve_id"]), "")) for c in lus)
+    return {"texte": " ".join(filter(None, phrases))}
+
+
+class NouvellePhrase(Citations):
+    nature: Literal["fait", "interpretation"]
+    texte: Motif
+
+
+@api.post("/rapport/phrases", status_code=201)
+def ajouter_phrase(corps: NouvellePhrase, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    fiche = ctx.registre.verifier_acces(corps.affaire_id, acces)
+    lus = _citer(conn, fiche, corps.constats)
+    identifiant = uuid4()
+    ctx.registre.ajouter_phrase(corps.affaire_id, {
+        "phrase_id": str(identifiant), "nature": corps.nature, "texte": corps.texte,
+        "constats": [{"analyse_id": str(c["analyse_id"]), "numero": c["numero"]} for c in lus],
+        "sha256": rapport.empreinte(lus),
+    }, acces)  # fmt: skip
+    return {"id": identifiant}
+
+
+class Retrait(BaseModel):
+    affaire_id: UUID
+    motif: Motif
+
+
+@api.post("/rapport/phrases/{phrase_id}/retrait", status_code=204)
+def retirer_phrase(phrase_id: UUID, corps: Retrait, acces: Jeton, ctx: Ctx) -> None:
+    ctx.registre.retirer_phrase(corps.affaire_id, phrase_id, corps.motif, acces)
+
+
+def _page_html(contenu: bytes, nom: str) -> Response:
+    return Response(contenu, media_type="text/html; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="{nom}.html"',
+        "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'",
+    })  # fmt: skip
+
+
+@api.get("/rapport/brouillon")
+def lire_brouillon(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> Response:
+    fiche, journal = ctx.registre.lire_affaire(affaire, acces)
+    page = rapport.rediger(
+        fiche, rapport.etablir(conn, fiche, journal), rapport.lister_analyses(conn, affaire),
+        liens.rapprocher(conn, fiche, journal), date=datetime.now(UTC),
+    )  # fmt: skip
+    return _page_html(page.encode(), f"{export.nom_sur(fiche['reference'])}-brouillon")
+
+
+@api.post("/rapport/validation", status_code=201)
+def valider_rapport(corps: Retrait, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    """Fige le rapport : son empreinte est au journal avant qu'il soit gardé et remis."""
+    personne = ctx.registre.moi(acces)
+    with conn.transaction():
+        # Deux validations simultanées ne doivent pas porter le même numéro.
+        conn.execute("LOCK TABLE noyau.rapport IN SHARE ROW EXCLUSIVE MODE")
+        fiche, journal = ctx.registre.lire_affaire(corps.affaire_id, acces)
+        phrases = rapport.etablir(conn, fiche, journal)
+        if not phrases:
+            raise HTTPException(409, "Le rapport ne contient aucune phrase.")
+        if any(p["change"] for p in phrases):
+            raise HTTPException(409, "Une phrase cite un constat qui a changé. Retirez-la d'abord.")
+        analyses = rapport.lister_analyses(conn, corps.affaire_id)
+        cites = {c["analyse_id"] for p in phrases for c in p["constats"]}
+        for a in analyses:
+            if a["id"] in cites:
+                export.lire_manifeste_inscrit(ctx.analyses, a)
+        (numero,) = conn.execute(
+            "SELECT coalesce(max(numero), 0) + 1 FROM noyau.rapport WHERE affaire_id = %s",
+            (corps.affaire_id,),
+        ).fetchone()
+        date = datetime.now(UTC)
+        contenu = rapport.rediger(
+            fiche, phrases, analyses, liens.rapprocher(conn, fiche, journal), date=date,
+            validation={"numero": numero, "nom": personne["nom"], "motif": corps.motif},
+        ).encode()  # fmt: skip
+        sha256, identifiant = hashlib.sha256(contenu).hexdigest(), uuid4()
+        conn.execute(
+            "INSERT INTO noyau.rapport VALUES (%s,%s,%s,%s,%s,%s)",
+            (identifiant, corps.affaire_id, numero, date, sha256, contenu),
+        )
+        # Le registre vérifie le rôle. S'il refuse, rien n'est gardé.
+        suite = ctx.registre.valider_rapport(corps.affaire_id, sha256, corps.motif, acces)
+    return suite | {"id": identifiant, "numero": numero}
+
+
+@api.get("/rapport/valides/{rapport_id}")
+def lire_rapport_valide(rapport_id: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> Response:
+    ligne = conn.execute(
+        "SELECT affaire_id, numero, contenu FROM noyau.rapport WHERE id = %s", (rapport_id,)
+    ).fetchone()
+    if ligne is None:
+        raise HTTPException(404, "Introuvable.")
+    affaire_id, numero, contenu = ligne
+    fiche, journal = ctx.registre.lire_affaire(affaire_id, acces)
+    if hashlib.sha256(contenu).hexdigest() not in rapport.empreintes_validees(journal):
+        raise HTTPException(409, "Ce rapport ne correspond plus à l'empreinte inscrite au journal.")
+    return _page_html(contenu, f"{export.nom_sur(fiche['reference'])}-rapport-{numero}")
 
 
 class NouvelExport(BaseModel):

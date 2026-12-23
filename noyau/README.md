@@ -28,11 +28,28 @@ commun.
 
 - Deux outils sur la même preuve ne se confirment pas : ils lisent les mêmes octets. Un disque et les
   journaux qui en sont sortis non plus.
+- Une alerte seule ne suffit pas si les preuves sont à plus d'un jour l'une de l'autre.
 - Un lien n'a pas de note. Il montre ses points d'appui, ce qui le fragilise et ses constats.
 - L'avis d'un analyste n'existe que dans le journal du registre, avec l'empreinte du lien. Si le lien
   change ensuite, l'écran demande de le relire.
 - Quand la lecture change, augmenter `VERSION` dans `elements.py` : les analyses déjà faites sont
   relues seules. Quand une règle change, augmenter `VERSION_REGLES` dans `liens.py`.
+
+## Rapport
+
+`rapport.py` assemble le rapport d'une affaire. Il fonctionne sans IA.
+
+- Une phrase cite au moins un constat de l'affaire. Elle n'existe que dans le journal du registre,
+  avec l'empreinte des constats cités : si l'un d'eux change, la phrase est signalée et la validation
+  refusée. Elle ne se modifie pas : elle se retire.
+- Une adresse, une date, un nom de fichier ou un nombre absent des constats cités est signalé, à
+  l'écran et dans le rapport. Ce contrôle ne juge pas le sens de la phrase.
+- `redaction.py` met chaque constat en une phrase, par des règles fixes et sans rien en déduire.
+  L'analyste peut partir de ce texte, puis le corrige.
+- Le rapport validé est une page HTML autonome, sans script, gardée telle quelle. Son empreinte est au
+  journal, et elle est comparée à chaque téléchargement.
+- Les valeurs venues des preuves y sont du texte. Les caractères invisibles qui retournent un nom de
+  fichier y sont montrés, par exemple `[U+202E]`.
 
 ## Essais
 

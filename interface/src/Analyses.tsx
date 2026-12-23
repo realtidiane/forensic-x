@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { FiltresAlertes, ReglesAlertes, type Tri, triVide } from "./Alertes";
 import { Empreinte, Erreur } from "./composants";
 import { formaterAvance, formaterDate, formaterInstant, formaterTaille } from "./format";
+import { Citer } from "./Rapport";
 import { type Analyse, appeler, type Constat, type Preuve, type TypeConstat, type TypeReseau } from "./service";
 
 const etats: Record<Analyse["etat"], string> = {
@@ -268,7 +269,7 @@ function Resultats(props: {
           <Erreur message={erreur} />
           {resultat?.type === type && (
             <>
-              <Tableau type={resultat.type} constats={resultat.constats} />
+              <Tableau analyse={analyse} type={resultat.type} constats={resultat.constats} />
               <Pages {...resultat} page={page} aller={setPage} />
             </>
           )}
@@ -897,7 +898,8 @@ export const Evenement = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
 );
 
 /** Le contenu vient d'une preuve, peut-être piégée : il s'affiche toujours comme du texte. */
-function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] }) {
+function Tableau(props: { analyse: Analyse; type: TypeConstat; constats: Constat[] }) {
+  const { analyse, type, constats } = props;
   if (constats.length === 0) return <p className="vide">Aucun résultat.</p>;
   if (type === "systeme")
     return (
@@ -965,6 +967,16 @@ function Tableau({ type, constats }: { type: TypeConstat; constats: Constat[] })
               <tr key={c.numero}>
                 <td title={c.sources.map((s) => `${s.fichier}, ligne ${s.ligne}`).join("\n")}>
                   {c.numero}
+                  <Citer
+                    constat={{
+                      ...c,
+                      type,
+                      analyse_id: analyse.id,
+                      preuve_id: analyse.preuve_id,
+                      outil: analyse.outil,
+                      date_origine: c.date,
+                    }}
+                  />
                 </td>
                 {colonnes[type].map(([titre, valeur]) => (
                   <td key={titre}>{valeur(c)}</td>

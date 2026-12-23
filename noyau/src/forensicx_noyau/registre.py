@@ -55,6 +55,28 @@ class Registre:
             "POST", f"/api/affaires/{affaire_id}/liens", {"Authorization": autorisation}, avis
         )
 
+    def ajouter_phrase(self, affaire_id: UUID, phrase: dict, autorisation: str) -> None:
+        self._appeler(
+            "POST", f"/api/affaires/{affaire_id}/phrases", {"Authorization": autorisation}, phrase
+        )
+
+    def retirer_phrase(
+        self, affaire_id: UUID, phrase_id: UUID, motif: str, autorisation: str
+    ) -> None:
+        self._appeler(
+            "POST", f"/api/affaires/{affaire_id}/phrases/{phrase_id}/retrait",
+            {"Authorization": autorisation}, {"motif": motif},
+        )  # fmt: skip
+
+    def valider_rapport(self, affaire_id: UUID, sha256: str, motif: str, autorisation: str) -> dict:
+        return self._appeler(
+            "POST", f"/api/affaires/{affaire_id}/rapports", {"Authorization": autorisation},
+            {"sha256": sha256, "motif": motif},
+        )  # fmt: skip
+
+    def moi(self, autorisation: str) -> dict:
+        return self._appeler("GET", "/api/moi", {"Authorization": autorisation})
+
     def verifier_acces(self, affaire_id: UUID, autorisation: str) -> dict:
         return self._appeler("GET", f"/api/affaires/{affaire_id}", {"Authorization": autorisation})
 

@@ -135,8 +135,8 @@ export interface ConstatDate extends Constat {
   outil: string;
   type: TypeConstat;
   /** Tient compte de l'horloge déclarée pour la preuve. */
-  date: string;
-  date_origine: string;
+  date: string | null;
+  date_origine: string | null;
 }
 
 export type GenreLien = "adresse" | "domaine" | "programme" | "empreinte" | "compte" | "machine";
@@ -168,6 +168,29 @@ export interface Lien {
     date_utc: string;
     change: boolean;
   } | null;
+}
+
+export type Nature = "fait" | "interpretation";
+
+/** Une phrase du rapport. Elle n'existe que dans le journal. */
+export interface Phrase {
+  id: string;
+  nature: Nature;
+  texte: string;
+  constats: ConstatDate[];
+  acteur: string;
+  date_utc: string;
+  /** Un constat cité a disparu ou n'est plus le même. */
+  change: boolean;
+  /** Valeurs de la phrase qu'aucun constat cité ne contient. */
+  absentes: string[];
+}
+
+export interface RapportValide {
+  id: string;
+  numero: number;
+  valide_le: string;
+  sha256: string;
 }
 
 export interface ResumeAlertes {
@@ -253,8 +276,8 @@ export async function appeler<T>(methode: string, chemin: string, corps?: unknow
 }
 
 /** Demande un fichier au service, puis le remet au navigateur comme un téléchargement. */
-export async function telecharger(chemin: string, corps: unknown): Promise<void> {
-  const reponse = await demander("POST", chemin, corps);
+export async function telecharger(chemin: string, corps?: unknown): Promise<void> {
+  const reponse = await demander(corps === undefined ? "GET" : "POST", chemin, corps);
   const nom = /filename="([^"]+)"/.exec(reponse.headers.get("Content-Disposition") ?? "")?.[1];
   const adresse = URL.createObjectURL(await reponse.blob());
   const lien = document.createElement("a");

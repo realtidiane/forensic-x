@@ -67,3 +67,14 @@ CREATE TABLE IF NOT EXISTS noyau.element (
     numeros integer[] NOT NULL,
     PRIMARY KEY (analyse_id, genre, valeur)
 );
+
+-- Les rapports validés, tels quels. Leur empreinte est au journal du registre.
+CREATE TABLE IF NOT EXISTS noyau.rapport (
+    id uuid PRIMARY KEY,
+    affaire_id uuid NOT NULL,
+    numero integer NOT NULL,
+    valide_le timestamptz NOT NULL,
+    sha256 text NOT NULL,
+    contenu bytea NOT NULL,
+    UNIQUE (affaire_id, numero)
+);

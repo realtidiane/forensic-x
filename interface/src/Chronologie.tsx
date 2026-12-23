@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, gravite, instant, Navigateur, nommerOutil, outils, Pages, Programme, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
 import { Erreur } from "./composants";
 import { formaterAvance, lireInstant } from "./format";
+import { Citer } from "./Rapport";
 import { appeler, type ConstatDate, type Preuve } from "./service";
 
 interface Reponse {
@@ -151,12 +152,13 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
                         <small>Heure d'origine : {instant(c.date_origine)}</small>
                       )}
                     </td>
-                    <td>{decrire(c)}</td>
-                    <td>
+                    <td className="texte">{decrire(c)}</td>
+                    <td className="texte">
                       {noms.get(c.preuve_id)}
                       <small>
                         {nommerOutil(c.outil)}, constat {c.numero}
                       </small>
+                      <Citer constat={c} />
                     </td>
                   </tr>
                 ))}
