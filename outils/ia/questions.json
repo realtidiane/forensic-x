@@ -60,5 +60,32 @@
     {"question": "Le fichier suspect est-il reconnu par une règle YARA ?", "types": ["regle_yara"], "mots": [""], "du": null, "au": null},
     {"question": "Quels fichiers ont été téléchargés depuis Internet par l'utilisateur ?", "types": ["telechargement_web"], "mots": [""], "du": null, "au": null},
     {"question": "Avec quelles adresses étrangères le PC a-t-il parlé ?", "types": ["adresse_externe"], "mots": [""], "du": null, "au": null}
+  ],
+  "mesure_3": [
+    {"question": "Quels documents ont été supprimés le 14 mai 2026 ?", "types": ["changement_fichier", "fichier_disque"], "mots": [""], "du": "2026-05-14T00:00", "au": "2026-05-15T00:00"},
+    {"question": "A-t-on effacé des fichiers sur le disque ?", "types": ["changement_fichier", "fichier_disque"], "mots": ["", "effacé", "effacés"], "du": null, "au": null},
+    {"question": "Quand le fichier paie.xlsx a-t-il disparu ?", "types": ["changement_fichier", "fichier_disque"], "mots": ["paie.xlsx"], "du": null, "au": null},
+    {"question": "Fichiers créés entre le 14/05/2026 et le 16/05/2026", "types": ["changement_fichier"], "mots": [""], "du": "2026-05-14T00:00", "au": "2026-05-17T00:00"},
+    {"question": "Où trouve-t-on 192.0.2.77 dans l'affaire ?", "types": [], "mots": ["192.0.2.77"], "du": null, "au": null},
+    {"question": "Que s'est-il passé le 15 mai 2026 après 23h ?", "types": [], "mots": [""], "du": "2026-05-15T23:00", "au": null},
+    {"question": "Que sait-on sur moussa.fall ?", "types": [], "mots": ["moussa.fall"], "du": null, "au": null},
+    {"question": "Quels processus tournaient sur la machine ?", "types": ["processus"], "mots": [""], "du": null, "au": null},
+    {"question": "Avec qui chrome.exe communiquait-il en mémoire ?", "types": ["connexion"], "mots": ["chrome.exe", "chrome"], "du": null, "au": null},
+    {"question": "Quel logiciel est installé comme service sous le nom WinHelper ?", "types": ["service_windows"], "mots": ["winhelper"], "du": null, "au": null},
+    {"question": "Alertes critiques du 15 mai 2026", "types": ["alerte"], "mots": ["", "critiques"], "du": "2026-05-15T00:00", "au": "2026-05-16T00:00"},
+    {"question": "Le malware se relance-t-il à chaque ouverture de session ?", "types": ["demarrage_automatique", "tache_planifiee"], "mots": [""], "du": null, "au": null},
+    {"question": "Qui a utilisé cet ordinateur ?", "types": ["compte_windows"], "mots": [""], "du": null, "au": null},
+    {"question": "Quelle adresse a envoyé le plus de requêtes à notre site ?", "types": ["visiteur_web", "requete_web"], "mots": [""], "du": null, "au": null},
+    {"question": "Les requêtes vers /admin/login.php le 14 mai 2026", "types": ["requete_web"], "mots": ["/admin/login.php"], "du": "2026-05-14T00:00", "au": "2026-05-15T00:00"},
+    {"question": "L'utilisateur a-t-il consulté webmail.exemple.test ?", "types": ["visite_web"], "mots": ["webmail.exemple.test"], "du": null, "au": null},
+    {"question": "Quels domaines le poste a-t-il résolus avant le 14 mai 2026 ?", "types": ["nom_demande"], "mots": [""], "du": null, "au": "2026-05-14T00:00"},
+    {"question": "Le programme utilise-t-il le chiffrement ou se cache-t-il ?", "types": ["capacite"], "mots": [""], "du": null, "au": null},
+    {"question": "Les textes trouvés dans le programme qui contiennent http", "types": ["texte_programme"], "mots": ["http"], "du": null, "au": null},
+    {"question": "Une clé Kingston a-t-elle été branchée ?", "types": ["peripherique_usb"], "mots": ["kingston"], "du": null, "au": null},
+    {"question": "Événement 4625 le 15/05/2026 entre 8h et 9h30", "types": ["evenement"], "mots": ["4625"], "du": "2026-05-15T08:00", "au": "2026-05-15T09:30"},
+    {"question": "psexec a-t-il été lancé sur ce poste ?", "types": ["execution_programme"], "mots": ["psexec"], "du": null, "au": null},
+    {"question": "Quel est le fuseau horaire de l'ordinateur ?", "types": ["reglage_windows"], "mots": [""], "du": null, "au": null},
+    {"question": "Fichiers dont le contenu a changé le 16 mai 2026", "types": ["modification_fichier", "changement_fichier"], "mots": [""], "du": "2026-05-16T00:00", "au": "2026-05-17T00:00"},
+    {"question": "Quels exécutables ont circulé sur le réseau ?", "types": ["fichier"], "mots": [""], "du": null, "au": null}
   ]
 }
