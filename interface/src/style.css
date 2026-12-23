@@ -139,6 +139,7 @@ button.nu { padding: 0.2rem 0.45rem; color: var(--encre-douce); background: none
 button.nu:hover { color: var(--encre); background: var(--releve); }
 button:disabled { opacity: 0.5; cursor: default; }
 .boutons, .ligne { display: flex; flex-wrap: wrap; gap: var(--e-2); align-items: center; }
+::file-selector-button { margin-right: 0.6rem; padding: 0.15rem 0.6rem; font: inherit; font-size: var(--t-1); font-weight: 550; color: var(--encre); background: var(--releve); border: 1px solid var(--trait-fort); border-radius: 4px; }
 /* Un choix parmi quelques-uns, sur une seule barre. */
 .segments { display: inline-flex; border: 1px solid var(--trait-fort); border-radius: var(--rayon); overflow: hidden; }
 .segments button { min-height: 1.75rem; border: 0; border-radius: 0; color: var(--encre-douce); background: none; }
