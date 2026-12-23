@@ -15,6 +15,7 @@ interface Reponse {
 /** Tous les constats datés de l'affaire, toutes preuves et tous outils confondus. */
 export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Preuve[] }) {
   const [filtres, setFiltres] = useState({ recherche: "", outil: "", debut: "", fin: "" });
+  const [incident, setIncident] = useState(false);
   const [page, setPage] = useState(0);
   const [vue, setVue] = useState<Reponse>();
   const [erreur, setErreur] = useState<string>();
@@ -27,7 +28,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   );
   const inversees = !!debut && !!fin && debut >= fin;
   const invalide = fausses.length > 0 || inversees;
-  const actifs = Object.values(filtres).some(Boolean);
+  const actifs = incident || Object.values(filtres).some(Boolean);
 
   const filtrer = (champ: keyof typeof filtres) => (e: { target: { value: string } }) => {
     setFiltres({ ...filtres, [champ]: e.target.value });
@@ -48,6 +49,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
         fin,
       }))
         if (valeur) demande.set(cle, valeur);
+      if (incident) demande.set("incident", "true");
       appeler<Reponse>("GET", `/chronologie?${demande}`).then(
         (r) => actuel && (setVue(r), setErreur(undefined)),
         (e: Error) => actuel && setErreur(e.message),
@@ -57,7 +59,7 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
       actuel = false;
       clearTimeout(minuterie);
     };
-  }, [affaire, filtres.recherche, filtres.outil, debut, fin, invalide, page]);
+  }, [affaire, filtres.recherche, filtres.outil, debut, fin, invalide, incident, page]);
 
   return (
     <section aria-label="Chronologie de l'affaire">
@@ -91,6 +93,17 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
           Chercher{" "}
           <input type="search" value={filtres.recherche} onChange={filtrer("recherche")} />
         </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={incident}
+            onChange={(e) => {
+              setIncident(e.target.checked);
+              setPage(0);
+            }}
+          />{" "}
+          Seulement l'incident : les liens confirmés
+        </label>
       </div>
       <p id="format-date" className={invalide ? "erreur" : "aide"}>
         {inversees
@@ -101,7 +114,9 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
       {vue && vue.total === 0 && (
         <p className="vide">
           {actifs
-            ? "Aucun résultat avec ces filtres."
+            ? incident
+              ? "Aucun constat avec ces filtres. Confirmez d'abord des liens dans l'onglet Liens."
+              : "Aucun résultat avec ces filtres."
             : "Rien à dater pour l'instant. Analysez une capture de mémoire, des journaux, une capture réseau ou un disque depuis l'onglet Preuves."}
         </p>
       )}
@@ -161,7 +176,7 @@ const Trajet = ({ donnees: d }: { donnees: ConstatDate["donnees"] }) => (
   </small>
 );
 
-function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
+export function decrire({ type, type_date, donnees: d }: ConstatDate): ReactNode {
   switch (type) {
     case "alerte":
       return (

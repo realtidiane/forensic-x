@@ -139,6 +139,37 @@ export interface ConstatDate extends Constat {
   date_origine: string;
 }
 
+export type GenreLien = "adresse" | "domaine" | "programme" | "empreinte" | "compte" | "machine";
+export type Decision = "confirme" | "rejete";
+
+/** Un élément commun à deux preuves au moins. */
+export interface Lien {
+  genre: GenreLien;
+  valeur: string;
+  propose: boolean;
+  /** Empreinte de ce sur quoi le lien repose : un avis la cite. */
+  sha256: string;
+  appuis: string[];
+  contraires: { code: string; jours?: number }[];
+  sources: {
+    analyse_id: string;
+    preuve_id: string;
+    outil: string;
+    nombre: number;
+    premiere: string | null;
+    derniere: string | null;
+    /** Le nom vient d'une mémoire, qui n'en garde que le début. */
+    coupe: boolean;
+  }[];
+  avis: {
+    decision: Decision;
+    motif: string;
+    acteur: string;
+    date_utc: string;
+    change: boolean;
+  } | null;
+}
+
 export interface ResumeAlertes {
   gravites: { gravite: string; nombre: number }[];
   machines: { machine: string; nombre: number }[];

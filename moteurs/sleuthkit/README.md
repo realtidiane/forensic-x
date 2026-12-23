@@ -9,11 +9,16 @@ l'analyse : prévoir sa taille en place libre.
 
 ## Ce que l'analyste doit savoir
 
-- Le moteur lit les noms, les tailles et les dates. Il ne lit le contenu que de quatre
+- Le moteur lit les noms, les tailles et les dates. Il ne garde le contenu que de quatre
   sortes de fichiers, s'ils ne sont pas effacés : les journaux Windows de
   `Windows/System32/winevt/Logs` (`bruts/journaux-windows.zip`), les tâches planifiées et
   l'historique des navigateurs (`bruts/traces-windows.zip`), et le registre de Windows, dont seules
   les clés utiles sont transcrites (`bruts/registre.txt`). La même image rend toujours les mêmes sorties.
+- Programmes : l'empreinte SHA-256 des programmes et des scripts est calculée (`sha256`,
+  `bruts/empreintes.txt`), sans les écrire ni les lancer. Ne sont pas lus : les fichiers effacés ou
+  de plus de 100 Mo, les bibliothèques (`.dll`, `.sys`) du dossier Windows et ses réserves de mises
+  à jour. Un programme malveillant sous une autre extension n'a donc pas d'empreinte. Un fichier
+  compressé par Windows 10 ne rend que des zéros : il est compté à part, sans empreinte.
 - Tâches planifiées : la commande, ses arguments, ses déclencheurs et son compte, d'après
   `Windows/System32/Tasks`. La date est celle du fichier. Une tâche connue du seul registre de
   Windows, sans fichier, n'apparaît pas.

@@ -87,8 +87,17 @@ assert lus["telechargement_web"][1]["adresse"] == "https://exemple.test/copie.ex
 print("Tâche planifiée et historique d'Edge lus.")
 FIN
 python3 -I - "$poste/constats.jsonl" <<'FIN'
+import hashlib, json, sys
+lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+lus = {c["donnees"]["chemin"]: c["donnees"].get("sha256") for c in lus if c["type"] == "fichier_disque"}
+assert lus["/Users/Awa/copie.exe"] == hashlib.sha256(b"MZ programme fictif").hexdigest(), lus
+assert lus["/Users/Awa/zeros.exe"] is lus["/Users/Awa/Documents/lettre.txt"] is None
+print("Programme identifié par son empreinte.")
+FIN
+python3 -I - "$poste/constats.jsonl" <<'FIN'
 import json, sys
 lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]
+reglages = {c["donnees"]["nom"]: c["donnees"]["valeur"] for c in lus if c["type"] == "reglage_windows"}
 lus = {c["type"]: (c["date"], c["donnees"]) for c in lus}
 copie, quand = r"C:\Users\Awa\copie.exe", "2020-09-19T02:34:20"
 date, lance = lus["execution_programme"]
@@ -98,7 +107,7 @@ date, compte = lus["compte_windows"]
 assert (compte["nom"], compte["administrateur"], compte["derniere_connexion"][:19]) == ("awa", True, quand)
 assert lus["peripherique_usb"][0][:19] == quand
 assert lus["saisie_windows"][1]["valeur"] == r"\\10.0.0.5\c$"
-assert lus["reglage_windows"][1]["valeur"] == "Windows fictif"
+assert (reglages["Version de Windows"], reglages["Nom de l'ordinateur"]) == ("Windows fictif", "PC01")
 print("Registre de Windows lu : sept sortes de faits.")
 FIN
 # La base d'Internet Explorer que le projet Plaso publie pour ses propres essais.

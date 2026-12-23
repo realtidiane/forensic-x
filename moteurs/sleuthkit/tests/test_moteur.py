@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-from moteur_sleuthkit import changements, journaux, moteur
+from moteur_sleuthkit import changements, empreintes, journaux, moteur
 from moteur_sleuthkit.echange import Dossiers, parcourir
 
 IDENTIFIANT = str(uuid.uuid4())
@@ -295,6 +295,40 @@ def test_journal_illisible(analyser, d):
     assert etat["etat"] == "partielle" and "illisibles ou trop gros : 1." in etat["message"]
     assert not [c for c in constats if c["type"] == "journal_windows"]
     assert not (d.resultats / IDENTIFIANT / "bruts" / journaux.ARCHIVE).exists()
+
+
+def test_programmes_identifies(analyser, d):
+    sorties = {
+        "fsstat-0": NTFS, "icat-0": "MZ programme",
+        "fls-0": ligne("/Windows/System32/a.EXE", "30-128-3") + ligne("/Users/b.dll", "31-128-1")
+        + ligne("/Windows/System32/c.dll", "32-128-1") + ligne("/Windows/WinSxS/d.exe", "33-128-1")
+        + ligne("/Users/lien.dll", "31-128-1")
+        + ligne("/Users/e.exe (deleted)", "34-128-1") + ligne("/Users/f.txt", "35-128-1"),
+    }  # fmt: skip
+    etat, constats = analyser(sorties)
+    assert etat["etat"] == "terminee" and "par leur empreinte : 2." in etat["message"]
+    lus = {c["donnees"]["chemin"]: c for c in constats if c["donnees"].get("sha256")}
+    assert list(lus) == ["/Windows/System32/a.EXE", "/Users/b.dll", "/Users/lien.dll"]
+    # Deux chemins mènent au même fichier. Hors de Windows d'abord, d'où la ligne 1 et non 0.
+    a = lus["/Windows/System32/a.EXE"]
+    assert a["donnees"]["sha256"] == hashlib.sha256(b"MZ programme").hexdigest()
+    assert a["sources"][-1] == {"fichier": "bruts/empreintes.txt", "ligne": 1}
+
+
+@pytest.mark.parametrize("contenu", [bytes(2_000_000), b""])
+def test_contenu_illisible_sans_empreinte(analyser, contenu):
+    """Un programme compressé par Windows 10 ne rend que des zéros."""
+    sorties = {"fsstat-0": NTFS, "icat-0": contenu, "fls-0": ligne("/Users/a.exe")}
+    etat, constats = analyser(sorties)
+    assert etat["etat"] == "terminee" and "illisible ou compressé : 1." in etat["message"]
+    assert not [c for c in constats if c["donnees"].get("sha256")]
+
+
+def test_programmes_trop_nombreux(analyser, monkeypatch):
+    monkeypatch.setattr(empreintes, "FICHIERS_MAX", 1)
+    noms = ligne("/Windows/a.exe", "30-128-3") + ligne("/Users/b.exe", "31-128-1")
+    etat, _ = analyser({"fsstat-0": NTFS, "icat-0": "MZ", "fls-0": noms})
+    assert etat["etat"] == "partielle" and "faute de temps : 1." in etat["message"]
 
 
 def test_archive_des_journaux_reproductible(tmp_path):

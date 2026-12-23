@@ -50,6 +50,11 @@ class Registre:
             {"sha256": sha256, "motif": motif},
         )  # fmt: skip
 
+    def inscrire_avis(self, affaire_id: UUID, avis: dict, autorisation: str) -> None:
+        self._appeler(
+            "POST", f"/api/affaires/{affaire_id}/liens", {"Authorization": autorisation}, avis
+        )
+
     def verifier_acces(self, affaire_id: UUID, autorisation: str) -> dict:
         return self._appeler("GET", f"/api/affaires/{affaire_id}", {"Authorization": autorisation})
 

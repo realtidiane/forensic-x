@@ -26,6 +26,7 @@ class FauxRegistre:
         self.demandes, self.fins, self.panne = [], [], False
         self.exports, self.code_export, self.annulations = [], 201, []
         self.avance, self.extraits = 0, []
+        self.autres_preuves, self.avis = [], []
 
     def __call__(self, requete: httpx2.Request) -> httpx2.Response:
         if self.panne:
@@ -46,15 +47,24 @@ class FauxRegistre:
         if requete.url.path.endswith("/historique"):
             return httpx2.Response(200, json=[
                 {"sequence": 1, "action": "affaire_ouverte", "motif": "=1+1", "details": {"a": "é"}}
+            ] + [
+                {"sequence": n, "action": f"lien_{a['decision']}", "motif": a["motif"],
+                 "acteur": "Fatou (fatou)", "date_utc": "2026-12-22T10:00:00Z",
+                 "details": {k: a[k] for k in ("genre", "valeur", "sha256")}}
+                for n, a in enumerate(self.avis, 2)
             ])  # fmt: skip
         if requete.method == "GET":
             return httpx2.Response(200, json={
                 "id": str(AFFAIRE), "reference": "2026/12 été", "intitule": "Essai",
-                "preuves": [{"id": str(PREUVE), "nom": "../m.raw", "avance_s": self.avance}],
+                "preuves": [{"id": str(PREUVE), "nom": "../m.raw", "avance_s": self.avance},
+                            *self.autres_preuves],
             })  # fmt: skip
         if requete.url.path.endswith("/exports"):
             self.exports.append(json.loads(requete.content))
             return httpx2.Response(self.code_export, json={"detail": "Rôle requis."})
+        if requete.url.path.endswith("/liens"):
+            self.avis.append(json.loads(requete.content))
+            return httpx2.Response(204)
         if requete.url.path.endswith("/annulation"):
             self.annulations.append(json.loads(requete.content)["motif"])
             return httpx2.Response(204)
@@ -85,7 +95,7 @@ def pool():
     with psycopg.connect(serveur, autocommit=True) as admin:
         admin.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(nom)))
         yield ConnectionPool(
-            make_conninfo(serveur, dbname=nom), min_size=1, open=False,
+            make_conninfo(serveur, dbname=nom), min_size=1, max_size=4, open=False,
             kwargs={"autocommit": True},
         )  # fmt: skip
         admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(nom)))

@@ -14,6 +14,7 @@ from typing import BinaryIO
 import psycopg
 from psycopg.rows import dict_row
 
+from . import liens
 from .resultats import ResultatInvalide, lire_fichier
 
 COLONNES_JOURNAL = (
@@ -26,6 +27,7 @@ Créé le {date} (UTC) par FORENSIC-X.
 affaire.json          Fiche de l'affaire : preuves, empreintes SHA-256, copies, membres
 journal.csv, .json    Toutes les entrées du journal pour cette affaire
 analyses.json         Outils, versions, états et empreintes des manifestes
+liens.json            Liens proposés entre les preuves, avis des analystes et constats cités
 analyses/             Pour chaque analyse, son manifeste et ses constats (.csv)
 EMPREINTES.sha256     Empreinte de chaque fichier. À vérifier avec : sha256sum -c
 
@@ -129,6 +131,8 @@ def ecrire(
                 (affaire["id"],),
             ).fetchall()  # fmt: skip
             ajouter("analyses.json", _json(fiches))
+            trouves = liens.rapprocher(conn, affaire, journal)
+            ajouter("liens.json", _json([x for x in trouves if x["propose"] or x["avis"]]))
             for rang, a in enumerate(fiches, 1):
                 nom = _nom_sur(noms.get(str(a["preuve_id"]), ""))
                 dossier = f"analyses/{rang:03}-{a['outil']}-{nom}"

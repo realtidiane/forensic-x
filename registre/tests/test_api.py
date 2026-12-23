@@ -308,6 +308,27 @@ def test_export_inscrit_au_journal(comptes, dossier):
     comptes["anal"]("POST", chemin, 404, corps)
 
 
+def test_avis_sur_un_lien(comptes, dossier):
+    chemin = f"/affaires/{dossier}/liens"
+    corps = {"genre": "adresse", "valeur": "203.0.113.9", "sha256": "a" * 64,
+             "decision": "confirme", "motif": "Même connexion"}  # fmt: skip
+    comptes["gard"]("POST", chemin, 403, corps)
+    comptes["anal"]("POST", chemin, 422, corps | {"decision": "peut-être"})
+    comptes["anal"]("POST", chemin, 422, corps | {"valeur": "a\0"})
+    comptes["anal"]("POST", chemin, 204, corps)
+    comptes["anal"]("POST", chemin, 204, corps | {"decision": "rejete", "motif": "Erreur"})
+    historique = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)
+    avis = [e for e in historique if e["action"].startswith("lien_")]
+    assert sorted(e["action"] for e in avis) == ["lien_confirme", "lien_rejete"]
+    assert avis[0]["details"] == {
+        "genre": "adresse", "valeur": "203.0.113.9", "sha256": "a" * 64,
+    }  # fmt: skip
+    comptes["resp"]("POST", f"/affaires/{dossier}/cloture", 200, {"motif": "fin"})
+    comptes["anal"]("POST", chemin, 400, corps)
+    comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-anal", 204)
+    comptes["anal"]("POST", chemin, 404, corps)
+
+
 def analyser(client, comptes, preuve, analyse="0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11"):
     copie = comptes["anal"]("POST", f"/preuves/{preuve}/copies", 201, {"motif": "x"})["id"]
     corps = {"analyse_id": analyse, "outil": "sleuthkit", "motif": "Lister"}

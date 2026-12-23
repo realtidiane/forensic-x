@@ -101,6 +101,13 @@ class NouvelExport(Motif):
     sha256: Sha256
 
 
+class AvisLien(Motif):
+    genre: Annotated[Texte, StringConstraints(max_length=50)]
+    valeur: Annotated[Texte, StringConstraints(max_length=300)]
+    sha256: Sha256
+    decision: Literal["confirme", "rejete"]
+
+
 class FinAnalyse(BaseModel):
     etat: Literal["terminee", "partielle", "echouee", "annulee"]
     version: Annotated[str, StringConstraints(max_length=200)]
@@ -278,6 +285,16 @@ def inscrire_export(
     exiger_membre(conn, affaire_id, p)
     r.inscrire_export(affaire_id, acteur=p.acteur, motif=corps.motif, sha256=corps.sha256)
     return {"avertissement": _sceller(ctx, conn)}
+
+
+@api.post("/affaires/{affaire_id}/liens", status_code=204)
+def donner_avis(affaire_id: UUID, corps: AvisLien, conn: Conn, r: Reg, p: Analyste) -> None:
+    """Appelée par le noyau, qui a vérifié que le lien existe dans cet état."""
+    exiger_membre(conn, affaire_id, p)
+    r.donner_avis(
+        affaire_id, acteur=p.acteur, motif=corps.motif, confirme=corps.decision == "confirme",
+        genre=corps.genre, valeur=corps.valeur, sha256=corps.sha256,
+    )  # fmt: skip
 
 
 @api.post("/affaires/{affaire_id}/receptions", status_code=201)
