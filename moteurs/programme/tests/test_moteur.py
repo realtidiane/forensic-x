@@ -29,8 +29,8 @@ CAPA = {
                         "subtechnique": "Registry Run Keys"}]},
             "matches": [[{"type": "no address"}, {}]]},
         "contain loop": {"meta": {"lib": True}, "matches": []},
-        "packed file": {"meta": {"namespace": "internal/limitation/file", "lib": False},
-                        "matches": []},
+        "(internal) packer file limitation": {
+            "meta": {"namespace": "internal/limitation/file", "lib": False}, "matches": []},
     }
 }  # fmt: skip
 FLOSS = {
@@ -115,7 +115,7 @@ def zipper(fichiers):
 def test_programme(analyser):
     etat, constats = analyser(programme(b"motdessai version 1.2.3.4 http://10.0.0.9/x ".ljust(512)))
     # capa a prévenu que son étude est incomplète : l'analyste doit le savoir.
-    assert etat["etat"] == "partielle" and "incomplète : packed file" in etat["message"]
+    assert etat["etat"] == "partielle" and "incomplète (programme compressé)" in etat["message"]
     (fiche,) = de(constats, "programme_examine")
     assert (fiche["genre"], fiche["architecture"]) == ("programme Windows", "x86, 64 bits")
     assert fiche["date_annoncee"] == "2020-09-13T12:26:40+00:00"
