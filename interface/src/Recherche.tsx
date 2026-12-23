@@ -112,7 +112,7 @@ export function Recherche({ affaire, preuves }: { affaire: string; preuves: Preu
         <button disabled={enCours}>{enCours ? "Lecture de la question…" : "Préparer la recherche"}</button>
       </form>
       <p className="aide" role="status">
-        {enCours ? "La première question peut prendre une à deux minutes." : avis}
+        {avis}
       </p>
       <div className="filtres">
         <label>

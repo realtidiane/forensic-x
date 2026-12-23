@@ -309,8 +309,8 @@ try {
     await fatou.getByLabel("Question").fill("Alertes « Kirbi » le 11 septembre 2020");
     await fatou.getByRole("button", { name: "Préparer la recherche" }).click();
     await fatou.getByText(/^Recherche préparée par des règles fixes/).waitFor();
-    assert.equal(await fatou.getByLabel("Texte").inputValue(), "Kirbi");
-    assert.equal(await fatou.getByLabel("Du").inputValue(), "11/09/2020 00:00");
+    assert.equal(await fatou.getByRole("searchbox", { name: "Texte" }).inputValue(), "Kirbi");
+    assert.equal(await fatou.getByLabel("Du", { exact: true }).inputValue(), "11/09/2020 00:00");
     assert.equal(await fatou.getByLabel("au", { exact: true }).inputValue(), "11/09/2020 23:59");
     const trouves = fatou.getByRole("region", { name: "Résultats de la recherche" });
     await trouves.getByText("Mimikatz Kirbi File Creation").first().waitFor();
