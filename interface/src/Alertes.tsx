@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { gravite as nommerGravite, instant } from "./Analyses";
-import { Erreur } from "./composants";
+import { BarreGravites, Erreur } from "./composants";
 import { appeler, type ResumeAlertes } from "./service";
 
 /** Ce que l'analyste a choisi de voir. `null` : pas de filtre. */
@@ -47,6 +47,9 @@ export function FiltresAlertes(props: {
   if (!resume) return <Erreur message={erreur} />;
   return (
     <>
+      <BarreGravites
+        gravites={Object.fromEntries(resume.gravites.map((g) => [g.gravite, g.nombre]))}
+      />
       <div className="filtres alertes">
         <div role="group" aria-label="Gravité" className="boutons">
           {resume.gravites.map((g) => (
@@ -110,6 +113,7 @@ export function ReglesAlertes(props: {
   if (erreur || !resume) return <Erreur message={erreur} />;
   if (resume.regles.length === 0) return <p className="vide">Aucun résultat.</p>;
   const total = resume.regles.reduce((somme, r) => somme + r.nombre, 0);
+  const maximum = Math.max(...resume.regles.map((r) => r.nombre));
   return (
     <>
       <p className="aide" role="status">
@@ -150,6 +154,7 @@ export function ReglesAlertes(props: {
                   >
                     Voir ({nombre(r.nombre)})
                   </button>
+                  <span className="volume" style={{ width: `${(r.nombre / maximum) * 8}rem` }} />
                 </td>
               </tr>
             ))}

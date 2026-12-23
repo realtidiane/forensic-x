@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, gravite, instant, Navigateur, nommerOutil, outils, Pages, Programme, RequeteWeb, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
+import { Bande } from "./Bande";
 import { Erreur } from "./composants";
 import { formaterAvance, lireInstant } from "./format";
 import { Citer } from "./Rapport";
@@ -62,8 +63,21 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
     };
   }, [affaire, filtres.recherche, filtres.outil, debut, fin, invalide, incident, page]);
 
+  const { recherche, outil } = filtres;
+  const demandes = Object.entries({ recherche, outil, debut, fin, incident: incident && "true" });
   return (
     <section aria-label="Chronologie de l'affaire">
+      {!invalide && (
+        <Bande
+          affaire={affaire}
+          filtres={Object.fromEntries(demandes.filter((d): d is [string, string] => !!d[1]))}
+          version={decalees.map((p) => p.avance_s).join()}
+          choisir={(debut, fin) => {
+            setFiltres({ ...filtres, debut, fin });
+            setPage(0);
+          }}
+        />
+      )}
       <div className="filtres dates">
         {(["debut", "fin"] as const).map((champ) => (
           <label key={champ}>
@@ -105,6 +119,18 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
           />{" "}
           Seulement l'incident : les liens confirmés
         </label>
+        {actifs && (
+          <button
+            className="discret"
+            onClick={() => {
+              setFiltres({ recherche: "", outil: "", debut: "", fin: "" });
+              setIncident(false);
+              setPage(0);
+            }}
+          >
+            Effacer les filtres
+          </button>
+        )}
       </div>
       <p id="format-date" className={invalide ? "erreur" : "aide"}>
         {inversees

@@ -101,3 +101,6 @@
 | 2026-12-23 | Un administrateur ne modifie pas son propre compte | Il ne peut ni s'ajouter un droit, ni fermer par erreur le dernier compte administrateur |
 | 2026-12-23 | La personne voit à sa connexion ce qu'un administrateur a fait à son compte ; responsables et auditeurs voient tout nouvel auditeur | Réinitialiser un compte ou créer un auditeur permet de lire des affaires. L'empêcher demanderait une seconde personne à chaque fois ; le rendre visible suffit pour une petite équipe |
 | 2026-12-23 | Les moteurs touchent un fichier toutes les deux secondes | Un moteur arrêté ne se voyait qu'au bout d'une minute, une fois une analyse demandée |
+| 2026-12-23 | Interface en deux thèmes, nuit par défaut et jour ; le mouvement ne signale que ce qui travaille ou vient de finir | odus veut une interface vivante et professionnelle ; une animation décorative fatigue et ralentit la machine |
+| 2026-12-23 | Une analyse en cours montre le temps écoulé, jamais un pourcentage | Les moteurs ne disent pas où ils en sont : un chiffre serait inventé |
+| 2026-12-23 | La bande de temps se resserre sur 98 % des constats et compte ceux qu'elle ne montre pas | Quelques dates fausses (1601, 2099) écraseraient tout le reste |

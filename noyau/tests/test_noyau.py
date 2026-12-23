@@ -276,6 +276,70 @@ def test_chronologie(client, suivi, analyse, repondre, analyses):
     assert vue["total"] == 3 and vue["constats"][0]["analyse_id"] == seconde
 
 
+def test_densite(client, suivi, analyse, repondre, registre):
+    def densite(**filtres):
+        r = client.get(
+            "/api/chronologie/densite",
+            params={"affaire": str(AFFAIRE), "tranches": 10} | filtres,
+        )
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    assert densite() == {"total": 0, "hors": 0, "debut": None, "fin": None, "sources": []}
+    grave = constat(type="alerte", gravite="high") | {"date": "2025-03-06T10:09:59+00:00"}
+    repondre(
+        *[constat() | {"date": f"2025-03-06T10:0{n % 10}:00+00:00"} for n in range(200)],
+        grave,
+        constat() | {"date": "1601-01-01T00:00:00+00:00"},
+        constat() | {"date": "9999-12-31T23:00:00+00:00"},
+        constat() | {"date": None},
+    )
+    suivi.avancer()
+    vue = densite()
+    # Les deux dates aberrantes sont comptées à part, jamais oubliées.
+    assert vue["total"] == 203 and vue["hors"] == 2 and vue["debut"].startswith("2025-03-06T09:59")
+    (source,) = vue["sources"]
+    assert source["outil"] == "volatility" and len(source["nombres"]) == 10
+    assert sum(source["nombres"]) == 201 and sum(source["graves"]) == 1
+    entiere = densite(tout=True)
+    assert entiere["hors"] == 0 and entiere["debut"].startswith("1601")
+    choisie = densite(debut="2025-03-06T10:00:00Z", fin="2025-03-06T10:05:00Z")
+    assert choisie["total"] == 100 and choisie["hors"] == 0
+    assert choisie["sources"][0]["nombres"][::2] == [20] * 5
+    seule = densite(recherche="high")
+    assert seule["total"] == 1 and sum(seule["sources"][0]["nombres"]) == 1
+    registre.avance = 3600
+    assert densite()["debut"].startswith("2025-03-06T08:59")
+    anonyme = client.get(
+        f"/api/chronologie/densite?affaire={AFFAIRE}", headers={"Authorization": "Bearer x"}
+    )
+    assert anonyme.status_code == 404
+
+
+def test_activite(client, suivi, analyses, analyse, repondre):
+    vue = client.get("/api/analyses/activite").json()
+    assert vue["affaires"][0]["en_cours"] == 1 and vue["recentes"][0]["id"] == analyse
+    alertes = [constat(type="alerte", gravite=g) for g in ("critical", "high", "high")]
+    repondre(constat(), *alertes)
+    suivi.avancer()
+    (a,) = client.get("/api/analyses/activite").json()["affaires"]
+    assert (a["analyses"], a["en_cours"], a["echouees"], a["constats"]) == (1, 0, 0, 4)
+    assert a["alertes"] == {"critical": 1, "high": 2}
+    # Refaite et ratée : la dernière demande compte seule.
+    corps = {"copie_id": str(COPIE), "outil": "volatility", "motif": "encore"}
+    seconde = client.post("/api/analyses", json=corps).json()["id"]
+    dossier = analyses / "volatility" / "resultats" / seconde
+    dossier.mkdir()
+    (dossier / "etat.json").write_text('{"etat": "echouee", "message": "Illisible"}')
+    suivi.avancer()
+    vue = client.get("/api/analyses/activite").json()
+    (a,) = vue["affaires"]
+    assert (a["analyses"], a["echouees"], a["alertes"]) == (1, 1, {})
+    assert [x["id"] for x in vue["recentes"]] == [seconde, analyse]
+    refus = client.get("/api/analyses/activite", headers={"Authorization": "Bearer x"})
+    assert refus.status_code == 404
+
+
 def test_chronologie_avec_une_horloge_decalee(client, suivi, analyse, repondre, registre):
     tard = constat(nom="fin") | {"date": "9999-12-31T23:00:00+00:00"}
     repondre(constat(nom="a") | {"date": "2025-03-06T10:00:00+00:00"}, tard)

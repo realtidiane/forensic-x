@@ -1,6 +1,6 @@
 import Keycloak from "keycloak-js";
 
-export type Role = "gardien" | "analyste" | "responsable" | "auditeur";
+export type Role = "gardien" | "analyste" | "responsable" | "auditeur" | "administrateur";
 
 export interface Moi {
   identifiant: string;
@@ -127,6 +127,33 @@ export interface Analyse {
   version: string;
   sha256_manifeste: string | null;
   constats: Partial<Record<TypeConstat, number>> | null;
+}
+
+/** L'état des analyses dans toutes les affaires de la personne. */
+export interface Activite {
+  affaires: {
+    affaire_id: string;
+    analyses: number;
+    en_cours: number;
+    echouees: number;
+    constats: number;
+    alertes: Record<string, number>;
+    derniere: string;
+  }[];
+  recentes: (Omit<Analyse, "copie_id" | "motif" | "version" | "sha256_manifeste"> & {
+    affaire_id: string;
+    gravites: Record<string, number> | null;
+  })[];
+}
+
+/** Nombre de constats par tranche égale de temps, entre `debut` et `fin`. */
+export interface Densite {
+  total: number;
+  /** Constats hors de la période rendue. */
+  hors: number;
+  debut: string | null;
+  fin: string | null;
+  sources: { outil: string; nombres: number[]; graves: number[] }[];
 }
 
 export interface Constat {
