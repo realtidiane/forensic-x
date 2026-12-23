@@ -138,10 +138,19 @@ def lire_capa(resultat: dict) -> list[dict]:
     return sorted(capacites, key=lambda c: (not c["techniques"], c["domaine"] or "~", c["nom"]))
 
 
+# Ce que capa sait mal étudier, d'après ses règles « internal/limitation ».
+LIMITES = {
+    "packer": "programme compressé", "installer": "programme d'installation",
+    "autoit": "script AutoIt", "autohotkey": "script AutoHotkey",
+    "visual basic": "programme Visual Basic", ".net single file": "programme .NET en un fichier",
+}  # fmt: skip
+
+
 def limites_de_capa(resultat: dict) -> list[str]:
     noms = [n for n, r in resultat["rules"].items()
             if (r["meta"].get("namespace") or "").startswith("internal/limitation")]  # fmt: skip
-    return [f"capa prévient que son étude est incomplète : {n}" for n in noms]
+    clairs = (next((v for k, v in LIMITES.items() if k in n.lower()), n) for n in noms)
+    return [f"capa prévient que son étude est incomplète ({x})" for x in clairs]
 
 
 def lire_floss(resultat: dict) -> list[dict]:

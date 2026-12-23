@@ -194,6 +194,11 @@ def test_code_compresse_ou_chiffre_signale():
     hasard = b"".join(uuid.uuid4().bytes for _ in range(512))
     assert entropie(hasard) > 7.2
     assert lire_pe(programme(hasard))["compresse"] == ".text"
+    # Une place pour du code, vide dans le fichier : il se décompresse au lancement.
+    vide = programme().replace(
+        struct.pack("<III", 512, 4096, 512), struct.pack("<III", 8192, 4096, 0)
+    )
+    assert lire_pe(vide)["compresse"] == ".text" and lire_pe(programme())["compresse"] is None
     assert lire_pe(programme(dll=True))["genre"] == "bibliothèque Windows"
 
 

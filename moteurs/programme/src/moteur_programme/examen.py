@@ -112,10 +112,12 @@ def lire_pe(contenu: bytes) -> dict:
     place = {n: pe.OPTIONAL_HEADER.DATA_DIRECTORY[i] for n, i in zip(dossiers, numeros, strict=True)
              if i < len(pe.OPTIONAL_HEADER.DATA_DIRECTORY)}  # fmt: skip
     present = {n: bool(d.VirtualAddress) for n, d in place.items()}
-    # Un programme compressé ou chiffré cache son contenu : son code ressemble à du hasard.
+    # Un programme compressé ou chiffré cache son contenu : son code ressemble à du hasard, ou sa
+    # place est vide dans le fichier et ne se remplit qu'au lancement.
     serrees = [
         _texte(s.Name) or "sans nom" for s in pe.sections
-        if s.Characteristics & 0x20000000 and entropie(s.get_data()) > 7.2
+        if s.Characteristics & 0x20000000
+        and (entropie(s.get_data()) > 7.2 or (not s.SizeOfRawData and s.Misc_VirtualSize >= 4096))
     ]  # fmt: skip
     try:
         date = datetime.fromtimestamp(pe.FILE_HEADER.TimeDateStamp, UTC).isoformat()

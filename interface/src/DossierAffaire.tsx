@@ -505,7 +505,7 @@ function FichePreuve(props: {
     ? /zip$/i.test(p.nom) && !p.origine_id
       ? ["hayabusa", "plaso", "web", "sleuthkit", "programme"]
       : ["hayabusa", "plaso"]
-    : /\.(exe|dll|sys|scr|com|msi|elf|so|ps1|bat|cmd|vbs|jse?|hta|do[ct][xm]?|xls[xmb]?|pp[ts][xm]?|rtf|pdf|lnk|jar|apk)$/i.test(p.nom)
+    : /\.(exe|dll|sys|scr|com|msi|elf|so|ps1|bat|cmd|sh|py|pl|php\d?|phtml|aspx?|jspx?|vbs|jse?|hta|do[ct][xm]?|xls[xmb]?|pp[ts][xm]?|rtf|pdf|lnk|jar|apk)$/i.test(p.nom)
       ? ["programme"]
     : // « access.log », « access_log », « access.log.2.gz »…
       /([._]log([._-][\w.-]+)?|\.(txt|gz|tgz|tar))$/i.test(p.nom)
