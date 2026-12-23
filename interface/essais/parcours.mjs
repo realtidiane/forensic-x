@@ -509,7 +509,8 @@ try {
     await photo(fatou, "horloge-chronologie", false);
     await fatou.getByRole("tab", { name: "Journal" }).click();
     await fatou.getByText("Horloge en avance de 1 h, auparavant à l'heure").waitFor();
-    await fatou.getByText("Extraite de poste-windows.dd").waitFor();
+    // Les journaux web, puis les journaux Windows.
+    await fatou.getByText("Extraite de poste-windows.dd").nth(1).waitFor();
     for (const avis of JOURNAUX ? ["Lien confirmé", "Lien rejeté"] : [])
       await fatou.getByRole("listitem").filter({ hasText: avis }).getByText("PC01").waitFor();
   }
@@ -531,7 +532,7 @@ try {
     await fatou.getByText("Extraction demandée.").waitFor();
     if (await retour.count()) await retour.click();
     await resultats("poste-windows.dd", "Extraction d'un fichier").click({ timeout: 900_000 });
-    await fatou.getByText(createHash("sha256").update("MZ programme fictif").digest("hex")).waitFor();
+    await fatou.getByText(createHash("sha256").update("MZ programme fictif").digest("hex")).first().waitFor();
     await photo(fatou, "fichier-extrait", false);
     await fatou.getByRole("button", { name: "Examiner ce fichier" }).click();
     await motif(fatou, "Déposer et analyser", "Programme lancé trois fois");
@@ -564,10 +565,10 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
     await fatou.getByText("Règles YARA reconnues : 1").first().waitFor();
     await photo(fatou, "programme-fiche", false);
     await fatou.getByRole("button", { name: "Règles reconnues (1)" }).click();
-    await fatou.getByText("Get_Windows_Proxy_Configuration").waitFor();
+    await fatou.getByText("Get_Windows_Proxy_Configuration").first().waitFor();
     await photo(fatou, "programme-regles", false);
     await fatou.getByRole("button", { name: /^Textes utiles/ }).click();
-    await fatou.getByText("http://203.0.113.77/outil.exe").waitFor();
+    await fatou.getByText("http://203.0.113.77/outil.exe").first().waitFor();
     etape("programme examiné");
   }
 
