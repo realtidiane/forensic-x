@@ -113,10 +113,10 @@ export function FriseDesOperations(props: { vue: Operations; references: Map<str
           {jours.map((j) => (
             <span
               key={j.getTime()}
-              className={place(j.getTime()) > 70 ? "tard" : undefined}
+              className={place(j.getTime()) > 45 ? "tard" : undefined}
               style={{ left: `${place(j.getTime())}%` }}
             >
-              {place(j.getTime()) < 88 && nommerJour.format(j)}
+              {place(j.getTime()) < 72 && nommerJour.format(j)}
             </span>
           ))}
           <span className="maintenant">maintenant</span>

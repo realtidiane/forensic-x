@@ -217,7 +217,7 @@ try {
   await fatou.getByText("Copie de travail détruite.").waitFor();
 
   await ecran(fatou, "Journal");
-  await fatou.getByText("Copie détruite").waitFor();
+  await fatou.locator(".chaine:not(.courte)").getByText("Copie détruite").waitFor();
   const actions = await fatou.locator(".chaine:not(.courte) strong").allTextContents();
   for (const attendue of ["Affaire ouverte", "Incident : empreinte différente", "Preuve déposée",
     "Original vérifié", "Copie créée", "Analyse demandée", "Analyse finie", "Copie détruite"])
@@ -311,7 +311,8 @@ try {
     const archive = readFileSync(await (await attente).path());
     etape("affaire exportée");
     await ecran(fatou, "Journal");
-    await fatou.getByText("Affaire exportée").waitFor();
+    // La Synthèse montre aussi ce geste, sans l'empreinte : attendre la chaîne du Journal.
+    await fatou.locator(".chaine:not(.courte)").getByText("Affaire exportée").waitFor();
     // Le journal affiche l'empreinte par groupes de caractères.
     const empreinte = createHash("sha256").update(archive).digest("hex");
     const journal = await fatou.getByRole("article").innerText();
