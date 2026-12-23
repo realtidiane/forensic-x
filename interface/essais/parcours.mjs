@@ -524,7 +524,7 @@ try {
     if (await retour.count()) await retour.click();
     await resultats("poste-windows.dd", "The Sleuth Kit").click();
     await fatou.getByRole("button", { name: /^Fichiers du disque/ }).click();
-    await fatou.getByLabel("Chercher").fill("Awa/copie.exe");
+    await fatou.getByRole("searchbox").fill("Awa/copie.exe");
     await fatou.getByRole("button", { name: "Extraire /Users/Awa/copie.exe" }).click();
     await photo(fatou, "fichier-extraction", false);
     await motif(fatou, "Extraire le fichier", "Programme lancé trois fois");
