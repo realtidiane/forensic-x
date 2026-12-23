@@ -1,6 +1,9 @@
 """Mesure un modèle local sur un rôle étroit : changer une question en recherche.
 
-    python3 mesurer_questions.py MODELE questions.json sortie.json [reglage|mesure]
+    python3 mesurer_questions.py MODELE questions.json sortie.json [PARTIE [regles]]
+
+Avec « regles », recherche.py lit les dates et les textes exacts ; le modèle ne choisit que le type
+et, au besoin, un nom propre. PARTIE : reglage, mesure ou mesure_2 (voir questions.json).
 
 Le modèle ne reçoit que la question de l'analyste, jamais une preuve. Il ne rend que des filtres :
 une erreur montre de mauvais résultats, elle n'affirme rien."""
@@ -10,6 +13,7 @@ import sys
 import time
 
 from mesurer import demander
+from recherche import dates, mots
 
 TYPES = {
     "alerte": "alertes des règles de détection",
@@ -69,6 +73,34 @@ FORMAT = {
 }  # fmt: skip
 
 
+CONSIGNE_REGLES = """Un enquêteur cherche dans une base de résultats. Tu choisis où chercher. Tu ne \
+réponds pas à la question.
+
+- « types » : le ou les types de résultats qui montrent la réponse, le plus précis d'abord. Souvent \
+un seul. Liste vide si la question demande tout, toutes les traces, si une chose apparaît quelque \
+part, ou parle d'une personne ou d'une adresse sans dire quel type de résultat.
+- « nom » : le nom propre d'un logiciel, d'une attaque ou d'un compte écrit dans la question, sinon "".
+
+Exemples :
+- « Montre-moi ce qui concerne 203.0.113.24 » : types [], nom ""
+- « Est-ce que rapport.pdf apparaît quelque part ? » : types [], nom ""
+- « Tout ce qui s'est passé hier » : types [], nom ""
+- « Quels sites a-t-il visités ? » : types ["visite_web"], nom ""
+- « Qui est venu sur notre serveur web ? » : types ["visiteur_web"], nom ""
+- « Alertes Emotet » : types ["alerte"], nom "Emotet"
+
+Types :
+""" + "\n".join(f"- {k} : {v}" for k, v in TYPES.items())
+FORMAT_REGLES = {
+    "type": "object",
+    "properties": {
+        "types": {"type": "array", "maxItems": 2, "items": {"enum": list(TYPES)}},
+        "nom": {"type": "string", "maxLength": 60},
+    },
+    "required": ["types", "nom"],
+}  # fmt: skip
+
+
 def juste(attendu: dict, rendu: dict) -> bool:
     """Un type juste suffit s'il est attendu ; un type étranger à la question est une faute."""
     types = set(rendu["types"])
@@ -82,19 +114,24 @@ def juste(attendu: dict, rendu: dict) -> bool:
 if __name__ == "__main__":
     modele, jeu, sortie = sys.argv[1:4]
     partie = sys.argv[4] if len(sys.argv) > 4 else "mesure"
+    regles = sys.argv[5:] == ["regles"]
     with open(jeu, encoding="utf-8") as f:
         questions = json.load(f)[partie]
     resultats = []
     for q in questions:
         debut = time.time()
         r = demander({
-            "model": modele, "stream": False, "think": False, "format": FORMAT,
+            "model": modele, "stream": False, "think": False, "format": FORMAT_REGLES if regles else FORMAT,
             "options": {"temperature": 0, "num_ctx": 4096, "num_predict": 200, "num_thread": 4},
-            "messages": [{"role": "system", "content": CONSIGNE},
+            "messages": [{"role": "system", "content": CONSIGNE_REGLES if regles else CONSIGNE},
                          {"role": "user", "content": q["question"]}],
         })  # fmt: skip
         try:
             rendu = json.loads(r["message"]["content"])
+            if regles:
+                du, au, reste = dates(q["question"])
+                rendu = {"types": rendu["types"], "mots": mots(reste, rendu["nom"]), "du": du,
+                         "au": au}  # fmt: skip
             bon = juste(q, rendu)
         except (ValueError, KeyError):
             rendu, bon = r["message"]["content"][:300], False
