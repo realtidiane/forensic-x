@@ -1,4 +1,15 @@
-import { type InputHTMLAttributes, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Check, CircleAlert, CircleSlash, Clock, type LucideIcon, TriangleAlert, X } from "lucide-react";
+import {
+  type InputHTMLAttributes,
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { formaterAttente } from "./format";
+import type { Analyse } from "./service";
 
 export function valeurs(formulaire: HTMLFormElement): Record<string, string> {
   return Object.fromEntries(
@@ -103,5 +114,169 @@ export function DialogueMotif({ demande, fermer }: { demande: DemandeMotif; ferm
         </div>
       </form>
     </dialog>
+  );
+}
+
+/** Une icône accompagne toujours un texte : elle est ignorée des lecteurs d'écran. */
+export function Icone({ de: Dessin }: { de: LucideIcon }) {
+  return <Dessin className="icone" aria-hidden="true" strokeWidth={2} />;
+}
+
+/** Panneau titré, l'unité de composition des tableaux de bord. */
+export function Carte(props: { titre: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="carte" aria-label={props.titre}>
+      <header>
+        <h2>{props.titre}</h2>
+        {props.action}
+      </header>
+      {props.children}
+    </section>
+  );
+}
+
+/** Un chiffre d'un tableau de bord, à placer dans un élément « tuiles ». `vers` : l'écran où agir. */
+export function Tuile(props: {
+  libelle: string;
+  valeur: number | string;
+  detail?: string;
+  ton?: "incident" | "vif";
+  vers?: string;
+}) {
+  const contenu = (
+    <>
+      <strong>{typeof props.valeur === "number" ? props.valeur.toLocaleString("fr") : props.valeur}</strong>
+      <span>{props.libelle}</span>
+      {props.detail && <small>{props.detail}</small>}
+    </>
+  );
+  const classe = `tuile ${props.ton ?? ""}`;
+  return props.vers ? (
+    <a className={classe} href={props.vers}>
+      {contenu}
+    </a>
+  ) : (
+    <div className={classe}>{contenu}</div>
+  );
+}
+
+export type Ton = "vif" | "succes" | "incident" | "attention" | "calme";
+
+/** Un état : une icône et un mot. Sans icône, un point qui bat : quelque chose est en cours. */
+export function Pastille({ ton, icone, children }: { ton: Ton; icone?: LucideIcon; children: ReactNode }) {
+  return (
+    <span className={`pastille ${ton}`}>
+      {icone ? <Icone de={icone} /> : <span className="point" aria-hidden="true" />}
+      <span>{children}</span>
+    </span>
+  );
+}
+
+const etats: Record<Analyse["etat"], [string, Ton, LucideIcon?]> = {
+  en_attente: ["En attente", "calme", Clock],
+  en_cours: ["En cours", "vif"],
+  terminee: ["Terminée", "succes", Check],
+  partielle: ["Incomplète", "attention", TriangleAlert],
+  echouee: ["Échec", "incident", CircleAlert],
+  annulee: ["Annulée", "calme", CircleSlash],
+};
+export const nommerEtat = (code: string) => (etats[code as Analyse["etat"]]?.[0] ?? code).toLowerCase();
+
+export function EtatAnalyse({ analyse: a }: { analyse: Pick<Analyse, "etat" | "annulee_le" | "finie_le"> }) {
+  if (a.annulee_le && !a.finie_le) return <Pastille ton="vif">Arrêt en cours</Pastille>;
+  const [nom, ton, icone] = etats[a.etat];
+  return (
+    <Pastille ton={ton} icone={icone}>
+      {nom}
+    </Pastille>
+  );
+}
+
+/** Le temps écoulé depuis un instant, qui avance à l'écran. */
+export function Depuis({ instant }: { instant: string }) {
+  const [, battre] = useState(0);
+  useEffect(() => {
+    const minuterie = setInterval(() => battre((n) => n + 1), 1000);
+    return () => clearInterval(minuterie);
+  }, []);
+  return <>{formaterAttente((Date.now() - Date.parse(instant)) / 1000)}</>;
+}
+
+const nomsGravites = [
+  ["critical", "Critique", "critiques"],
+  ["high", "Élevée", "élevées"],
+  ["medium", "Moyenne", "moyennes"],
+  ["low", "Faible", "faibles"],
+] as const;
+export type Gravites = Partial<Record<string, number>>;
+export const compterGraves = (g: Gravites | null | undefined) => (g?.critical ?? 0) + (g?.high ?? 0);
+
+/** La part de chaque gravité. `legende` écrit les nombres, sinon ils sont dits au survol. */
+export function BarreGravites({ gravites, legende }: { gravites: Gravites; legende?: boolean }) {
+  const vues = nomsGravites.filter(([code]) => gravites[code]);
+  if (vues.length === 0) return null;
+  const resume = vues.map(([code, , pluriel]) => `${gravites[code]?.toLocaleString("fr")} ${pluriel}`).join(", ");
+  return (
+    <>
+      <div className="parts" role="img" aria-label={`Alertes : ${resume}`} title={resume}>
+        {vues.map(([code]) => (
+          <span key={code} className={code} style={{ flexGrow: gravites[code] }} />
+        ))}
+      </div>
+      {legende && (
+        <ul className="legende">
+          {vues.map(([code, nom]) => (
+            <li key={code}>
+              <i className={code} />
+              {nom} <strong>{gravites[code]?.toLocaleString("fr")}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+interface Annonce {
+  id: number;
+  ton: "succes" | "incident";
+  texte: ReactNode;
+}
+let annonces: Annonce[] = [];
+let suivante = 0;
+const ecoutes = new Set<() => void>();
+const publier = (suite: Annonce[]) => {
+  annonces = suite;
+  ecoutes.forEach((f) => f());
+};
+const retirerAnnonce = (id: number) => publier(annonces.filter((a) => a.id !== id));
+
+/** Un message passager en bas de l'écran. Un incident reste jusqu'à ce qu'on le ferme. */
+export function annoncer(ton: Annonce["ton"], texte: ReactNode) {
+  const id = suivante++;
+  publier([...annonces.slice(-3), { id, ton, texte }]);
+  if (ton === "succes") setTimeout(() => retirerAnnonce(id), 12_000);
+}
+
+export function Annonces() {
+  const vues = useSyncExternalStore(
+    (f) => {
+      ecoutes.add(f);
+      return () => ecoutes.delete(f);
+    },
+    () => annonces,
+  );
+  return (
+    <div className="annonces" aria-live="polite">
+      {vues.map((a) => (
+        <div key={a.id} className={`annonce ${a.ton}`}>
+          <Icone de={a.ton === "succes" ? Check : CircleAlert} />
+          <div>{a.texte}</div>
+          <button className="nu" aria-label="Fermer ce message" onClick={() => retirerAnnonce(a.id)}>
+            <Icone de={X} />
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }

@@ -5,7 +5,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Application } from "./Application";
 import { appeler, keycloak, type Moi } from "./service";
+import { appliquerTheme } from "./theme";
 
+appliquerTheme();
 const racine = createRoot(document.getElementById("racine")!);
 
 function Arret({ message }: { message: string }) {

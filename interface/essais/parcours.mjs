@@ -105,6 +105,13 @@ async function motif(page, bouton, texte) {
   await page.getByRole("dialog").getByRole("button", { name: bouton }).click();
 }
 
+/** L'onglet Preuves de l'affaire d'essai, depuis le menu si elle n'est pas déjà ouverte. */
+async function preuves(page, menu = false) {
+  if (menu)
+    await page.getByRole("navigation", { name: "Affaires" }).getByRole("link", { name: reference }).click();
+  await page.getByRole("tab", { name: "Preuves" }).click();
+}
+
 try {
   const [{ page: awa }, { page: moussa }, { page: fatou, secret }] = await Promise.all(
     ["awa", "moussa", "fatou"].map(connecter),
@@ -125,7 +132,7 @@ try {
   await photo(awa, "acces");
 
   await moussa.reload();
-  await moussa.getByRole("link", { name: reference }).click();
+  await preuves(moussa, true);
   await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
   const remplir = async (sha256, source = fichier) => {
     await moussa.getByLabel("Fichier", { exact: true }).setInputFiles(source);
@@ -155,7 +162,7 @@ try {
   etape("original vérifié");
 
   await fatou.reload();
-  await fatou.getByRole("link", { name: reference }).click();
+  await preuves(fatou, true);
   assert.equal(await fatou.getByRole("button", { name: "Déposer une preuve" }).count(), 0);
   await fatou.getByRole("button", { name: "Créer une copie de travail" }).click();
   await motif(fatou, "Créer la copie", "Analyse de la mémoire");
@@ -215,6 +222,7 @@ try {
     await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
     await fatou.setViewportSize({ width: 1280, height: 900 });
     await fatou.reload();
+    await preuves(fatou);
     const preuve = fatou.getByRole("region", { name: "journaux.zip" });
     await preuve.getByRole("button", { name: "Créer une copie de travail" }).click();
     await motif(fatou, "Créer la copie", "Analyse des journaux");
@@ -262,6 +270,14 @@ try {
     await dates.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 600_000 });
     etape("événements datés");
     await fatou.getByRole("button", { name: "Événements (60433)" }).waitFor();
+    await fatou.getByRole("tab", { name: "Synthèse" }).click();
+    await fatou.getByRole("img", { name: /^Répartition de/ }).waitFor();
+    await photo(fatou, "synthese", false);
+    await fatou.getByRole("link", { name: "Tableau de bord" }).click();
+    const etat = fatou.getByRole("region", { name: "État des affaires" });
+    await etat.getByRole("img", { name: /^Alertes :/ }).waitFor();
+    await photo(fatou, "tableau-de-bord", false);
+    await etat.getByRole("link", { name: reference }).click();
     await fatou.getByRole("tab", { name: "Chronologie" }).click();
     await fatou.getByLabel("Du").fill("11/09/2020 12:10");
     await fatou.getByLabel("au", { exact: true }).fill("11/09/2020 12:10");
@@ -287,7 +303,7 @@ try {
 
   if (RESEAU) {
     if (JOURNAUX) {
-      await moussa.getByRole("link", { name: reference }).click();
+      await preuves(moussa, true);
     }
     await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
     await remplir("", RESEAU);
@@ -295,6 +311,7 @@ try {
     await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
     await fatou.setViewportSize({ width: 1280, height: 900 });
     await fatou.reload();
+    await preuves(fatou);
     const preuve = fatou.getByRole("region", { name: "cooper-grill-dvwa.pcapng" });
     await preuve.getByRole("button", { name: "Créer une copie de travail" }).click();
     await motif(fatou, "Créer la copie", "Analyse du réseau");
@@ -332,13 +349,14 @@ try {
   }
 
   if (DISQUE) {
-    if (JOURNAUX || RESEAU) await moussa.getByRole("link", { name: reference }).click();
+    if (JOURNAUX || RESEAU) await preuves(moussa, true);
     await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
     await remplir("", DISQUE);
     await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
     await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
     await fatou.setViewportSize({ width: 1280, height: 900 });
     await fatou.reload();
+    await preuves(fatou);
     const preuve = fatou.getByRole("region", { name: "7-ntfs-undel.dd" });
     await preuve.getByRole("button", { name: "Créer une copie de travail" }).click();
     await motif(fatou, "Créer la copie", "Fichiers effacés");
@@ -366,13 +384,14 @@ try {
   }
 
   if (POSTE) {
-    if (JOURNAUX || RESEAU || DISQUE) await moussa.getByRole("link", { name: reference }).click();
+    if (JOURNAUX || RESEAU || DISQUE) await preuves(moussa, true);
     await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
     await remplir("", POSTE);
     await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
     await moussa.getByText("Preuve déposée, relue et inscrite au journal.").waitFor();
     await fatou.setViewportSize({ width: 1280, height: 900 });
     await fatou.reload();
+    await preuves(fatou);
     const disque = fatou.getByRole("region", { name: "poste-windows.dd" });
     await disque.getByRole("button", { name: "Créer une copie de travail" }).click();
     await motif(fatou, "Créer la copie", "Journaux du poste");
@@ -553,6 +572,7 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
     await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
     await moussa.getByRole("region", { name: "reglages.ps1" }).waitFor();
     await fatou.reload();
+    await preuves(fatou);
     const suspect = fatou.getByRole("region", { name: "reglages.ps1" });
     await suspect.getByRole("button", { name: "Créer une copie de travail" }).click();
     await motif(fatou, "Créer la copie", "Script suspect");
