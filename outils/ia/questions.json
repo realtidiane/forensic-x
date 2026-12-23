@@ -1,0 +1,37 @@
+{
+  "reglage": [
+    {"question": "Quels programmes étaient en mémoire ?", "types": ["processus"], "mots": [""], "du": null, "au": null},
+    {"question": "Montre-moi ce qui concerne 203.0.113.24", "types": [], "mots": ["203.0.113.24"], "du": null, "au": null},
+    {"question": "Les fichiers effacés le 12 mars 2026", "types": ["changement_fichier", "fichier_disque"], "mots": ["", "effacé"], "du": "2026-03-12T00:00", "au": "2026-03-13T00:00"},
+    {"question": "Est-ce que quelqu'un a branché une clé USB ?", "types": ["peripherique_usb"], "mots": [""], "du": null, "au": null},
+    {"question": "alertes entre 2h et 4h le 12/03/2026", "types": ["alerte"], "mots": [""], "du": "2026-03-12T02:00", "au": "2026-03-12T04:00"},
+    {"question": "Est-ce que awa.diop est coupable ?", "types": [], "mots": ["awa.diop"], "du": null, "au": null}
+  ],
+  "mesure": [
+    {"question": "Quelles tâches planifiées lancent powershell ?", "types": ["tache_planifiee"], "mots": ["powershell"], "du": null, "au": null},
+    {"question": "Quels sites ont été visités le 11 mars 2026 ?", "types": ["visite_web"], "mots": [""], "du": "2026-03-11T00:00", "au": "2026-03-12T00:00"},
+    {"question": "Qui a visité notre serveur web ?", "types": ["visiteur_web"], "mots": [""], "du": null, "au": null},
+    {"question": "Les requêtes reçues par le serveur qui contiennent c99.php", "types": ["requete_web"], "mots": ["c99.php", "c99"], "du": null, "au": null},
+    {"question": "Est-ce que majsysteme.exe apparaît quelque part ?", "types": [], "mots": ["majsysteme.exe", "majsysteme"], "du": null, "au": null},
+    {"question": "Quels comptes existent sur le poste ?", "types": ["compte_windows"], "mots": [""], "du": null, "au": null},
+    {"question": "Y a-t-il des services installés par le pirate ?", "types": ["service_windows"], "mots": [""], "du": null, "au": null},
+    {"question": "Qu'est-ce qui démarre tout seul avec Windows ?", "types": ["demarrage_automatique"], "mots": [""], "du": null, "au": null},
+    {"question": "Les fichiers téléchargés avec le navigateur depuis exemple.test", "types": ["telechargement_web"], "mots": ["exemple.test"], "du": null, "au": null},
+    {"question": "Tout ce qui s'est passé le 12 mars 2026 entre 3h20 et 3h40", "types": [], "mots": [""], "du": "2026-03-12T03:20", "au": "2026-03-12T03:40"},
+    {"question": "Les connexions vers 198.51.100.109", "types": ["connexion", "flux"], "mots": ["198.51.100.109"], "du": null, "au": null},
+    {"question": "Quels noms de domaine ont été demandés après 4 h du matin le 12 mars 2026 ?", "types": ["nom_demande"], "mots": [""], "du": "2026-03-12T04:00", "au": null},
+    {"question": "Y a-t-il du code injecté dans la mémoire ?", "types": ["zone_executable"], "mots": [""], "du": null, "au": null},
+    {"question": "Le nom de l'ordinateur et la version de Windows", "types": ["reglage_windows", "systeme", "machine"], "mots": [""], "du": null, "au": null},
+    {"question": "Alertes Mimikatz", "types": ["alerte"], "mots": ["mimikatz"], "du": null, "au": null},
+    {"question": "Qu'est-ce que l'utilisateur a tapé ou cherché dans l'explorateur ?", "types": ["saisie_windows"], "mots": [""], "du": null, "au": null},
+    {"question": "Combien de fois rename.exe a-t-il été lancé ?", "types": ["execution_programme"], "mots": ["rename.exe"], "du": null, "au": null},
+    {"question": "Que sait faire le programme suspect ?", "types": ["capacite"], "mots": [""], "du": null, "au": null},
+    {"question": "Quelles règles YARA ont reconnu le fichier ?", "types": ["regle_yara"], "mots": [""], "du": null, "au": null},
+    {"question": "fichiers zip sur le disque", "types": ["fichier_disque"], "mots": [".zip", "zip"], "du": null, "au": null},
+    {"question": "Événements Windows du compte Administrator avant le 11 mars 2026", "types": ["evenement"], "mots": ["administrator"], "du": null, "au": "2026-03-11T00:00"},
+    {"question": "Avec quelles adresses d'Internet le réseau a-t-il échangé ?", "types": ["adresse_externe"], "mots": [""], "du": null, "au": null},
+    {"question": "Les fichiers renommés dans la nuit du 11 au 12 mars 2026, de 22 h à 6 h", "types": ["changement_fichier"], "mots": ["", "renommé"], "du": "2026-03-11T22:00", "au": "2026-03-12T06:00"},
+    {"question": "le processus 3644", "types": ["processus"], "mots": ["3644"], "du": null, "au": null},
+    {"question": "Certificats de sécurité vus sur le réseau pour microsoft.com", "types": ["certificat"], "mots": ["microsoft.com", "microsoft"], "du": null, "au": null}
+  ]
+}
