@@ -18,7 +18,7 @@
 .jauge.pleine > span { background: var(--critique); }
 .surveiller li { display: flex; align-items: start; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--trait); }
 .surveiller li:first-child { border-top: 0; }
-.surveiller .icone { margin-top: 0.2rem; color: var(--incident); }
+.surveiller li .icone { margin-top: 0.2rem; color: var(--incident); }
 .surveiller .attention .icone { color: var(--attention); }
 .panneau.surveiller { margin-top: 1rem; }
 .choix-roles { display: grid; gap: 0.1rem; margin: 0.9rem 0; }
@@ -34,7 +34,8 @@
 .avis-compte { display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: 1rem; padding: 0.8rem 1rem; border: 1px solid var(--preuve); border-radius: var(--rayon-panneau); background: var(--papier); }
 .avis-compte li { margin-top: 0.4rem; }
 tr.inactif td { color: var(--encre-douce); }
-.defilement.serre :is(th, td):not(:first-child) { padding-left: 0.5rem; padding-right: 0.5rem; }
+.defilement.serre :is(th, td):not(:first-child) { padding-left: 0.5rem; }
+.defilement.serre :is(th, td):not(:first-child, :last-child) { padding-right: 0.5rem; }
 @media (max-width: 800px) {
   .fiche { grid-template-columns: minmax(0, 1fr); }
   .fiche .systeme > div { grid-template-columns: 1fr; }

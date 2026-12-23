@@ -1,7 +1,7 @@
 import {
   ArrowLeft, Ban, Check, CircleAlert, KeyRound, LockOpen, LogOut, RotateCcw, UserPlus,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { annoncer, Panneau, Champ, Depuis, Erreur, Icone, Pastille, valeurs } from "../composants";
 import { formaterDate } from "../format";
 import { appeler } from "../service";
@@ -56,8 +56,8 @@ export function Comptes() {
             <thead>
               <tr>
                 <th scope="col">Personne</th>
-                <th scope="col">Rôles</th>
                 <th scope="col">État</th>
+                <th scope="col">Rôles</th>
                 <th scope="col" className="nombre">Affaires ouvertes</th>
                 <th scope="col">Dernière connexion</th>
               </tr>
@@ -69,8 +69,8 @@ export function Comptes() {
                     <a href={`#comptes/${c.sujet}`}>{nommer(c)}</a>
                     <small>{c.identifiant}, {c.courriel}</small>
                   </td>
-                  <td>{c.roles.join(", ") || <span className="gravite">aucun</span>}</td>
                   <td><EtatCompte actif={c.actif} /></td>
+                  <td>{c.roles.join(", ") || <span className="gravite">aucun</span>}</td>
                   <td className="nombre">{c.roles.includes("administrateur") ? "sans objet" : (c.affaires ?? "?")}</td>
                   <td>{c.derniere_connexion ? formaterDate(c.derniere_connexion) : "Aucune récente"}</td>
                 </tr>
@@ -86,6 +86,12 @@ export function Comptes() {
 
 /** Administrateur ne se cumule pas : le cocher décoche le reste, et inversement. */
 function ChoixRoles({ roles, changer }: { roles: NomRole[]; changer: (r: NomRole[]) => void }) {
+  const [retires, setRetires] = useState<NomRole[]>([]);
+  function basculer(role: NomRole, coche: boolean) {
+    const exclus = !coche ? [] : roles.filter((x) => (role === "administrateur") !== (x === "administrateur"));
+    setRetires(exclus);
+    changer(coche ? [...roles.filter((x) => !exclus.includes(x)), role] : roles.filter((x) => x !== role));
+  }
   return (
     <fieldset className="choix-roles">
       <legend>Rôles</legend>
@@ -94,13 +100,7 @@ function ChoixRoles({ roles, changer }: { roles: NomRole[]; changer: (r: NomRole
           <input
             type="checkbox"
             checked={roles.includes(r)}
-            onChange={(e) =>
-              changer(
-                !e.target.checked ? roles.filter((x) => x !== r)
-                : r === "administrateur" ? [r]
-                : [...roles.filter((x) => x !== "administrateur"), r],
-              )
-            }
+            onChange={(e) => basculer(r, e.target.checked)}
           />
           <span>
             {r}
@@ -108,6 +108,10 @@ function ChoixRoles({ roles, changer }: { roles: NomRole[]; changer: (r: NomRole
           </span>
         </label>
       ))}
+      <p className="aide" role="status">
+        {retires.length > 0 &&
+          `${retires.length > 1 ? "Rôles décochés" : "Rôle décoché"} : ${retires.join(", ")}. Le rôle administrateur ne se cumule avec aucun autre.`}
+      </p>
     </fieldset>
   );
 }
@@ -180,8 +184,16 @@ export function NouveauCompte() {
   );
 }
 
-export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
+export function FicheCompte({ sujet, moi, annoncerNom }: {
+  sujet: string;
+  moi: string;
+  annoncerNom: (personne: { sujet: string; nom: string }) => void;
+}) {
   const { donnees: c, erreur, charger } = useLecture<CompteDetail>(`/administration/comptes/${sujet}`);
+  const nom = c && nommer(c);
+  useEffect(() => {
+    if (nom) annoncerNom({ sujet, nom });
+  }, [sujet, nom, annoncerNom]);
   const [version, setVersion] = useState(0);
   const relire = async () => {
     await charger();

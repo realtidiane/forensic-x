@@ -65,6 +65,8 @@ export function Liens(props: {
   affaire: string;
   preuves: Preuve[];
   version: unknown;
+  /** Combien de preuves ont des résultats à comparer. */
+  analysees: number;
   donner?: (lien: Lien, decision: Decision) => void;
 }) {
   const { affaire, preuves, version } = props;
@@ -167,7 +169,9 @@ export function Liens(props: {
         <p className="vide">
           {vue.communs > 0
             ? "Aucun lien avec ces filtres."
-            : "Aucun élément commun. Il faut au moins deux preuves analysées dans l'affaire."}
+            : props.analysees > 1
+              ? `Aucun élément commun entre les ${nombre(props.analysees)} preuves analysées.`
+              : "Il faut au moins deux preuves analysées dans l'affaire pour chercher des éléments communs."}
         </p>
       )}
       {vue && vue.liens.length > 0 && (
@@ -242,7 +246,7 @@ function FicheLien(props: {
           </ul>
         </div>
       </div>
-      <div className="defilement">
+      <div className="defilement" tabIndex={0} role="region" aria-label={`Preuves du lien ${lien.valeur}`}>
         <table>
           <thead>
             <tr>

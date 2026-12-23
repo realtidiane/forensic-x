@@ -103,7 +103,11 @@ export function Accueil(props: {
         <Tuile
           libelle="Alertes graves"
           valeur={compterGraves(gravites)}
-          detail={`${nombre(critiques)} ${critiques > 1 ? "critiques" : "critique"}, ${nombre(gravites.high ?? 0)} élevées`}
+          detail={
+            total((a) => a.cherchees)
+              ? `${nombre(critiques)} ${critiques > 1 ? "critiques" : "critique"}, ${nombre(gravites.high ?? 0)} élevées`
+              : "pas encore cherchées"
+          }
         />
         <Tuile
           libelle={nombrePreuves > 1 ? "Preuves au coffre" : "Preuve au coffre"}

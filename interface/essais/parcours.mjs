@@ -459,7 +459,9 @@ try {
     await photo(fatou, "web-requetes", false);
     await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
     etape("journal web du disque analysé");
-    await ligne("poste-windows.dd", "The Sleuth Kit").click();
+    // Les journaux Windows sortis du disque attendent encore : la Synthèse y mène.
+    await ecran(fatou, "Synthèse");
+    await fatou.getByRole("link", { name: "Analyser 2 journaux Windows sortis de poste-windows.dd" }).click();
     await fatou.getByRole("button", { name: "Analyser les journaux Windows" }).click();
     await motif(fatou, "Déposer et analyser", "Connexions au poste");
     await fatou.getByText("Leurs deux analyses sont demandées.").waitFor();
@@ -580,6 +582,10 @@ try {
     await retour.click();
     await resultats("fichier-poste-windows.zip", "Examen de programme").click({ timeout: 900_000 });
     await fatou.getByText("copie.exe").first().waitFor();
+    // L'extraction est plus récente, mais l'écran ouvre la liste des fichiers du disque.
+    await ecran(fatou, "Disque");
+    await fatou.getByRole("button", { name: /^Fichiers du disque/ }).waitFor();
+    await photo(fatou, "disque-apres-extraction", false);
     etape("fichier extrait du disque et examiné");
   }
 
@@ -636,12 +642,16 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   await chef.getByLabel("Prénom").fill("Ibrahima");
   await chef.getByLabel("Nom", { exact: true }).fill("Diallo");
   await chef.getByLabel("Courriel").fill("ibra@exemple.test");
+  // Le rôle administrateur exclut les autres, et l'écran le dit au moment du clic.
+  await chef.getByRole("checkbox", { name: /^administrateur/ }).check();
   await chef.getByRole("checkbox", { name: /^auditeur/ }).check();
+  await chef.getByText("Rôle décoché : administrateur.").waitFor();
   await chef.getByLabel("Motif").fill("Arrivée d'un auditeur");
   await chef.getByRole("button", { name: "Créer le compte" }).click();
   PROVISOIRES.ibra = await chef.getByRole("dialog").locator("code").innerText();
   await chef.getByRole("button", { name: "J'ai remis le mot de passe" }).click();
   await chef.getByRole("link", { name: "Ibrahima Diallo" }).click();
+  await chef.getByRole("navigation", { name: "Fil d'Ariane" }).getByText("Ibrahima Diallo").waitFor();
   await photo(chef, "administration-compte");
 
   // L'auditeur contrôle l'administrateur, et un responsable apprend qui peut lire ses affaires.

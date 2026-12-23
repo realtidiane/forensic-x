@@ -317,7 +317,7 @@ def test_densite(client, suivi, analyse, repondre, registre):
     assert anonyme.status_code == 404
 
 
-def test_activite(client, suivi, analyses, analyse, repondre):
+def test_activite(client, contexte, suivi, analyses, analyse, repondre):
     vue = client.get("/api/analyses/activite").json()
     assert vue["affaires"][0]["en_cours"] == 1 and vue["recentes"][0]["id"] == analyse
     alertes = [constat(type="alerte", gravite=g) for g in ("critical", "high", "high")]
@@ -326,6 +326,13 @@ def test_activite(client, suivi, analyses, analyse, repondre):
     (a,) = client.get("/api/analyses/activite").json()["affaires"]
     assert (a["analyses"], a["en_cours"], a["echouees"], a["constats"]) == (1, 0, 0, 4)
     assert a["alertes"] == {"critical": 1, "high": 2}
+    # Volatility ne cherche pas d'alerte : « aucune » ne se dit qu'après Hayabusa ou Suricata.
+    assert a["cherchees"] == 0
+    for outil, attendu in (("hayabusa", 1), ("volatility", 0)):
+        with contexte.pool.connection() as conn:
+            conn.execute("UPDATE noyau.analyse SET outil = %s WHERE id = %s", (outil, analyse))
+        (a,) = client.get("/api/analyses/activite").json()["affaires"]
+        assert a["cherchees"] == attendu
     # Refaite et ratée : la dernière demande compte seule.
     corps = {"copie_id": str(COPIE), "outil": "volatility", "motif": "encore"}
     seconde = client.post("/api/analyses", json=corps).json()["id"]

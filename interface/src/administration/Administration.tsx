@@ -28,6 +28,7 @@ export function Administration({ moi }: { moi: Moi }) {
     window.addEventListener("hashchange", suivre);
     return () => window.removeEventListener("hashchange", suivre);
   }, []);
+  const [personne, setPersonne] = useState<{ sujet: string; nom: string }>();
   const [page = "", sujet] = ancre.split("/");
   const nom = pages.find((p) => p.ancre === page)?.nom ?? "Page inconnue";
   return (
@@ -35,7 +36,7 @@ export function Administration({ moi }: { moi: Moi }) {
       moi={moi}
       fil={[
         { nom: "Administration", vers: "#" },
-        ...(sujet ? [{ nom, vers: `#${page}` }, { nom: "Fiche" }] : [{ nom }]),
+        ...(sujet ? [{ nom, vers: `#${page}` }, { nom: personne?.sujet === sujet ? personne.nom : "Fiche" }] : [{ nom }]),
       ]}
       menu={
         <nav aria-label="Administration">
@@ -53,7 +54,7 @@ export function Administration({ moi }: { moi: Moi }) {
         {page === "" ? (
           <Tableau />
         ) : page === "comptes" && sujet ? (
-          <FicheCompte key={sujet} sujet={sujet} moi={moi.sujet} />
+          <FicheCompte key={sujet} sujet={sujet} moi={moi.sujet} annoncerNom={setPersonne} />
         ) : page === "comptes" ? (
           <Comptes />
         ) : page === "nouveau-compte" ? (

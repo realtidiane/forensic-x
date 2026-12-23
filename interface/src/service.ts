@@ -138,6 +138,8 @@ export interface Activite {
     echouees: number;
     constats: number;
     alertes: Record<string, number>;
+    /** Les analyses finies qui cherchent des alertes. Zéro : personne n'en a cherché. */
+    cherchees: number;
     derniere: string;
   }[];
   recentes: (Omit<Analyse, "copie_id" | "motif" | "version" | "sha256_manifeste"> & {
