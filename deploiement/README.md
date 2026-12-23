@@ -1,7 +1,7 @@
 # Installation de FORENSIC-X
 
-Pour des données de test. Avant une affaire réelle : machine chiffrée et neuve, scellés sur un
-support externe, relecture extérieure du registre et du coffre.
+Pour des données de test. Avant une affaire réelle, voyez
+[Passer des essais aux vraies affaires](#passer-des-essais-aux-vraies-affaires).
 
 Il faut Docker avec Compose, Python 3 et environ 6 Go libres pour les images. Internet ne sert
 qu'à construire les images.
@@ -139,6 +139,35 @@ aussi grand que le coffre et les résultats, et une plage sans utilisateurs.
 
 Ne suivent pas : les copies de travail, à recréer depuis chaque preuve, et les tables de symboles
 ajoutées à la main, à remettre avec `./gerer.py ajouter-symboles` ou en copiant le dossier `symboles`.
+
+## Passer des essais aux vraies affaires
+
+Le journal des preuves ne s'efface pas : une affaire d'essai y reste. La même machine peut servir,
+mais la plateforme doit repartir vide, avec des clés neuves.
+
+1. **Finir les essais.** Gardez une sauvegarde si vous y tenez.
+2. **Chiffrer la machine** dans VMware Workstation. Copiez d'abord son dossier sur un autre support,
+   éteignez-la, supprimez ses instantanés (« snapshots ») : le chiffrement est refusé tant qu'il en
+   reste. Puis VM > Settings > Options > Access Control > Encrypt, avec le type « Full », le seul qui
+   couvre les disques. Comptez de quelques minutes à plusieurs heures. Un mot de passe perdu ne se
+   retrouve pas. Quand la machine chiffrée a redémarré et que tout va bien, effacez la copie : elle
+   n'est pas chiffrée.
+3. **Repartir de zéro.** Les commandes suivantes effacent sans retour toutes les affaires, tous les
+   originaux, les comptes et les clés de cette installation. Remplacez `DOSSIER` par celui qu'indique
+   `FORENSICX_COFFRE` dans `.env`.
+
+   ```bash
+   sudo docker compose down -v
+   rm -rf DOSSIER/{coffre,copies,scelles,analyses,symboles} .env prive
+   ./gerer.py preparer --donnees DOSSIER --scelles SUPPORT_EXTERNE
+   sudo docker compose up -d --build --wait
+   ```
+
+4. **Retirer les accès des essais** : `sudo` sans mot de passe, connexion de Claude, clés de
+   `~/.ssh/authorized_keys` dont vous ne connaissez pas l'usage.
+5. **Copier `prive/`** hors du PC et faire une première sauvegarde.
+
+La relecture extérieure du registre et du coffre reste nécessaire avant tout usage en justice.
 
 ## Réseaux
 
