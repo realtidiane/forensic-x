@@ -39,7 +39,9 @@ Courriel = Annotated[
 ]
 Identifiant = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{1,62}$"),
+    StringConstraints(
+        strip_whitespace=True, to_lower=True, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{1,62}$"
+    ),
 ]
 Sujet = Annotated[str, StringConstraints(pattern=r"^[0-9a-f-]{36}$")]
 

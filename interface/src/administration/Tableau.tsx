@@ -201,18 +201,20 @@ export function Tableau() {
                 <table>
                   <thead>
                     <tr>
-                      <th scope="col">Moteur</th>
+                      <th scope="col">Moteur, dernière fin</th>
                       <th scope="col">État</th>
                       <th scope="col" className="nombre">En attente</th>
                       <th scope="col" className="nombre">Réussies</th>
                       <th scope="col" className="nombre">Échecs</th>
-                      <th scope="col">Dernière fin</th>
                     </tr>
                   </thead>
                   <tbody>
                     {e.moteurs.map((m) => (
                       <tr key={m.outil}>
-                        <td>{nommerOutil(m.outil)}</td>
+                        <td>
+                          {nommerOutil(m.outil)}
+                          {m.derniere_fin && <small className="lignes">{formaterDate(m.derniere_fin)}</small>}
+                        </td>
                         <td>
                           <Pastille
                             ton={vies[m.vie][1]}
@@ -224,7 +226,6 @@ export function Tableau() {
                         <td className="nombre">{m.en_attente}</td>
                         <td className="nombre">{m.terminees}</td>
                         <td className="nombre">{m.echouees}</td>
-                        <td>{m.derniere_fin ? formaterDate(m.derniere_fin) : "Aucune"}</td>
                       </tr>
                     ))}
                   </tbody>
