@@ -215,7 +215,7 @@ def relier_administration(_: argparse.Namespace | None = None) -> None:
     if existants:
         keycloak("update", f"clients/{existants[0]['id']}", "-m", "-f", "-", corps=client)
     else:
-        # Sans « kc-admin-api », Keycloak refuse le jeton du service. Réglable à la création seulement.
+        # Sans « kc-admin-api », Keycloak refuse le jeton. Ne se règle qu'à la création.
         portees = {"defaultClientScopes": ["basic", "kc-admin-api", "roles"]}
         keycloak("create", "clients", "-f", "-", corps=client | portees)
     droits = [x for d in DROITS_ADMINISTRATION for x in ("--rolename", d)]
