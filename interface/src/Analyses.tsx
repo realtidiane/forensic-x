@@ -277,6 +277,7 @@ const vues: [TypeConstat, string][] = [
 ];
 
 /** Le nom d'un type de constat, tel que les résultats le titrent. */
+export const typesDeConstat = vues.map(([type]) => type);
 export const nommerType = (type: TypeConstat) => vues.find(([code]) => code === type)?.[1] ?? type;
 
 function Resultats(props: {
@@ -928,6 +929,15 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ),
   ) as Record<Exclude<TypeReseau, "certificat">, [string, (c: Constat) => ReactNode][]>),
 };
+
+/** Ce qui identifie un constat, hors du tableau de son type : ses deux premières colonnes. */
+export const Resume = ({ type, constat }: { type: TypeConstat; constat: Constat }) => (
+  <>
+    {colonnes[type].slice(0, 2).map(([titre, valeur]) => (
+      <div key={titre}>{valeur(constat)}</div>
+    ))}
+  </>
+);
 
 export const Extremites = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>

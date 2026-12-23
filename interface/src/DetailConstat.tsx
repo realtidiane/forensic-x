@@ -7,7 +7,7 @@ import type { ConstatDate } from "./service";
 
 /** Les noms de champs que « mettre une majuscule et ôter les tirets » n'écrit pas bien. */
 const libelles: Record<string, string> = {
-  pid: "PID", pid_parent: "PID parent", details: "Détails", regle: "Règle", gravite: "Gravité",
+  pid: "PID", pid_parent: "PID parent", details: "Détails", regle: "Règle", regles: "Règles", capacites: "Capacités", gravite: "Gravité",
   evenement: "Événement", methode: "Méthode", editeur: "Éditeur", cree_le: "Créé le", modifie_le: "Modifié le",
   ligne_de_commande: "Commande", dans_la_liste_active: "Liste active", efface: "Effacé", etat: "État",
   resume: "Résumé", bibliotheque: "Bibliothèque", numero_de_serie: "Numéro de série", auteurs_de_la_regle: "Auteurs de la règle",

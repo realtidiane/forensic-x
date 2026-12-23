@@ -2,6 +2,7 @@
 """Installation et comptes de FORENSIC-X. À lancer sur le serveur, sans sudo."""
 
 import argparse
+import hashlib
 import json
 import lzma
 import os
@@ -25,6 +26,10 @@ CONVERTIR = """import runpy
 from volatility3.framework import constants
 constants.SYMBOL_SERVER_URL = "https://msdl.microsoft.com/download/symbols"
 runpy.run_module("volatility3.framework.symbols.windows.pdbconv", run_name="__main__")"""
+# Le modèle mesuré, et l'empreinte de sa description, qui contient celle de chaque fichier.
+MODELE = "qwen3:8b"
+MODELE_SHA256 = "b3d9ba7c899cfd112df2574c6a91458a70b724c5e4e50dfffd75574b2d1648e7"
+REGLAGES_IA = ("COMPOSE_PROFILES", "FORENSICX_MODELE")
 ADMINISTRATEUR = "administrateur"
 ROLES = ("gardien", "analyste", "responsable", "auditeur", ADMINISTRATEUR)
 CLIENT_ADMINISTRATION = "forensicx-administration"
@@ -111,6 +116,39 @@ def ajouter_symboles(a: argparse.Namespace) -> None:
             sys.exit("La table reçue concerne une autre version de Windows : elle est écartée.")
         obtenue.rename(dossier / fichier)
     print(f"Table installée : {dossier / fichier}\nRelancez l'analyse dans FORENSIC-X.")
+
+
+def activer_ia(_: argparse.Namespace) -> None:
+    """Télécharge le modèle s'il manque : Internet ne sert qu'à cela, et aucune preuve n'est lue."""
+    texte, reglages = lire_reglages()
+    donnees = Path(reglages["FORENSICX_COPIES"]).parent
+    dossier = Path(reglages.get("FORENSICX_MODELES", donnees / "modeles")).resolve()
+    dossier.mkdir(mode=0o700, parents=True, exist_ok=True)
+    docker("compose", "--profile", "ia", "build", "assistant")
+    description = dossier / "manifests/registry.ollama.ai/library" / MODELE.replace(":", "/")
+    if not description.exists():
+        docker("run", "--rm", "--user", f"{os.getuid()}:{os.getgid()}", "--cap-drop", "ALL",
+               "--security-opt", "no-new-privileges", "-v", f"{dossier}:/modeles",
+               "forensicx-assistant", "bash", "-c",
+               "ollama serve >/tmp/journal 2>&1 & until ollama list >/dev/null 2>&1; do sleep 1;"
+               ' done; exec ollama pull "$1"', "--", MODELE)  # fmt: skip
+    if hashlib.sha256(description.read_bytes()).hexdigest() != MODELE_SHA256:
+        sys.exit("Ce modèle n'est pas celui qui a été mesuré : il n'est pas activé.")
+    ajouts = {"FORENSICX_MODELES": dossier, "COMPOSE_PROFILES": "ia", "FORENSICX_MODELE": MODELE}
+    texte = texte.rstrip("\n") + "\n"
+    texte += "".join(f"{k}={v}\n" for k, v in ajouts.items() if k not in reglages)
+    (ICI / ".env").write_text(texte)
+    print("Assistant prêt. Lancez : sudo docker compose up -d --wait")
+
+
+def desactiver_ia(_: argparse.Namespace) -> None:
+    texte, _reglages = lire_reglages()
+    docker("compose", "--profile", "ia", "rm", "--stop", "--force", "assistant")
+    gardees = [x for x in texte.splitlines() if x.split("=", 1)[0] not in REGLAGES_IA]
+    (ICI / ".env").write_text("\n".join(gardees) + "\n")
+    print(
+        "Assistant retiré, le modèle reste sur le disque. Lancez : sudo docker compose up -d --wait"
+    )
 
 
 def mettre_a_jour(_: argparse.Namespace) -> None:
@@ -279,6 +317,10 @@ def main() -> None:
     c.add_argument("nom", help="par exemple ntkrnlmp.pdb")
     c.add_argument("table", help="identifiant donné par l'analyse")
     c.set_defaults(action=ajouter_symboles)
+    s.add_parser(
+        "activer-ia", help="installer le modèle local qui prépare une recherche (5 Go)"
+    ).set_defaults(action=activer_ia)
+    s.add_parser("desactiver-ia").set_defaults(action=desactiver_ia)
     c = s.add_parser("creer-compte")
     c.add_argument("identifiant")
     c.add_argument("prenom")

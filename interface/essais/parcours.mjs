@@ -304,6 +304,20 @@ try {
     await tableau.getByText("Microsoft-Windows-Sysmon, événement 11").first().waitFor();
     await photo(fatou, "chronologie", false);
 
+    // Sans assistant installé, des règles lisent la date et le texte de la question.
+    await ecran(fatou, "Recherche");
+    await fatou.getByLabel("Question").fill("Alertes « Kirbi » le 11 septembre 2020");
+    await fatou.getByRole("button", { name: "Préparer la recherche" }).click();
+    await fatou.getByText("Choisissez vous-même les résultats à montrer.").waitFor();
+    assert.equal(await fatou.getByLabel("Texte").inputValue(), "Kirbi");
+    assert.equal(await fatou.getByLabel("Du").inputValue(), "11/09/2020 00:00");
+    assert.equal(await fatou.getByLabel("au", { exact: true }).inputValue(), "11/09/2020 23:59");
+    await fatou.getByLabel("Résultats").selectOption({ label: "Alertes" });
+    const trouves = fatou.getByRole("region", { name: "Résultats de la recherche" });
+    await trouves.getByText("Mimikatz Kirbi File Creation").first().waitFor();
+    await photo(fatou, "recherche", false);
+    etape("question changée en recherche");
+
     await ecran(fatou, "Synthèse");
     await fatou.getByRole("button", { name: "Exporter l'affaire" }).click();
     const attente = fatou.waitForEvent("download", { timeout: 180_000 });

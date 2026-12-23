@@ -10,6 +10,8 @@ export default defineConfig({
       "/api/rapport": "http://127.0.0.1:8001",
       "/api/analyses": "http://127.0.0.1:8001",
       "/api/chronologie": "http://127.0.0.1:8001",
+      "/api/question": "http://127.0.0.1:8001",
+      "/api/recherche": "http://127.0.0.1:8001",
       "/api/exports": "http://127.0.0.1:8001",
       "/api": "http://127.0.0.1:8000",
       "/realms": { target: "http://127.0.0.1:8180", xfwd: true },

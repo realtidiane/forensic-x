@@ -1,6 +1,6 @@
 import {
   Bug, ChartGantt, Database, FileText, HardDrive, History, LayoutDashboard, type LucideIcon, MemoryStick,
-  Network, ScanSearch, ScrollText, Users, Waypoints,
+  Network, ScanSearch, ScrollText, Search, Users, Waypoints,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -15,6 +15,7 @@ import { Journal } from "./Journal";
 import { Liens } from "./Liens";
 import { type Agir, Depot, Preuves } from "./Preuves";
 import { Citations, Rapport } from "./Rapport";
+import { Recherche } from "./Recherche";
 import { type Onglet, Synthese } from "./Synthese";
 import {
   type Activite, type Affaire, type Analyse, appeler, type ConstatDate, type Decision, type Lien, type Moi,
@@ -39,6 +40,7 @@ const parSource: Rubrique[] = [
   { code: "programmes", nom: "Programmes", icone: Bug },
 ];
 const enquete: Rubrique[] = [
+  { code: "recherche", nom: "Recherche", icone: Search },
   { code: "chronologie", nom: "Chronologie", icone: ChartGantt },
   { code: "liens", nom: "Liens", icone: Waypoints },
   { code: "rapport", nom: "Rapport", icone: FileText },
@@ -374,6 +376,7 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
             donner={peut("analyste") ? donnerAvis : undefined}
           />
         )}
+        {onglet === "recherche" && <Recherche affaire={id} preuves={affaire.preuves} />}
         {onglet === "chronologie" && <Chronologie affaire={id} preuves={affaire.preuves} />}
         {onglet === "rapport" && (
           <Rapport

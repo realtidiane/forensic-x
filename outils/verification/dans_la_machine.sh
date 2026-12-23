@@ -52,6 +52,12 @@ moteur() {
     cd "/code/moteurs/$1" && ./tests/essai.sh
 }
 
+# Avec le vrai modèle, gardé dans /donnees : à demander par son nom, car il occupe 7 Go de mémoire.
+assistant() {
+    mkdir -p /donnees/modeles
+    MODELES=/donnees/modeles /code/deploiement/essai-assistant.sh
+}
+
 installation() {
     cd /code
     export IMAGE_PUBLIQUE=/donnees/image-publique HORS_LIGNE=oui FORENSICX_ESSAI_IMAGES=/donnees/captures
