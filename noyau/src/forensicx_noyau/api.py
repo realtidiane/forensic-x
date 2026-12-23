@@ -76,7 +76,9 @@ Motif = Annotated[
 ]
 Recherche = Annotated[str, StringConstraints(max_length=200)]
 Filtre = Annotated[str, StringConstraints(max_length=2000)] | None
-Outil = Literal["volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit", "web"]
+Outil = Literal[
+    "volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit", "web", "programme"
+]
 
 
 def _page(recherche: str, page: int) -> dict:

@@ -426,7 +426,7 @@ def test_export(client, suivi, analyse, repondre, registre, analyses):
     assert lignes[0]["sources"] == "bruts/windows.pslist.json:0"
     assert tableau("journal.csv")[0]["motif"] == "'=1+1"
     assert sorted(p.name for p in analyses.iterdir()) == [
-        "hayabusa", "plaso", "sleuthkit", "suricata", "volatility", "web", "zeek",
+        "hayabusa", "plaso", "programme", "sleuthkit", "suricata", "volatility", "web", "zeek",
     ]  # fmt: skip
 
 

@@ -312,6 +312,38 @@ def _journal(d: dict, _: str) -> str:
     return f"le disque contient le journal {_cite(d.get('chemin'))}, empreinte {d.get('sha256')}"
 
 
+def _examine(d: dict, _: str) -> str:
+    return (
+        f"le fichier {_cite(d.get('fichier'))}, examiné sans être lancé, est de type"
+        f" {d.get('genre')} ({_octets(d.get('octets'))}). Son empreinte SHA-256 est"
+        f" {d.get('sha256')}"
+    )
+
+
+def _regle(d: dict, _: str) -> str:
+    sens = f" : {_court(d['description'])}" if d.get("description") else ""
+    auteur = f" (auteur : {_court(d['auteur'])})" if d.get("auteur") else ""
+    return (
+        f"le fichier {_cite(d.get('fichier'))} correspond à la règle YARA"
+        f" {_cite(d.get('regle'))}{auteur}{sens}. C'est un indice à vérifier"
+    )
+
+
+def _capacite(d: dict, _: str) -> str:
+    techniques = f" ({_court(d['techniques'])})" if d.get("techniques") else ""
+    return (
+        f"le code du fichier {_cite(d.get('fichier'))}, étudié sans être lancé, contient la"
+        f" capacité {_cite(d.get('nom'))}{techniques}. Rien ne dit qu'elle a servi"
+    )
+
+
+def _texte_programme(d: dict, _: str) -> str:
+    return (
+        f"le fichier {_cite(d.get('fichier'))} contient le texte {_cite(d.get('texte'))}"
+        f" ({d.get('nature')})"
+    )
+
+
 PHRASES: dict[str, Callable[[dict, str], str]] = {
     "alerte": _alerte, "evenement": _evenement, "processus": _processus, "connexion": _connexion,
     "zone_executable": _zone, "fichier_disque": _fichier, "modification_fichier": _fichier,
@@ -323,6 +355,8 @@ PHRASES: dict[str, Callable[[dict, str], str]] = {
     "fichier": _fichier_reseau, "echange": _echange, "flux": _flux, "machine": _machine,
     "adresse_externe": _adresse, "partition": _partition, "journal_windows": _journal,
     "journal_web": _journal, "requete_web": _requete, "visiteur_web": _visiteur,
+    "programme_examine": _examine, "regle_yara": _regle, "capacite": _capacite,
+    "texte_programme": _texte_programme,
 }  # fmt: skip
 
 

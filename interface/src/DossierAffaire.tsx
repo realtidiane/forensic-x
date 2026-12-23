@@ -66,6 +66,12 @@ const analysesPossibles = {
     consequence:
       "Chaque requête reçue est relevée, avec les visiteurs et les indices d'attaque. Il faut le journal des accès d'Apache, de nginx ou d'IIS, seul, compressé ou dans une archive.",
   },
+  programme: {
+    bouton: "Examiner le programme",
+    question: "Examiner ce programme, sans le lancer ?",
+    consequence:
+      "YARA le compare à des programmes malveillants connus, capa décrit ce que son code sait faire et FLOSS cherche ses textes cachés. Jusqu'à 20 fichiers par archive .zip, au besoin avec le mot de passe « infected ».",
+  },
   zeek: {
     bouton: "Décrire les échanges",
     question: "Décrire tous les échanges de la capture réseau ?",
@@ -473,8 +479,10 @@ function FichePreuve(props: {
     ? ["web"]
     : /\.(evtx|zip)$/i.test(p.nom)
     ? /zip$/i.test(p.nom) && !p.origine_id
-      ? ["hayabusa", "plaso", "web", "sleuthkit"]
+      ? ["hayabusa", "plaso", "web", "sleuthkit", "programme"]
       : ["hayabusa", "plaso"]
+    : /\.(exe|dll|sys|scr|com|msi|elf|so|ps1|bat|cmd|vbs|jse?|hta|do[ct][xm]?|xls[xmb]?|pp[ts][xm]?|rtf|pdf|lnk|jar|apk)$/i.test(p.nom)
+      ? ["programme"]
     : // « access.log », « access_log », « access.log.2.gz »…
       /([._]log([._-][\w.-]+)?|\.(txt|gz|tgz|tar))$/i.test(p.nom)
       ? ["web"]
@@ -487,7 +495,7 @@ function FichePreuve(props: {
           : // Un nom sans extension, .raw ou .bin peut désigner un disque comme une mémoire :
             // l'analyste choisit.
             /(^[^.]+|\.(raw|bin))$/i.test(p.nom)
-            ? ["volatility", "sleuthkit"]
+            ? ["volatility", "sleuthkit", "programme"]
             : [];
   const analyser = (copie: Copie, outil: Outil) =>
     props.demander({

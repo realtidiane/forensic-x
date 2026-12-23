@@ -32,6 +32,7 @@ TypeConstat = Literal[
     "execution_programme", "demarrage_automatique", "service_windows", "compte_windows",
     "peripherique_usb", "saisie_windows", "reglage_windows",
     "requete_web", "visiteur_web", "journal_web",
+    "programme_examine", "regle_yara", "capacite", "texte_programme",
 ]  # fmt: skip
 
 

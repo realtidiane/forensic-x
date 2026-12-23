@@ -121,6 +121,15 @@ dans ce journal. Son `type_date` vaut `requete`. Leurs `sources` donnent une lig
 `bruts/requetes.txt`, où chaque requête lue est recopiée. Un `journal_web`, rendu par le moteur
 disque, a les champs d'un `journal_windows` ; son archive est `bruts/journaux-web.zip`.
 
+Le moteur des programmes rend quatre types, sans date. Tous portent `fichier`, son nom, et `sha256`.
+Un `programme_examine` porte aussi `sha1`, `md5`, `octets`, `genre`, `entropie`, `regles` et
+`capacites` (leurs nombres) et `limites`, et pour un programme Windows `architecture`,
+`date_annoncee`, `imphash`, `pdb`, `signature`, `compresse` (sections au contenu désordonné),
+`nom_d_origine`, `editeur_annonce` et `description_annoncee`. Une `regle_yara` porte `regle`,
+`description`, `auteur`, `reference`, `source`, `licence`, `score`, `nombre` et `endroits`. Une
+`capacite` porte `nom`, `domaine`, `techniques` (ATT&CK), `comportements` (MBC), `nombre` et
+`endroits`. Un `texte_programme` porte `nature`, `texte` et `position`.
+
 Une analyse rend au plus un million de constats, 1 Mo par ligne.
 
 Le contenu d'une preuve est hostile : ces valeurs s'affichent toujours comme du texte.

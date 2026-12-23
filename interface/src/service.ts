@@ -106,6 +106,10 @@ export type TypeConstat =
   | "requete_web"
   | "visiteur_web"
   | "journal_web"
+  | "programme_examine"
+  | "regle_yara"
+  | "capacite"
+  | "texte_programme"
   | TypeReseau;
 
 export interface Analyse {

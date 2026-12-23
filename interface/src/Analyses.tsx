@@ -22,6 +22,7 @@ export const outils: Record<string, string> = {
   sleuthkit: "The Sleuth Kit",
   suricata: "Suricata",
   web: "Journaux web",
+  programme: "Examen de programme",
   zeek: "Zeek",
 };
 export const nommerOutil = (code: string) => outils[code] ?? code;
@@ -121,6 +122,10 @@ export function Analyses(props: {
 
 const vues: [TypeConstat, string][] = [
   ["alerte", "Alertes"],
+  ["programme_examine", "Fichiers examinés"],
+  ["regle_yara", "Règles reconnues"],
+  ["capacite", "Capacités"],
+  ["texte_programme", "Textes utiles"],
   ["visiteur_web", "Visiteurs"],
   ["requete_web", "Requêtes reçues"],
   ["evenement", "Événements"],
@@ -547,6 +552,98 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
   ],
   journal_windows: journalExtrait,
   journal_web: journalExtrait,
+  programme_examine: [
+    [
+      "Fichier",
+      (c) => (
+        <>
+          <code>{texte(c.donnees.fichier)}</code>
+          <small>
+            {[c.donnees.genre, c.donnees.architecture, octets(c.donnees.octets)].filter(Boolean).join(", ")}
+          </small>
+          <small>SHA-256 : {texte(c.donnees.sha256)}</small>
+        </>
+      ),
+    ],
+    [
+      "Relevé",
+      (c) => (
+        <>
+          {Number(c.donnees.regles) > 0 ? (
+            <span className="signal">Règles YARA reconnues : {texte(c.donnees.regles)}</span>
+          ) : (
+            "Aucune règle YARA reconnue"
+          )}
+          <small>Capacités : {texte(c.donnees.capacites)}</small>
+          {!!c.donnees.compresse && (
+            <small className="signal">Code compressé ou chiffré : {texte(c.donnees.compresse)}</small>
+          )}
+          {!!c.donnees.limites && <small className="lignes">{texte(c.donnees.limites)}</small>}
+        </>
+      ),
+    ],
+    [
+      "Ce que le fichier annonce",
+      (c) => (
+        <>
+          {texte(c.donnees.description_annoncee) || "Aucune description"}
+          {!!c.donnees.editeur_annonce && <small>Éditeur : {texte(c.donnees.editeur_annonce)}</small>}
+          {!!c.donnees.nom_d_origine && <small>Nom d'origine : {texte(c.donnees.nom_d_origine)}</small>}
+          {!!c.donnees.date_annoncee && <small>Construit le {instant(c.donnees.date_annoncee)}</small>}
+          {!!c.donnees.signature && <small>Signature {texte(c.donnees.signature)}</small>}
+        </>
+      ),
+    ],
+  ],
+  regle_yara: [
+    [
+      "Règle",
+      (c) => (
+        <>
+          <code>{texte(c.donnees.regle)}</code>
+          <small>{texte(c.donnees.fichier)}</small>
+        </>
+      ),
+    ],
+    ["Description", (c) => texte(c.donnees.description) || "Aucune"],
+    [
+      "Auteur",
+      (c) => (
+        <>
+          {texte(c.donnees.auteur) || "Inconnu"}
+          <small>{texte(c.donnees.reference)}</small>
+        </>
+      ),
+    ],
+    ["Endroits du fichier", (c) => texte(c.donnees.endroits) || "Tout le fichier"],
+  ],
+  capacite: [
+    [
+      "Capacité",
+      (c) => (
+        <>
+          {texte(c.donnees.nom)}
+          <small>{texte(c.donnees.fichier)}</small>
+        </>
+      ),
+    ],
+    ["Techniques ATT&CK", (c) => <span className="lignes">{texte(c.donnees.techniques) || "Aucune"}</span>],
+    ["Domaine", (c) => texte(c.donnees.domaine)],
+    ["Adresses du code", (c) => texte(c.donnees.endroits) || "Tout le fichier"],
+  ],
+  texte_programme: [
+    ["Nature", (c) => texte(c.donnees.nature)],
+    [
+      "Texte",
+      (c) => (
+        <>
+          <code>{texte(c.donnees.texte)}</code>
+          <small>{texte(c.donnees.fichier)}</small>
+        </>
+      ),
+    ],
+    ["Position", (c) => texte(c.donnees.position)],
+  ],
   visiteur_web: [
     [
       "Adresse",
@@ -979,10 +1076,18 @@ function Tableau(props: { analyse: Analyse; type: TypeConstat; constats: Constat
   return (
     <>
       <p className="aide">
-        {!["machine", "zone_executable", "journal_windows", "journal_web", "partition"].includes(type) &&
+        {!["machine", "zone_executable", "journal_windows", "journal_web", "partition", "programme_examine", "regle_yara", "capacite", "texte_programme"].includes(type) &&
           "Heures en UTC."}
         {(type === "journal_windows" || type === "journal_web") &&
           "Journaux sortis de l'image, sans la modifier. Le reste du disque n'est pas extrait."}
+        {type === "programme_examine" &&
+          "Aucun fichier n'a été lancé. La date, l'éditeur et la description sont écrits par l'auteur du fichier : ils peuvent mentir."}
+        {type === "regle_yara" &&
+          "Ressemblances avec des programmes malveillants connus. Une règle peut se tromper, et un programme inconnu n'en déclenche aucune."}
+        {type === "capacite" &&
+          "Ce que le code sait faire, pas ce qu'il a fait. Un programme honnête a aussi beaucoup de ces capacités. Les noms sont ceux de capa, en anglais."}
+        {type === "texte_programme" &&
+          "D'abord les textes que le programme cache, puis ceux qui orientent une enquête : adresses, chemins, clés de registre, commandes."}
         {type === "visiteur_web" &&
           " Ceux qui portent un indice d'attaque sont en tête. Un indice est à vérifier ; un visiteur sans indice n'est pas forcément honnête. Le logiciel est celui que le visiteur annonce : il peut mentir."}
         {type === "requete_web" &&

@@ -129,6 +129,15 @@ services:
       - ${FORENSICX_ANALYSES}/volatility/index:/index
       - ${FORENSICX_ANALYSES}/volatility/resultats:/resultats
 
+  moteur-programme:
+    <<: [*durci, *moteur]
+    build: ../moteurs/programme
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${FORENSICX_COPIES}:/copies:ro
+      - ${FORENSICX_ANALYSES}/programme/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/programme/resultats:/resultats
+
   moteur-web:
     <<: [*durci, *moteur]
     build: ../moteurs/web

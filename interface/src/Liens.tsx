@@ -20,6 +20,8 @@ const appuis: Record<string, string> = {
   alerte: "Cité par une alerte critique ou élevée",
   internet: "Relié à une adresse d'Internet",
   attaque_web: "Une de ses requêtes à un serveur web ressemble à une attaque",
+  examine: "Examiné comme programme suspect, ou cité par un programme examiné",
+  texte_cache: "Caché dans un programme, qui le déchiffre ou le construit",
   telechargement: "Téléchargé, ou reçu par le réseau",
   injection: "Son processus contient un programme injecté",
   dossier_inhabituel: "Rangé dans un dossier inhabituel pour un programme",
