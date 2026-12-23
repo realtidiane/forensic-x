@@ -239,6 +239,8 @@ services:
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
       KC_CACHE: local
+      # Par défaut du serveur et non du royaume : un royaume déjà installé en profite aussi.
+      KC_SPI_THEME__DEFAULT: forensicx
       FORENSICX_URL: ${FORENSICX_URL}
     secrets: [base_comptes, comptes_admin]
     networks: [identites, facade]

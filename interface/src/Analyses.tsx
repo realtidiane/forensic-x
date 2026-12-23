@@ -1,20 +1,11 @@
+import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { FiltresAlertes, ReglesAlertes, type Tri, triVide } from "./Alertes";
-import { Empreinte, Erreur } from "./composants";
+import { Depuis, Empreinte, Erreur, EtatAnalyse, Icone, nommerEtat } from "./composants";
 import { formaterAvance, formaterDate, formaterInstant, formaterTaille } from "./format";
 import { Citer } from "./Rapport";
 import { type Analyse, appeler, type Constat, type Preuve, type TypeConstat, type TypeReseau } from "./service";
 
-const etats: Record<Analyse["etat"], string> = {
-  en_attente: "En attente",
-  en_cours: "En cours",
-  terminee: "Terminée",
-  partielle: "Incomplète",
-  echouee: "Échec",
-  annulee: "Annulée",
-};
-export const nommerEtat = (code: string) =>
-  (etats[code as Analyse["etat"]] ?? code).toLowerCase();
 export const outils: Record<string, string> = {
   volatility: "Volatility 3",
   hayabusa: "Hayabusa",
@@ -66,8 +57,11 @@ export function Analyses(props: {
   annuler?: (analyse: Analyse) => void;
   analyserJournaux?: AnalyserJournaux;
   extraireFichier?: ExtraireFichier;
+  /** L'analyse dont on lit les résultats. */
+  ouverte?: string;
+  ouvrir: (analyse?: string) => void;
 }) {
-  const [ouverte, setOuverte] = useState<string>();
+  const { ouverte, ouvrir } = props;
   const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
   const avances = new Map(props.preuves.map((p) => [p.id, p.avance_s]));
   const analyse = props.analyses.find((a) => a.id === ouverte);
@@ -80,7 +74,7 @@ export function Analyses(props: {
         avance={avances.get(analyse.preuve_id) ?? 0}
         analyserJournaux={props.analyserJournaux}
         extraireFichier={props.extraireFichier}
-        fermer={() => setOuverte(undefined)}
+        fermer={() => ouvrir()}
       />
     );
   return (
@@ -102,18 +96,24 @@ export function Analyses(props: {
               </p>
               <p>{a.motif}</p>
               {a.message && <p className={a.etat === "echouee" ? "erreur" : "aide"}>{a.message}</p>}
+              {!a.finie_le && (
+                <p className="aide">
+                  Demandée il y a <Depuis instant={a.demandee_le} />
+                </p>
+              )}
+              {a.etat === "en_cours" && <div className="balayage" />}
             </div>
             <div className="suite">
-              <strong role="status">
-                {a.annulee_le && !a.finie_le ? "Arrêt en cours" : etats[a.etat]}
-              </strong>
+              <span role="status">
+                <EtatAnalyse analyse={a} />
+              </span>
               {props.annuler && !a.finie_le && !a.annulee_le && (
                 <button className="discret" onClick={() => props.annuler?.(a)}>
                   Arrêter l'analyse
                 </button>
               )}
               {a.constats && (
-                <button className="discret" onClick={() => setOuverte(a.id)}>
+                <button className="discret" onClick={() => ouvrir(a.id)}>
                   Voir les résultats
                 </button>
               )}
@@ -217,6 +217,7 @@ function Resultats(props: {
   return (
     <section aria-label={`Résultats pour ${nom}`}>
       <button className="discret" onClick={fermer}>
+        <Icone de={ArrowLeft} />
         Toutes les analyses
       </button>
       <h2 className="sous-titre">{nom}</h2>
@@ -675,8 +676,15 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
       ),
     ],
     ["Indices", (c) => <span className="lignes">{texte(c.donnees.indices) || "Aucun"}</span>],
-    ["Première requête", (c) => instant(c.donnees.premiere)],
-    ["Dernière requête", (c) => instant(c.donnees.derniere)],
+    [
+      "Première et dernière",
+      (c) => (
+        <>
+          {instant(c.donnees.premiere)}
+          {c.donnees.derniere !== c.donnees.premiere && <small>{instant(c.donnees.derniere)}</small>}
+        </>
+      ),
+    ],
     ["Logiciels annoncés", (c) => <span className="lignes">{texte(c.donnees.logiciels)}</span>],
   ],
   requete_web: [

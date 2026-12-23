@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 
 import httpx2
 import psycopg
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -54,6 +54,9 @@ FILTRES_ALERTES = (
 )
 MACHINES_MAX = 1000
 CONSTATS_PAR_LIEN = 50
+RECENTES_MAX = 12
+# Limites du calendrier de Python.
+SECONDES_MIN, SECONDES_MAX = -62_135_596_800, 253_402_300_799
 # Les journaux que le moteur disque sort d'une image.
 # L'archive que le moteur disque a rangée, ce qu'elle contient et le début de son nom de preuve.
 JOURNAUX = {
@@ -147,6 +150,40 @@ def lister(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> list[dict]:
         )
         .fetchall()
     )
+
+
+@api.get("/analyses/activite")
+def activite(acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    """L'état des analyses dans toutes les affaires de la personne, pour le tableau de bord.
+
+    Seule compte la dernière demande de chaque analyse : un échec repris n'est plus à signaler,
+    et des alertes relues deux fois ne sont pas doublées."""
+    affaires = [UUID(a["id"]) for a in ctx.registre.lister_affaires(acces)]
+    curseur = conn.cursor(row_factory=dict_row)
+    return {
+        "affaires": curseur.execute(
+            "WITH derniere AS (SELECT DISTINCT ON (preuve_id, outil, precisions) *"
+            "   FROM noyau.analyse WHERE affaire_id = ANY(%s) AND etat <> 'annulee'"
+            "   ORDER BY preuve_id, outil, precisions, demandee_le DESC),"
+            " alerte AS (SELECT affaire_id, jsonb_object_agg(gravite, nombre) AS alertes FROM ("
+            "   SELECT affaire_id, key AS gravite, sum(value::int) AS nombre"
+            "   FROM derniere, jsonb_each_text(gravites) GROUP BY 1, 2) t GROUP BY 1)"
+            " SELECT affaire_id, count(*) AS analyses,"
+            " count(*) FILTER (WHERE finie_le IS NULL) AS en_cours,"
+            " count(*) FILTER (WHERE etat = 'echouee') AS echouees,"
+            " coalesce(sum((SELECT sum(value::int) FROM jsonb_each_text(constats))), 0)::bigint"
+            "   AS constats,"
+            " coalesce(alertes, '{}') AS alertes, max(coalesce(finie_le, demandee_le)) AS derniere"
+            " FROM derniere LEFT JOIN alerte USING (affaire_id) GROUP BY affaire_id, alertes",
+            (affaires,),
+        ).fetchall(),
+        "recentes": curseur.execute(
+            "SELECT id, affaire_id, preuve_id, outil, etat, message, demandee_le, finie_le,"
+            " annulee_le, constats, gravites FROM noyau.analyse WHERE affaire_id = ANY(%s)"
+            " ORDER BY finie_le IS NOT NULL, coalesce(finie_le, demandee_le) DESC LIMIT %s",
+            (affaires, RECENTES_MAX),
+        ).fetchall(),
+    }
 
 
 @api.post("/analyses", status_code=201)
@@ -334,27 +371,32 @@ def resumer_alertes(
     }
 
 
-@api.get("/chronologie")
-def chronologie(
-    affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn,
-    debut: AwareDatetime | None = None, fin: AwareDatetime | None = None,
-    outil: Outil | None = None,
-    recherche: Recherche = "", page: int = 0, incident: bool = False,
-) -> dict:  # fmt: skip
-    """Les constats datés de toutes les analyses d'une affaire, du plus ancien au plus récent.
+@dataclass(frozen=True)
+class FiltreDates:
+    """Les choix de la chronologie, communs au tableau et à la bande de temps."""
 
-    `date` tient compte de l'horloge déclarée pour chaque preuve, `date_origine` jamais.
-    `incident` ne garde que les constats des liens confirmés."""
-    if incident:
-        fiche, journal = ctx.registre.lire_affaire(affaire, acces)
+    affaire: UUID
+    debut: AwareDatetime | None = None
+    fin: AwareDatetime | None = None
+    outil: Outil | None = None
+    recherche: Recherche = ""
+    incident: bool = False
+
+
+Dates = Annotated[FiltreDates, Depends()]
+
+
+def _constats_dates(f: FiltreDates, acces: str, ctx: Contexte, conn) -> tuple[str, str, dict]:
+    """La date corrigée, la fin de la requête et ses valeurs."""
+    if f.incident:
+        fiche, journal = ctx.registre.lire_affaire(f.affaire, acces)
         choisis = [
             x for x in liens.rapprocher(conn, fiche, journal)
             if x["avis"] and x["avis"]["decision"] == "confirme"
         ]  # fmt: skip
     else:
-        fiche, choisis = ctx.registre.verifier_acces(affaire, acces), []
-    preuves = fiche["preuves"]
-    avances = {p["id"]: p["avance_s"] for p in preuves if p.get("avance_s")}
+        fiche, choisis = ctx.registre.verifier_acces(f.affaire, acces), []
+    avances = {p["id"]: p["avance_s"] for p in fiche["preuves"] if p.get("avance_s")}
     # Sans correction, la base suit son index au lieu de tout trier.
     corrigee = DATE_CORRIGEE if avances else "date"
     conditions = (
@@ -366,7 +408,7 @@ def chronologie(
         f" AND (%(debut)s::timestamptz IS NULL OR {corrigee} >= %(debut)s)"
         f" AND (%(fin)s::timestamptz IS NULL OR {corrigee} < %(fin)s)"
     )
-    if incident:
+    if f.incident:
         conditions += f" AND {DANS_LES_LIENS}"
     filtre = (
         " FROM noyau.constat JOIN noyau.analyse a ON a.id = analyse_id"
@@ -374,10 +416,21 @@ def chronologie(
         " ON h.preuve = a.preuve_id"
         f" WHERE {conditions} AND {RECHERCHE}"
     )
-    champs = {"affaire": affaire, "outil": outil, "debut": debut, "fin": fin}
-    champs |= _page(recherche, page)
+    champs = {"affaire": f.affaire, "outil": f.outil, "debut": f.debut, "fin": f.fin}
+    champs |= _page(f.recherche, 0)
     champs |= {"preuves": list(avances), "avances": list(avances.values())}
     champs |= dict(zip(("analyses", "numeros"), liens.constats_des_liens(choisis), strict=True))
+    return corrigee, filtre, champs
+
+
+@api.get("/chronologie")
+def chronologie(f: Dates, acces: Jeton, ctx: Ctx, conn: Conn, page: int = 0) -> dict:
+    """Les constats datés de toutes les analyses d'une affaire, du plus ancien au plus récent.
+
+    `date` tient compte de l'horloge déclarée pour chaque preuve, `date_origine` jamais.
+    `incident` ne garde que les constats des liens confirmés."""
+    corrigee, filtre, champs = _constats_dates(f, acces, ctx, conn)
+    champs |= _page(f.recherche, page)
     total, premier, dernier = conn.execute(
         f"SELECT count(*), min({corrigee}), max({corrigee}){filtre}", champs
     ).fetchone()
@@ -390,6 +443,56 @@ def chronologie(
     return {
         "total": total, "premier": premier, "dernier": dernier, "par_page": PAR_PAGE,
         "constats": lignes.fetchall(),
+    }  # fmt: skip
+
+
+@api.get("/chronologie/densite")
+def densite(
+    f: Dates, acces: Jeton, ctx: Ctx, conn: Conn,
+    tranches: Annotated[int, Query(ge=10, le=400)] = 160, tout: bool = False,
+) -> dict:  # fmt: skip
+    """Combien de constats par tranche de temps et par outil, pour dessiner la bande de temps.
+
+    Quelques dates aberrantes (1601, 2099) écraseraient tout le reste. Sans dates choisies, la
+    période rendue est celle de 98 % des constats si elle est bien plus courte ; `hors` compte
+    ceux qui n'y sont pas et `tout` rend la période entière."""
+    corrigee, filtre, champs = _constats_dates(f, acces, ctx, conn)
+    secondes = f"extract(epoch FROM {corrigee})::float8"
+    total, premier, dernier, bornes = conn.execute(
+        f"SELECT count(*), min({secondes}), max({secondes}),"  # noqa: S608
+        f" percentile_disc(ARRAY[0.01, 0.99]) WITHIN GROUP (ORDER BY {secondes}){filtre}",
+        champs,
+    ).fetchone()
+    if not total:
+        return {"total": 0, "hors": 0, "debut": None, "fin": None, "sources": []}
+    bas, haut = premier, dernier
+    if not (tout or f.debut or f.fin) and (bornes[1] - bornes[0]) * 2 < dernier - premier:
+        marge = max((bornes[1] - bornes[0]) * 0.03, 60)
+        bas, haut = max(bornes[0] - marge, premier), min(bornes[1] + marge, dernier)
+    if f.debut:
+        bas = f.debut.timestamp()
+    if f.fin:
+        haut = f.fin.timestamp()
+    if haut - bas < 1:
+        bas, haut = bas - 30, haut + 30
+    bas, haut = max(bas, SECONDES_MIN), min(haut, SECONDES_MAX)
+    sources: dict[str, dict] = {}
+    for outil, tranche, nombre, graves in conn.execute(
+        f"SELECT outil, least(width_bucket({secondes}, %(bas)s::float8, %(haut)s::float8,"  # noqa: S608
+        " %(tranches)s), %(tranches)s), count(*), count(*) FILTER (WHERE type = 'alerte'"
+        f" AND donnees->>'gravite' IN ('critical', 'high')){filtre}"
+        f" AND {secondes} BETWEEN %(bas)s AND %(haut)s GROUP BY 1, 2",
+        champs | {"bas": bas, "haut": haut, "tranches": tranches},
+    ):
+        s = sources.setdefault(
+            outil, {"outil": outil, "nombres": [0] * tranches, "graves": [0] * tranches}
+        )
+        s["nombres"][tranche - 1], s["graves"][tranche - 1] = nombre, graves
+    return {
+        "total": total,
+        "hors": total - sum(sum(s["nombres"]) for s in sources.values()),
+        "debut": datetime.fromtimestamp(bas, UTC), "fin": datetime.fromtimestamp(haut, UTC),
+        "sources": sorted(sources.values(), key=lambda s: s["outil"]),
     }  # fmt: skip
 
 

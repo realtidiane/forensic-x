@@ -1,5 +1,9 @@
+import {
+  CalendarClock, FileText, HardDrive, LayoutDashboard, Link2, type LucideIcon, ScanSearch, ScrollText,
+  Users,
+} from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Analyses, type ExtraireFichier, type GenreJournaux, nommerEtat, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
+import { Analyses, type ExtraireFichier, type GenreJournaux, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
 import { Chronologie } from "./Chronologie";
 import { Liens } from "./Liens";
 import { Citations, Rapport } from "./Rapport";
@@ -9,10 +13,14 @@ import {
   DialogueMotif,
   Empreinte,
   Erreur,
+  Icone,
+  nommerEtat,
   valeurs,
 } from "./composants";
 import { formaterAvance, formaterDate, formaterJour, formaterTaille, nommerAction } from "./format";
+import { type Onglet, Synthese } from "./Synthese";
 import {
+  type Activite,
   type Affaire,
   type Analyse,
   appeler,
@@ -81,7 +89,16 @@ const analysesPossibles = {
 };
 type Outil = keyof typeof analysesPossibles;
 
-type Onglet = "preuves" | "analyses" | "liens" | "chronologie" | "rapport" | "journal" | "acces";
+export const onglets: { code: Onglet; nom: string; icone: LucideIcon }[] = [
+  { code: "synthese", nom: "Synthèse", icone: LayoutDashboard },
+  { code: "preuves", nom: "Preuves", icone: HardDrive },
+  { code: "analyses", nom: "Analyses", icone: ScanSearch },
+  { code: "liens", nom: "Liens", icone: Link2 },
+  { code: "chronologie", nom: "Chronologie", icone: CalendarClock },
+  { code: "rapport", nom: "Rapport", icone: FileText },
+  { code: "journal", nom: "Journal", icone: ScrollText },
+  { code: "acces", nom: "Accès", icone: Users },
+];
 /** Rend vrai si l'action a réussi. */
 type Agir = (action: () => Promise<unknown>, succes: string) => Promise<boolean>;
 
@@ -89,13 +106,20 @@ interface Proprietes {
   id: string;
   moi: Moi;
   apres: () => Promise<void>;
+  /** Lus dans l'adresse : recharger la page ou revenir en arrière garde le même écran. */
+  onglet?: string;
+  analyse?: string;
+  suivie?: Activite["affaires"][number];
 }
 
-export function DossierAffaire({ id, moi, apres }: Proprietes) {
+export function DossierAffaire({ id, moi, apres, analyse: analyseOuverte, suivie, ...props }: Proprietes) {
   const [affaire, setAffaire] = useState<Affaire>();
   const [erreur, setErreur] = useState<string>();
   const [succes, setSucces] = useState<string>();
-  const [onglet, setOnglet] = useState<Onglet>("preuves");
+  const onglet = onglets.find((o) => o.code === props.onglet)?.code ?? "synthese";
+  const aller = (code: Onglet, suite?: string) => {
+    window.location.hash = [id, code, suite].filter(Boolean).join("/");
+  };
   const [depot, setDepot] = useState(false);
   const [demande, setDemande] = useState<DemandeMotif>();
   const [enExport, setExport] = useState(false);
@@ -110,6 +134,11 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
     }
   }, [id]);
   useEffect(() => void charger(), [charger]);
+  // Un message ne concerne que l'écran où l'action a été faite.
+  useEffect(() => {
+    setErreur(undefined);
+    setSucces(undefined);
+  }, [onglet]);
 
   const agir: Agir = async (action, message) => {
     setErreur(undefined);
@@ -201,7 +230,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
       suite: (motif) =>
         void agir(
           () => appeler("POST", `/analyses/${analyse.id}/fichiers`, { numero: constat.numero, motif }),
-          "Extraction demandée. Son avancement est dans l'onglet Analyses.",
+          "Extraction demandée. Elle est dans la liste des analyses.",
         ),
     });
 
@@ -269,6 +298,11 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
     });
 
   const analyste = peut("analyste");
+  const comptes: Partial<Record<Onglet, number>> = {
+    preuves: affaire.preuves.length,
+    analyses: suivi.analyses.length,
+    acces: affaire.membres.length,
+  };
   return (
     <Citations.Provider value={analyste ? { constats: cites, changer: setCites } : undefined}>
     <article>
@@ -297,28 +331,11 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
       </header>
 
       <div className="onglets" role="tablist">
-        {(
-          [
-            ["preuves", "Preuves"],
-            ["analyses", "Analyses"],
-            ["liens", "Liens"],
-            ["chronologie", "Chronologie"],
-            ["rapport", "Rapport"],
-            ["journal", "Journal"],
-            ["acces", "Accès"],
-          ] as const
-        ).map(([code, nom]) => (
-          <button
-            key={code}
-            role="tab"
-            aria-selected={onglet === code}
-            onClick={() => {
-              setOnglet(code);
-              setErreur(undefined);
-              setSucces(undefined);
-            }}
-          >
+        {onglets.map(({ code, nom, icone }) => (
+          <button key={code} role="tab" aria-selected={onglet === code} onClick={() => aller(code)}>
+            <Icone de={icone} />
             {nom}
+            {comptes[code] ? <small>{comptes[code]}</small> : null}
           </button>
         ))}
       </div>
@@ -328,6 +345,9 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
         {succes && <p className="succes">{succes}</p>}
       </div>
 
+      {onglet === "synthese" && (
+        <Synthese affaire={affaire} analyses={suivi.analyses} suivie={suivie} aller={aller} />
+      )}
       {onglet === "preuves" &&
         (depot ? (
           <Depot
@@ -387,6 +407,8 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
           annuler={peut("analyste") ? annuler : undefined}
           analyserJournaux={peut("analyste") ? analyserJournaux : undefined}
           extraireFichier={peut("analyste") ? extraireFichier : undefined}
+          ouverte={analyseOuverte}
+          ouvrir={(analyse) => aller("analyses", analyse)}
         />
       )}
       {onglet === "liens" && (
@@ -435,7 +457,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
       {cites.length > 0 && onglet !== "rapport" && (
         <div className="panier" role="status">
           {cites.length} {cites.length > 1 ? "constats choisis" : "constat choisi"} pour le rapport.
-          <button onClick={() => setOnglet("rapport")}>Écrire la phrase</button>
+          <button onClick={() => aller("rapport")}>Écrire la phrase</button>
           <button className="discret" onClick={() => setCites([])}>
             Abandonner ce choix
           </button>

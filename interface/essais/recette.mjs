@@ -271,7 +271,7 @@ await cas("B outils proposés par extension", async () => {
     await api("ana", "POST", `/preuves/${r.json.id}/copies`, { motif: "x" });
   }
   const { page } = gens.ana;
-  await page.goto(`${URL_SITE}/#${b}`);
+  await page.goto(`${URL_SITE}/#${b}/preuves`);
   await page.reload();
   await page.getByRole("region").first().waitFor();
   for (const s of await page.locator("section.etiquette").all())

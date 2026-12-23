@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { instant, nommerOutil, Pages } from "./Analyses";
 import { decrire } from "./Chronologie";
+import { CarteDesLiens } from "./CarteDesLiens";
 import { Erreur } from "./composants";
 import { formaterDate } from "./format";
 import { Citer } from "./Rapport";
@@ -56,6 +57,8 @@ interface Reponse {
 
 const nombre = (n: number) => n.toLocaleString("fr");
 const pluriel = (n: number, mot: string) => `${nombre(n)} ${mot}${n > 1 ? "s" : ""}`;
+
+const ancre = (lien: Lien) => `lien-${lien.genre}-${lien.valeur}`;
 
 /** Ce que plusieurs preuves de l'affaire ont en commun. Le journal change `version` à chaque avis. */
 export function Liens(props: {
@@ -166,6 +169,18 @@ export function Liens(props: {
             : "Aucun élément commun. Il faut au moins deux preuves analysées dans l'affaire."}
         </p>
       )}
+      {vue && vue.liens.length > 0 && (
+        <CarteDesLiens
+          liens={vue.liens}
+          noms={noms}
+          genre={(g) => genres[g].nom}
+          ouvrir={(lien) => {
+            const fiche = document.getElementById(ancre(lien));
+            fiche?.scrollIntoView({ block: "start" });
+            fiche?.focus({ preventScroll: true });
+          }}
+        />
+      )}
       <ul className="liens">
         {vue?.liens.map((lien) => (
           <FicheLien
@@ -192,7 +207,7 @@ function FicheLien(props: {
   const [ouvert, setOuvert] = useState(false);
   const { avis } = lien;
   return (
-    <li aria-label={`${genres[lien.genre].nom} ${lien.valeur}`}>
+    <li id={ancre(lien)} tabIndex={-1} aria-label={`${genres[lien.genre].nom} ${lien.valeur}`}>
       <h2>
         <code>{lien.valeur}</code>
       </h2>

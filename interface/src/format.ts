@@ -39,6 +39,25 @@ export function formaterAvance(secondes: number): string {
   return `en ${secondes > 0 ? "avance" : "retard"} de ${parties.join(" ")}`;
 }
 
+/** Un temps d'attente : « 42 s », « 3 min 07 s », « 2 h 05 min », « 4 j ». */
+export function formaterAttente(secondes: number): string {
+  const s = Math.max(0, Math.floor(secondes));
+  const deux = (n: number) => String(n).padStart(2, "0");
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min ${deux(s % 60)} s`;
+  if (s < 86_400) return `${Math.floor(s / 3600)} h ${deux(Math.floor((s % 3600) / 60))} min`;
+  return `${Math.floor(s / 86_400)} j`;
+}
+
+/** Date telle que la chronologie la lit : « jj/mm/aaaa hh:mm:ss », en UTC. */
+export function ecrireInstant(date: Date): string {
+  const deux = (n: number) => String(n).padStart(2, "0");
+  return (
+    `${deux(date.getUTCDate())}/${deux(date.getUTCMonth() + 1)}/${String(date.getUTCFullYear()).padStart(4, "0")}` +
+    ` ${deux(date.getUTCHours())}:${deux(date.getUTCMinutes())}:${deux(date.getUTCSeconds())}`
+  );
+}
+
 const actions: Record<string, string> = {
   affaire_ouverte: "Affaire ouverte",
   affaire_exportee: "Affaire exportée",
