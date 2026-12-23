@@ -370,6 +370,7 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
             affaire={id}
             preuves={affaire.preuves}
             version={affaire}
+            analysees={new Set(suivi.analyses.filter((a) => a.constats).map((a) => a.preuve_id)).size}
             donner={peut("analyste") ? donnerAvis : undefined}
           />
         )}

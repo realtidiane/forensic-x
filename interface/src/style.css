@@ -196,6 +196,8 @@ main { flex: 1; min-width: 0; padding: 1.15rem var(--e-5) 4rem; }
 .titre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-3); margin-bottom: var(--e-4); }
 .titre > div:first-child { flex: 1; min-width: min(100%, 18rem); }
 .titre p { color: var(--encre-douce); max-width: 75ch; }
+.titre label { display: flex; align-items: center; gap: 0.5rem; max-width: 100%; }
+.titre label select { width: auto; min-width: 0; max-width: 26rem; }
 .lecture { max-width: 75ch; margin: 0 0 var(--e-4); color: var(--encre-douce); }
 .vide { padding: var(--e-5) 0; color: var(--encre-douce); max-width: 70ch; }
 .panneau > .vide, .avec-detail .vide { padding: var(--e-5) var(--e-4); }
@@ -262,7 +264,7 @@ a.tuile:hover > span { text-decoration: underline; }
 .succes { margin: 0 0 var(--e-3); padding: 0.55rem 0.8rem; border: 1px solid var(--succes); border-radius: var(--rayon); background: var(--succes-fond); }
 
 /* ---- Liste à gauche, détail à droite ---- */
-.avec-detail { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--trait); border-radius: var(--rayon-panneau); background: var(--papier); }
+.avec-detail { margin: var(--e-2) 0 var(--e-3); display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--trait); border-radius: var(--rayon-panneau); background: var(--papier); }
 .avec-detail.ouvert { grid-template-columns: minmax(0, 1fr) 24rem; }
 .avec-detail .defilement { margin: 0; border: 0; }
 .detail { position: sticky; top: calc(var(--haut) + 1px); align-self: start; max-height: calc(100vh - var(--haut) - 2px); overflow-y: auto; display: grid; align-content: start; gap: var(--e-4); padding: var(--e-4); border-left: 1px solid var(--trait); scrollbar-width: thin; scrollbar-color: var(--trait-fort) transparent; overflow-wrap: anywhere; }
@@ -430,6 +432,7 @@ button.citer[aria-pressed="true"] { color: var(--sur-action); background: var(--
 .rangs a, .rangs li > div { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; color: inherit; text-decoration: none; }
 .rangs a:hover { background: var(--survol); box-shadow: -0.5rem 0 0 var(--survol), 0.5rem 0 0 var(--survol); }
 .rangs :is(a, div) > :last-child { margin-left: auto; }
+.rangs :is(a, div) > small:last-child { flex: none; white-space: nowrap; }
 .rangs .deux { display: grid; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
 .rangs .deux:last-child { justify-items: end; text-align: right; flex: none; }
 .rangs .icone { color: var(--encre-douce); }
@@ -439,8 +442,8 @@ small.vif { color: var(--action); }
 
 /* ---- Opérations des moteurs ---- */
 .operations { padding: 0.6rem var(--e-4) 0.75rem; }
-.operations .rangee { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; }
-.operations .rangee > span { color: var(--encre-douce); font-size: var(--t-1); }
+.operations .rangee { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); }
+.operations .rangee > span { align-self: center; color: var(--encre-douce); font-size: var(--t-1); }
 .operations .piste { position: relative; border-bottom: 1px solid var(--trait); }
 .operations .piste i { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--trait); }
 .operations .piste a { position: absolute; min-width: 5px; height: 11px; border-radius: 2px; background: var(--neutre); transition: filter var(--vite); }
@@ -449,9 +452,9 @@ small.vif { color: var(--action); }
 .operations .piste a.en_cours { background: linear-gradient(90deg, var(--action), color-mix(in srgb, var(--action) 35%, transparent)); }
 .operations .piste a.en_attente { background: none; border: 1px dashed var(--bord-champ); }
 .operations .piste a.echouee { background: var(--critique); }
-.operations .axe { position: relative; height: 1.4rem; color: var(--encre-douce); font-size: var(--t-1); }
+.operations .axe { position: relative; height: 2.5rem; color: var(--encre-douce); font-size: var(--t-1); }
 .operations .axe span { position: absolute; top: 0.35rem; white-space: nowrap; }
-.operations .axe .maintenant { right: 0; color: var(--action); }
+.operations .axe .maintenant { top: 1.45rem; right: 0; color: var(--action); }
 .operations .bulle { top: auto; }
 .travaux li { padding: 0.1rem 0 0.1rem 0.75rem; border-left: 2px solid var(--trait-fort); }
 .travaux li + li { margin-top: 0.75rem; }
@@ -545,6 +548,7 @@ small.vif { color: var(--action); }
   .segments { flex-wrap: wrap; }
   select { max-width: 100%; }
   .titre label { display: block; max-width: 100%; }
+  .titre label select { max-width: 100%; }
   .titre > .boutons { max-width: 100%; }
   .operations .axe .tard { display: none; }
   .filtres .fin { margin-left: 0; }

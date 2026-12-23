@@ -2,7 +2,7 @@ import {
   ArrowRight, Copy, FileCheck, HardDrive, Link2, type LucideIcon, PenLine, ScanSearch,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import type { Source } from "./Analyses";
+import { dernieres, type Source } from "./Analyses";
 import { Bande } from "./Bande";
 import { BarreGravites, compterGraves, Icone, Panneau, Titre, Volet } from "./composants";
 import { formaterDate, nommerAction } from "./format";
@@ -55,13 +55,34 @@ export function Synthese(props: {
 
   const analysees = new Set(analyses.filter((a) => a.etat !== "annulee").map((a) => a.preuve_id));
   const vierges = affaire.preuves.filter((p) => !analysees.has(p.id)).length;
+  const nomDe = (id: string) => affaire.preuves.find((p) => p.id === id)?.nom ?? "ce disque";
   const graves = compterGraves(suivie?.alertes);
-  const taches: [string, Onglet, boolean?][] = [];
+  // Des journaux sortis d'un disque, dont aucune preuve tirée de lui n'a encore lu le contenu.
+  const extraits = dernieres(analyses).filter((a) => a.outil === "sleuthkit");
+  const lus = (disque: string, outils: string[]) => {
+    const tirees = new Set(affaire.preuves.filter((p) => p.origine_id === disque).map((p) => p.id));
+    return analyses.some((a) => tirees.has(a.preuve_id) && outils.includes(a.outil) && a.etat !== "annulee");
+  };
+  /** Le texte, l'écran où agir, et s'il s'agit d'un échec. */
+  const taches: [string, string, boolean?][] = [];
   if (affaire.statut === "ouverte") {
     if (affaire.preuves.length === 0) taches.push(["Déposer une première preuve", "preuves"]);
     if (suivie?.echouees)
       taches.push([`Reprendre ${pluriel(suivie.echouees, "analyse en échec", "analyses en échec")}`, "analyses", true]);
     if (vierges) taches.push([`Analyser ${pluriel(vierges, "preuve", "preuves")}`, "preuves"]);
+    for (const a of extraits) {
+      const { journal_windows = 0, journal_web = 0 } = a.constats ?? {};
+      if (journal_windows && !lus(a.preuve_id, ["hayabusa", "plaso"]))
+        taches.push([
+          `Analyser ${pluriel(journal_windows, "journal Windows sorti", "journaux Windows sortis")} de ${nomDe(a.preuve_id)}`,
+          `disque/${a.id}`,
+        ]);
+      if (journal_web && !lus(a.preuve_id, ["web"]))
+        taches.push([
+          `Analyser ${pluriel(journal_web, "journal web sorti", "journaux web sortis")} de ${nomDe(a.preuve_id)}`,
+          `disque/${a.id}`,
+        ]);
+    }
     if (graves) taches.push([`Examiner ${pluriel(graves, "alerte grave", "alertes graves")}`, "analyses"]);
     if (liens?.attente)
       taches.push([`Donner un avis sur ${pluriel(liens.attente, "lien proposé", "liens proposés")}`, "liens"]);

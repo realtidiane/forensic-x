@@ -184,6 +184,9 @@ def activite(acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
             " SELECT affaire_id, count(*) AS analyses,"
             " count(*) FILTER (WHERE finie_le IS NULL) AS en_cours,"
             " count(*) FILTER (WHERE etat = 'echouee') AS echouees,"
+            # Zéro alerte ne rassure que si un moteur en a cherché.
+            " count(*) FILTER (WHERE outil IN ('hayabusa', 'suricata')"
+            "   AND etat IN ('terminee', 'partielle')) AS cherchees,"
             " coalesce(sum((SELECT sum(value::int) FROM jsonb_each_text(constats))), 0)::bigint"
             "   AS constats,"
             " coalesce(alertes, '{}') AS alertes, max(coalesce(finie_le, demandee_le)) AS derniere"

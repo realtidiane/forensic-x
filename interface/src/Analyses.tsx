@@ -190,7 +190,11 @@ export function ResultatsDeSource(props: Lecture & { source: Source; nom: string
   );
   const lisibles = siennes.filter((a) => a.constats);
   const autres = dernieres(siennes).filter((a) => !a.constats);
-  const lue = lisibles.find((a) => a.id === props.ouverte) ?? lisibles[0];
+  // Un fichier sorti d'un disque ne doit pas cacher la liste de ceux que le disque contient.
+  const lue =
+    lisibles.find((a) => a.id === props.ouverte) ??
+    lisibles.find((a) => a.outil !== "extraction") ??
+    lisibles[0];
   const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
   return (
     <>
@@ -202,7 +206,6 @@ export function ResultatsDeSource(props: Lecture & { source: Source; nom: string
               Analyse{" "}
               <select
                 value={lue.id}
-                style={{ width: "auto", maxWidth: "min(26rem, 100%)" }}
                 onChange={(e) => props.ouvrir(e.target.value)}
               >
                 {lisibles.map((a) => (
@@ -928,13 +931,46 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
 
 export const Extremites = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>
-    {adresse(d.origine, d.port_origine)}
-    <small>vers {adresse(d.destination, d.port_destination)}</small>
+    {adresse(d.origine, d.port_origine) || "Non indiqué"}
+    {d.destination && <small>vers {adresse(d.destination, d.port_destination)}</small>}
   </>
 );
 
 const nombre = (valeur: unknown) => Number(valeur).toLocaleString("fr");
 const octets = (valeur: unknown) => (typeof valeur === "number" ? formaterTaille(valeur) : "volume inconnu");
+
+/** Les journaux de Zeek sans forme commune, nommés pour qui lit. */
+const echanges: Record<string, string> = {
+  dhcp: "Adresse attribuée (DHCP)", smb_files: "Fichier partagé (SMB)", smb_mapping: "Partage ouvert (SMB)",
+  kerberos: "Authentification Kerberos", ntlm: "Authentification NTLM", dce_rpc: "Appel à distance (DCE-RPC)",
+  rdp: "Bureau à distance (RDP)", ssh: "Connexion SSH", smtp: "Courriel (SMTP)", ftp: "Transfert FTP",
+};
+
+/** Zeek lit l'en-tête d'un programme qui passe sur le réseau ; il ne dit pas entre quelles adresses. */
+function ProgrammeTransmis({ details }: { details: string }) {
+  const champs = new Map(
+    details.split("\n").map((l) => {
+      const coupe = l.indexOf(" : ");
+      return [l.slice(0, coupe), l.slice(coupe + 3)] as const;
+    }),
+  );
+  const compile = champs.get("compile_ts");
+  const secondes = Number(compile);
+  return (
+    <>
+      Programme Windows vu dans la capture
+      <small>
+        {[champs.get("machine"), champs.get("os"), champs.get("subsystem")].filter(Boolean).join(", ")}
+      </small>
+      {compile && (
+        <small>
+          Date de compilation annoncée : {instant(secondes ? new Date(secondes * 1000).toISOString() : compile)}
+        </small>
+      )}
+      {champs.get("id") && <small>Fichier {champs.get("id")} de la capture</small>}
+    </>
+  );
+}
 
 /** Ce qui a circulé, en une phrase. Les valeurs exactes sont dans l'export et les sorties brutes. */
 export function Echange({ type, donnees: d }: { type: TypeReseau; donnees: Constat["donnees"] }) {
@@ -998,9 +1034,10 @@ export function Echange({ type, donnees: d }: { type: TypeReseau; donnees: Const
         </>
       );
     case "echange":
+      if (d.journal === "pe") return <ProgrammeTransmis details={texte(d.details)} />;
       return (
         <>
-          {texte(d.journal)}
+          {echanges[texte(d.journal)] ?? `Échange ${texte(d.journal)}`}
           <code>{texte(d.details)}</code>
         </>
       );

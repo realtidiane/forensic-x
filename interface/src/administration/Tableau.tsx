@@ -30,6 +30,9 @@ function relever(e: EtatSysteme): { grave: boolean; texte: string; vers?: string
   for (const d of e.disques)
     if (d.total && d.libre !== null && 1 - d.libre / d.total > PLEIN)
       points.push({ grave: true, texte: `Disque presque plein (${d.contenu.join(", ")}) : ${formaterTaille(d.libre)} libres.` });
+  const { memoire_totale, memoire_disponible } = e.machine;
+  if (1 - memoire_disponible / memoire_totale > PLEIN)
+    points.push({ grave: false, texte: `Mémoire du serveur presque pleine : ${formaterTaille(memoire_disponible)} disponibles.` });
   if (e.comptes) {
     if (e.comptes.echecs_24h >= 10)
       points.push({
@@ -92,7 +95,8 @@ function Jours({ jours }: { jours: { jour: string; nombre: number }[] }) {
   );
 }
 
-function Jauge({ nom, part, detail }: { nom: string; part: number; detail: string }) {
+/** `passagere` : une mesure qui peut monter à 100 % sans que rien n'aille mal, comme le processeur. */
+function Jauge({ nom, part, detail, passagere }: { nom: string; part: number; detail: string; passagere?: boolean }) {
   const pour = Math.round(part * 100);
   return (
     <li>
@@ -101,7 +105,7 @@ function Jauge({ nom, part, detail }: { nom: string; part: number; detail: strin
         <span>{pour} %</span>
       </div>
       <div
-        className={part > PLEIN ? "jauge pleine" : "jauge"}
+        className={part > PLEIN && !passagere ? "jauge pleine" : "jauge"}
         role="meter"
         aria-label={nom}
         aria-valuenow={pour}
@@ -253,6 +257,7 @@ export function Tableau() {
               />
               <Jauge
                 nom="Processeur"
+                passagere
                 part={Math.min(1, charge / coeurs)}
                 detail={`charge moyenne ${charge.toLocaleString("fr")} pour ${accorder(coeurs, "cœur")}, sur une minute`}
               />
