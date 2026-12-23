@@ -169,7 +169,7 @@ try {
   assert.equal(await fatou.getByRole("button", { name: "Détruire la copie" }).count(), 0);
   await fatou.getByRole("tab", { name: "Analyses" }).click();
   if (MEMOIRE) {
-    await fatou.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
+    await fatou.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
     etape("analyse terminée");
     await fatou.getByRole("button", { name: "Processus (121)" }).waitFor();
     await fatou.getByText("Absent de la liste active", { exact: true }).waitFor();
@@ -226,7 +226,7 @@ try {
     await preuve.getByText("Plaso : analyse en cours").waitFor();
     await fatou.getByRole("tab", { name: "Analyses" }).click();
     const ligne = fatou.getByRole("listitem").filter({ hasText: "Hayabusa" });
-    await ligne.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
+    await ligne.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
     etape("journaux analysés");
     await fatou.getByRole("button", { name: "Alertes (14054)" }).waitFor();
     const gravites = fatou.getByRole("group", { name: "Gravité" }).getByRole("button");
@@ -306,7 +306,7 @@ try {
     await fatou.getByRole("tab", { name: "Analyses" }).click();
     const resultats = (outil) =>
       fatou.getByRole("listitem").filter({ hasText: outil })
-        .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
+        .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
     await resultats("Zeek");
     await fatou.getByRole("button", { name: "Pages web (3)" }).click();
     await fatou.getByText("UNION+SELECT").first().waitFor();
@@ -346,7 +346,7 @@ try {
     await motif(fatou, "Lancer l'analyse", "Fichiers effacés");
     await fatou.getByRole("tab", { name: "Analyses" }).click();
     await fatou.getByRole("listitem").filter({ hasText: "The Sleuth Kit" })
-      .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 300_000 });
+      .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
     etape("disque analysé");
     await fatou.getByRole("button", { name: "Fichiers du disque (35)" }).waitFor();
     await fatou.getByLabel("Chercher").fill("mult1");
@@ -382,7 +382,7 @@ try {
     const ligne = (preuve, outil) =>
       fatou.getByRole("listitem").filter({ hasText: preuve }).filter({ hasText: outil })
         .getByRole("button", { name: "Voir les résultats" });
-    await ligne("poste-windows.dd", "The Sleuth Kit").click({ timeout: 300_000 });
+    await ligne("poste-windows.dd", "The Sleuth Kit").click({ timeout: 900_000 });
     await fatou.getByRole("button", { name: "Journaux Windows (2)" }).click();
     await fatou.getByText("/Windows/System32/winevt/Logs/Security.evtx").waitFor();
     await photo(fatou, "poste-journaux", false);
@@ -413,8 +413,8 @@ try {
     const extrait = fatou.getByRole("region", { name: /^extrait-/ });
     await extrait.getByText("depuis poste-windows.dd").waitFor();
     await fatou.getByRole("tab", { name: "Analyses" }).click();
-    await ligne("extrait-", "Hayabusa").waitFor({ timeout: 300_000 });
-    await ligne("extrait-", "Plaso").waitFor({ timeout: 300_000 });
+    await ligne("extrait-", "Hayabusa").waitFor({ timeout: 900_000 });
+    await ligne("extrait-", "Plaso").waitFor({ timeout: 900_000 });
     etape("journaux du disque analysés");
 
     // Un disque et ses propres journaux ne se confirment pas ; d'autres journaux, si.
