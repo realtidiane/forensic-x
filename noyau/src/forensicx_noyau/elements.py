@@ -25,6 +25,10 @@ EFFACE = "efface"
 IDENTIFIEE = "identifiee"
 # Une de ses requêtes à un serveur web ressemble à une attaque.
 ATTAQUE_WEB = "attaque_web"
+# Le fichier a été confié au moteur des programmes, ou l'un de ses textes cite cette valeur.
+EXAMINE = "examine"
+# Ce texte était caché : le programme le déchiffre ou le construit.
+TEXTE_CACHE = "texte_cache"
 # L'inverse d'un point d'appui : la capture montre le nom demandé avant de joindre cette adresse.
 NOMMEE = "nommee"
 
@@ -65,7 +69,8 @@ HABITUEL = re.compile(r"\\appdata\\local\\(microsoft|programs|google|packages)\\
 # Types sans élément utile, ou qui répètent un autre constat.
 SANS_ELEMENT = (
     "partition", "systeme", "certificat", "modification_fichier", "journal_windows",
-    "peripherique_usb", "journal_web", "visiteur_web",
+    "peripherique_usb", "journal_web", "visiteur_web", "fichier_extrait",
+    "regle_yara", "capacite",
 )  # fmt: skip
 # Volatility ne lit que les quatorze premiers caractères du nom d'un processus.
 NOM_COUPE = 14
@@ -251,6 +256,18 @@ def relever(type_: str, d: dict) -> Releve:
             r.commande(d.get("bibliotheque"))
             r.appuyer(DEMARRAGE, "programme", "domaine", "adresse")
             r.compte(d.get("compte") or d.get("utilisateur"))
+        case "programme_examine":
+            r.nom_de_fichier(re.split(r"[\\/]", str(d.get("fichier") or ""))[-1])
+            for champ in LONGUEURS:
+                r.empreinte(d.get(champ))
+            r.appuyer(EXAMINE)
+        case "texte_programme":
+            r.commande(d.get("texte"))
+            r.adresse(str(d.get("texte") or "").partition(":")[0])
+            r.appuyer(EXAMINE)
+            # Tout programme cite des sites connus en clair ; il n'en cache pas sans raison.
+            if str(d.get("nature")).startswith(("déchiffré", "construit")):
+                r.appuyer(TEXTE_CACHE)
         case "requete_web":
             # Tout Internet visite un serveur : une adresse publique n'y est pas un indice.
             if adresse := lire_adresse(d.get("origine")):

@@ -121,7 +121,10 @@ class Suivi:
             return
         partiel = demande.with_suffix(".partiel")
         with partiel.open("w", encoding="utf-8") as f:
-            json.dump({"version": 1, "fichier": a["fichier"], "sha256": a["sha256"]}, f)
+            contenu = {"version": 1, "fichier": a["fichier"], "sha256": a["sha256"]}
+            if a["precisions"]:
+                contenu["precisions"] = a["precisions"]
+            json.dump(contenu, f)
             f.flush()
             os.fsync(f.fileno())
         partiel.rename(demande)

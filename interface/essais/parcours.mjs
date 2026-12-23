@@ -509,9 +509,67 @@ try {
     await photo(fatou, "horloge-chronologie", false);
     await fatou.getByRole("tab", { name: "Journal" }).click();
     await fatou.getByText("Horloge en avance de 1 h, auparavant à l'heure").waitFor();
-    await fatou.getByText("Extraite de poste-windows.dd").waitFor();
+    // Les journaux web, puis les journaux Windows.
+    await fatou.getByText("Extraite de poste-windows.dd").nth(1).waitFor();
     for (const avis of JOURNAUX ? ["Lien confirmé", "Lien rejeté"] : [])
       await fatou.getByRole("listitem").filter({ hasText: avis }).getByText("PC01").waitFor();
+  }
+
+  // Un fichier choisi dans le disque, extrait puis examiné. Ce faux programme n'a que son début.
+  if (POSTE) {
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    const resultats = (preuve, outil) =>
+      fatou.getByRole("listitem").filter({ hasText: preuve }).filter({ hasText: outil })
+        .getByRole("button", { name: "Voir les résultats" });
+    const retour = fatou.getByRole("button", { name: "Toutes les analyses" });
+    if (await retour.count()) await retour.click();
+    await resultats("poste-windows.dd", "The Sleuth Kit").click();
+    await fatou.getByRole("button", { name: /^Fichiers du disque/ }).click();
+    await fatou.getByRole("searchbox").fill("Awa/copie.exe");
+    await fatou.getByRole("button", { name: "Extraire /Users/Awa/copie.exe" }).click();
+    await photo(fatou, "fichier-extraction", false);
+    await motif(fatou, "Extraire le fichier", "Programme lancé trois fois");
+    await fatou.getByText("Extraction demandée.").waitFor();
+    if (await retour.count()) await retour.click();
+    await resultats("poste-windows.dd", "Extraction d'un fichier").click({ timeout: 900_000 });
+    await fatou.getByText(createHash("sha256").update("MZ programme fictif").digest("hex")).first().waitFor();
+    await photo(fatou, "fichier-extrait", false);
+    await fatou.getByRole("button", { name: "Examiner ce fichier" }).click();
+    await motif(fatou, "Déposer et analyser", "Programme lancé trois fois");
+    await fatou.getByText("Son examen est demandé.").waitFor();
+    await retour.click();
+    await resultats("fichier-poste-windows.zip", "Examen de programme").click({ timeout: 900_000 });
+    await fatou.getByText("copie.exe").first().waitFor();
+    etape("fichier extrait du disque et examiné");
+  }
+
+  // Un script fabriqué, sans danger : il cite trois réglages de Windows qu'une règle publique cherche.
+  if (POSTE) {
+    const texte = String.raw`Software\Microsoft\Windows\Currentversion\Internet Settings
+ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
+    const script = { name: "reglages.ps1", mimeType: "text/plain", buffer: Buffer.from(texte) };
+    await moussa.getByRole("button", { name: "Déposer une preuve" }).click();
+    await remplir("", script);
+    await moussa.getByRole("button", { name: "Déposer la preuve" }).click();
+    await moussa.getByRole("region", { name: "reglages.ps1" }).waitFor();
+    await fatou.reload();
+    const suspect = fatou.getByRole("region", { name: "reglages.ps1" });
+    await suspect.getByRole("button", { name: "Créer une copie de travail" }).click();
+    await motif(fatou, "Créer la copie", "Script suspect");
+    await suspect.getByRole("button", { name: "Examiner le programme" }).click();
+    await photo(fatou, "programme-demande", false);
+    await motif(fatou, "Lancer l'analyse", "Script suspect");
+    await fatou.getByRole("tab", { name: "Analyses" }).click();
+    await fatou.getByRole("listitem").filter({ hasText: "reglages.ps1" })
+      .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
+    await fatou.getByText("Règles YARA reconnues : 1").first().waitFor();
+    await photo(fatou, "programme-fiche", false);
+    await fatou.getByRole("button", { name: "Règles reconnues (1)" }).click();
+    await fatou.getByText("Get_Windows_Proxy_Configuration").first().waitFor();
+    await photo(fatou, "programme-regles", false);
+    await fatou.getByRole("button", { name: /^Textes utiles/ }).click();
+    await fatou.getByText("http://203.0.113.77/outil.exe").first().waitFor();
+    etape("programme examiné");
   }
 
   await moussa.getByRole("link", { name: "Contrôler le registre" }).click();

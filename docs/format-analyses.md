@@ -11,6 +11,7 @@ Version 1. Toutes les dates sont en UTC, au format ISO 8601.
 | `version` | `1` |
 | `fichier` | Chemin de la copie de travail, relatif au dossier des copies |
 | `sha256` | Empreinte de l'original, vérifiée sur la copie avant l'analyse |
+| `precisions` | Facultatif. Pour l'extraction seulement : le fichier voulu (`chemin`, `entree`, `partition`, `octets`, `efface`), tel que le moteur disque l'a listé |
 
 Pour annuler, la plateforme écrit `demandes/<analyse>.annulation`, vide. Le moteur arrête l'outil,
 efface les sorties inachevées et rend l'état `annulee`.
@@ -82,6 +83,10 @@ changements de NTFS (`$UsnJrnl`) : `nom`, `ancien_nom`, `dossier`, `ancien_dossi
 `entree`. Son `type_date` vaut `creation`, `renommage` ou `effacement`. `dossier` est le chemin
 actuel du dossier, ou `null` s'il a disparu.
 
+Le moteur d'extraction est le même programme, lancé autrement. Il rend un seul `fichier_extrait` :
+`chemin`, `nom`, `octets`, `octets_attendus`, `sha256`, `partition`, `entree` et `efface`. Le fichier
+est dans `bruts/fichier-extrait.zip`, que la plateforme peut déposer comme preuve extraite.
+
 Trois types viennent de fichiers de Windows, gardés dans `bruts/traces-windows.zip` sous le nom
 `volume-PARTITION/ENTREE`. Ils portent `chemin`, `partition`, `entree` et `sha256` de ce fichier. Une
 `tache_planifiee` porte `nom`, `commande`, `arguments`, `dossier_de_travail`, `declencheurs`,
@@ -120,6 +125,15 @@ valeur par ligne avec son nombre. Une `requete_web` porte `origine`, `compte`, `
 dans ce journal. Son `type_date` vaut `requete`. Leurs `sources` donnent une ligne de
 `bruts/requetes.txt`, où chaque requête lue est recopiée. Un `journal_web`, rendu par le moteur
 disque, a les champs d'un `journal_windows` ; son archive est `bruts/journaux-web.zip`.
+
+Le moteur des programmes rend quatre types, sans date. Tous portent `fichier`, son nom, et `sha256`.
+Un `programme_examine` porte aussi `sha1`, `md5`, `octets`, `genre`, `entropie`, `regles` et
+`capacites` (leurs nombres) et `limites`, et pour un programme Windows `architecture`,
+`date_annoncee`, `imphash`, `pdb`, `signature`, `compresse` (sections au contenu désordonné),
+`nom_d_origine`, `editeur_annonce` et `description_annoncee`. Une `regle_yara` porte `regle`,
+`description`, `auteur`, `reference`, `source`, `licence`, `score`, `nombre` et `endroits`. Une
+`capacite` porte `nom`, `domaine`, `techniques` (ATT&CK), `comportements` (MBC), `nombre` et
+`endroits`. Un `texte_programme` porte `nature`, `texte` et `position`.
 
 Une analyse rend au plus un million de constats, 1 Mo par ligne.
 

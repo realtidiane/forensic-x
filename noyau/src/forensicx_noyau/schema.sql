@@ -39,6 +39,9 @@ CREATE INDEX IF NOT EXISTS constat_date ON noyau.constat (analyse_id, date, nume
 -- Une demande que son moteur ne prend pas repasse après les autres.
 ALTER TABLE noyau.analyse ADD COLUMN IF NOT EXISTS reportee_le timestamptz;
 
+-- Ce que le moteur doit chercher dans la copie, si ce n'est pas toute la copie.
+ALTER TABLE noyau.analyse ADD COLUMN IF NOT EXISTS precisions jsonb;
+
 -- La demande d'annulation est au journal ; l'analyse finit quand son moteur s'est arrêté.
 ALTER TABLE noyau.analyse ADD COLUMN IF NOT EXISTS annulee_le timestamptz;
 ALTER TABLE noyau.analyse DROP CONSTRAINT IF EXISTS analyse_etat_check;

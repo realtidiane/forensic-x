@@ -1,0 +1,25 @@
+[project]
+name = "moteur-programme"
+version = "0.1.0"
+description = "Moteur des programmes suspects de FORENSIC-X"
+requires-python = ">=3.13,<3.14"
+dependencies = ["flare-capa==10.0.0", "flare-floss==3.2.0", "pefile==2024.8.26", "yara-x==1.25.0"]
+
+[project.scripts]
+moteur-programme = "moteur_programme.moteur:principal"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

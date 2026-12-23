@@ -118,6 +118,36 @@ assert lus["saisie_windows"][1]["valeur"] == r"\\10.0.0.5\c$"
 assert (reglages["Version de Windows"], reglages["Nom de l'ordinateur"]) == ("Windows fictif", "PC01")
 print("Registre de Windows lu : sept sortes de faits.")
 FIN
+# Le même fichier, demandé seul au moteur d'extraction.
+docker rm -f $NOM >/dev/null
+demarrer -d --name $NOM -v "$T/copies:/copies:ro" -v "$T/demandes:/demandes:ro" \
+  -v "$T/resultats:/resultats" forensicx-moteur-sleuthkit \
+  python3 -c "from moteur_sleuthkit.fichier import principal; principal()" >/dev/null
+id=$(cat /proc/sys/kernel/random/uuid)
+python3 -I - "$poste" "$T/demandes/$id" <<'FIN'
+import json, os, sys
+lus = (json.loads(x) for x in open(f"{sys.argv[1]}/constats.jsonl", encoding="utf-8"))
+(d,) = [c["donnees"] for c in lus
+        if c["type"] == "fichier_disque" and c["donnees"]["chemin"] == "/Users/Awa/copie.exe"]
+sha256 = json.load(open(f"{sys.argv[1]}/manifeste.json", encoding="utf-8"))["sha256_entree"]
+champs = ("chemin", "entree", "partition", "octets", "efface")
+with open(f"{sys.argv[2]}.partiel", "w") as f:
+    json.dump({"version": 1, "fichier": "poste-windows.dd", "sha256": sha256,
+               "precisions": {nom: d[nom] for nom in champs}}, f)
+os.rename(f"{sys.argv[2]}.partiel", f"{sys.argv[2]}.json")
+FIN
+etat=$T/resultats/$id/etat.json
+for _ in $(seq 60); do
+  [ ! -f "$etat" ] || grep -q '"etat": "en_cours"' "$etat" || break
+  sleep 1
+done
+grep -q '"etat": "terminee"' "$etat" || { cat "$etat"; docker logs $NOM >&2; exit 1; }
+python3 -I - "$T/resultats/$id/bruts/fichier-extrait.zip" <<'FIN'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    assert z.namelist() == ["copie.exe"] and z.read("copie.exe") == b"MZ programme fictif"
+print("Fichier choisi, extrait à l'identique.")
+FIN
 # La base d'Internet Explorer que le projet Plaso publie pour ses propres essais.
 curl -fsSL --retry 3 -o "$T/WebCacheV01.dat" \
   https://raw.githubusercontent.com/log2timeline/plaso/20261027/test_data/WebCacheV01.dat

@@ -235,6 +235,26 @@ def test_visiteurs_d_un_serveur_web(client, affaire):
     assert lister(client)["liens"] == []
 
 
+def test_programme_examine(client, affaire):
+    fiche = {"fichier": "rançon.exe", "sha256": "ab" * 32}
+    affaire(PREUVE, "programme",
+        ("programme_examine", None, fiche),
+        ("texte_programme", None, {"nature": "adresse web", "texte": "https://exemple.test/a"}),
+        ("texte_programme", None, {"nature": "adresse IP", "texte": "10.9.8.7:4444"}))  # fmt: skip
+    copie = {"nature": "fichier", "chemin": "/Windows/x.exe", "sha256": "ab" * 32}
+    affaire(DISQUE, "sleuthkit", ("fichier_disque", None, copie))
+    affaire(RESEAU, "zeek", ("nom_demande", None, {"nom": "exemple.test"}),
+        ("flux", None, {"destination": "10.9.8.7"}))  # fmt: skip
+    liens = {(x["genre"], x["valeur"]) for x in lister(client)["liens"]}
+    # Un site cité en clair ne suffit pas : tous les programmes en citent.
+    assert liens == {("empreinte", "sha256 " + "ab" * 32), ("adresse", "10.9.8.7")}
+    cache = {"nature": "déchiffré par le programme", "texte": "https://exemple.test/a"}
+    affaire(PREUVE, "programme", ("texte_programme", None, cache))
+    assert ("domaine", "exemple.test") in {
+        (x["genre"], x["valeur"]) for x in lister(client)["liens"]
+    }
+
+
 def test_programmes_de_windows_identiques(client, affaire):
     """Deux ordinateurs ont le même calc.exe : ce n'est pas un lien."""
     calc = {"nature": "fichier", "chemin": "/Windows/System32/calc.exe", "sha256": "ab" * 32}

@@ -58,6 +58,13 @@ l'analyse : prévoir sa taille en place libre.
 - Les disques virtuels VMDK et VHD ne sont pas pris : un VMDK peut désigner d'autres fichiers à
   ouvrir, donc la copie d'une autre affaire.
 
+## Extraire un fichier
+
+`moteur_sleuthkit.fichier` sort de l'image un seul fichier, choisi dans la liste, d'un gigaoctet au
+plus. Il est rangé dans une archive, jamais lancé. Une taille différente de celle de la liste rend
+l'extraction « incomplète ». Un fichier effacé peut avoir perdu son contenu : l'empreinte ne prouve
+que ce qui a été lu, pas ce que le fichier était.
+
 ## Essais
 
     uv run pytest

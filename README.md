@@ -15,6 +15,7 @@ Plateforme d'investigation numérique à usage interne. Code propriétaire.
 | `moteurs/plaso/` | [Moteur de chronologie](moteurs/plaso/README.md) | Phase 2, lot 4 |
 | `moteurs/zeek/` | [Moteur réseau](moteurs/zeek/README.md) | Phase 3, lot 1 |
 | `moteurs/suricata/` | [Moteur des alertes réseau](moteurs/suricata/README.md) | Phase 3, lot 2 |
+| `moteurs/programme/` | [Moteur des programmes suspects](moteurs/programme/README.md) | Phase 6 |
 | `moteurs/web/` | [Moteur des journaux de serveurs web](moteurs/web/README.md) | Après la phase 5 |
 | `moteurs/sleuthkit/` | [Moteur disque](moteurs/sleuthkit/README.md) | Phase 3, lot 3 |
 | `outils/` | Contrôle du dépôt avant envoi, vérifications sans GitHub, banc de mesure des IA locales | Phase 1, lot 1 |

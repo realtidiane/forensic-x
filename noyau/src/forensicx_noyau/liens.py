@@ -20,6 +20,7 @@ from .elements import (
     ATTAQUE_WEB,
     DOSSIER,
     EFFACE,
+    EXAMINE,
     IDENTIFIEE,
     INJECTION,
     INTERNET,
@@ -27,21 +28,22 @@ from .elements import (
     NOMMEE,
     SANS_ELEMENT,
     TELECHARGEMENT,
+    TEXTE_CACHE,
     VERSION,
     relever,
 )
 
 # À augmenter quand une règle change : l'avis d'un analyste dit sur quelle version il porte.
-VERSION_REGLES = 3
+VERSION_REGLES = 4
 # La même connexion, ports compris, est dans deux preuves.
 CONNEXION = "meme_connexion"
 # Ce qui suffit à proposer un lien entre deux preuves d'origines différentes. Même une empreinte
 # commune en a besoin : deux ordinateurs ont des centaines de programmes de Windows identiques.
 SUFFISANTS = {
-    "adresse": {INTERNET, ALERTE, CONNEXION, TELECHARGEMENT, ATTAQUE_WEB},
-    "domaine": {ALERTE, TELECHARGEMENT},
+    "adresse": {INTERNET, ALERTE, CONNEXION, TELECHARGEMENT, ATTAQUE_WEB, EXAMINE},
+    "domaine": {ALERTE, TELECHARGEMENT, TEXTE_CACHE},
     "programme": {ALERTE, INTERNET, TELECHARGEMENT, INJECTION, DOSSIER},
-    "empreinte": {ALERTE, TELECHARGEMENT, INJECTION, DOSSIER, EFFACE},
+    "empreinte": {ALERTE, TELECHARGEMENT, INJECTION, DOSSIER, EFFACE, EXAMINE},
     "compte": {ALERTE},
     "machine": {IDENTIFIEE},
 }
