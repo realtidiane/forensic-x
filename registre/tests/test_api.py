@@ -189,10 +189,23 @@ def test_non_membre(comptes, dossier):
     preuve = deposer(comptes["gard"], dossier)["id"]
     autre = comptes["autre"]
     assert autre("GET", "/affaires", 200) == []
+    assert autre("GET", "/activite", 200) == {"preuves": [], "gestes": []}
     autre("GET", f"/affaires/{dossier}", 404)
     autre("GET", f"/affaires/{dossier}/historique", 404)
     autre("POST", f"/affaires/{dossier}/receptions", 404, RENSEIGNEMENTS)
     autre("POST", f"/preuves/{preuve}/verification", 404)
+
+
+def test_activite(comptes, dossier):
+    preuve = deposer(comptes["gard"], dossier)["id"]
+    vue = comptes["anal"]("GET", "/activite", 200)
+    (p,) = vue["preuves"]
+    assert (p["id"], p["affaire_id"]) == (preuve, dossier)
+    # Ni l'autorisation, ni l'emplacement dans le coffre, ni les motifs.
+    assert set(p) == {"id", "affaire_id", "nom", "nature", "sha256", "taille", "deposee_le"}
+    geste = vue["gestes"][0]
+    assert geste["action"] == "preuve_deposee" and "motif" not in geste
+    assert comptes["audi"]("GET", "/activite", 200) == vue
 
 
 def test_membre_retire(comptes, dossier):

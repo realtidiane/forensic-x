@@ -4,6 +4,7 @@ import io
 import json
 import os
 import zipfile
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -337,6 +338,33 @@ def test_activite(client, suivi, analyses, analyse, repondre):
     assert (a["analyses"], a["echouees"], a["alertes"]) == (1, 1, {})
     assert [x["id"] for x in vue["recentes"]] == [seconde, analyse]
     refus = client.get("/api/analyses/activite", headers={"Authorization": "Bearer x"})
+    assert refus.status_code == 404
+
+
+def test_operations(client, suivi, analyses, analyse, repondre):
+    chemin = "/api/analyses/operations"
+    (o,) = client.get(chemin).json()["operations"]
+    assert (o["id"], o["debut"], o["fin"]) == (analyse, None, None)
+    dossier = analyses / "volatility" / "resultats" / analyse
+    dossier.mkdir()
+    (dossier / "etat.json").write_text('{"etat": "en_cours"}')
+    suivi.avancer()
+    vue = client.get(chemin).json()
+    (o,) = vue["operations"]
+    assert o["debut"] >= o["demandee_le"] and o["fin"] is None
+    vies = {m["outil"]: m["vie"] for m in vue["moteurs"]}
+    assert vies["volatility"] == "occupe" and vies["zeek"] == "muet"
+    # Les dates du moteur ne comptent que si elles tiennent entre la demande et la fin.
+    debut = datetime.now(UTC)
+    repondre(debut=debut.isoformat(), fin=debut.isoformat())
+    suivi.avancer()
+    (o,) = client.get(chemin).json()["operations"]
+    assert datetime.fromisoformat(o["debut"]) == debut
+    for faux in ({"debut": "1999-01-01T00:00:00Z", "fin": "2999-01-01T00:00:00Z"}, {"debut": 1}):
+        repondre(**faux)
+        (o,) = client.get(chemin).json()["operations"]
+        assert o["debut"] is None and o["fin"] == o["finie_le"]
+    refus = client.get(chemin, headers={"Authorization": "Bearer x"})
     assert refus.status_code == 404
 
 

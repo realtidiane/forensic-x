@@ -265,6 +265,11 @@ def affaires(r: Reg, p: Connecte) -> list[dict]:
     return r.lister_affaires(None if Role.AUDITEUR in p.roles else p.sujet)
 
 
+@api.get("/activite")
+def activite(r: Reg, p: Connecte) -> dict:
+    return r.activite(None if Role.AUDITEUR in p.roles else p.sujet)
+
+
 @api.post("/affaires", status_code=201)
 def ouvrir_affaire(corps: NouvelleAffaire, ctx: Ctx, conn: Conn, r: Reg, p: Responsable) -> dict:
     with conn.transaction():

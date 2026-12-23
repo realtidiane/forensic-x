@@ -24,6 +24,14 @@ def _silence(analyses: Path, outil: str) -> float | None:
         return None
 
 
+def vie(analyses: Path, outil: str, occupe: bool) -> str:
+    """Un moteur au travail ne donne plus signe de vie : la base dit qu'il est occupé."""
+    if occupe:
+        return "occupe"
+    silence = _silence(analyses, outil)
+    return "pret" if silence is not None and silence < DELAI_VIE else "muet"
+
+
 def etat(conn: psycopg.Connection, analyses: Path) -> dict:
     with conn.cursor(row_factory=dict_row) as curseur:
         lignes = curseur.execute(
@@ -43,14 +51,8 @@ def etat(conn: psycopg.Connection, analyses: Path) -> dict:
     moteurs = []
     for outil in OUTILS:
         nombres = connus.get(outil, vide)
-        silence = _silence(analyses, outil)
-        if nombres["en_cours"]:
-            vie = "occupe"
-        elif silence is not None and silence < DELAI_VIE:
-            vie = "pret"
-        else:
-            vie = "muet"
-        moteurs.append({"outil": outil, "vie": vie} | nombres)
+        etat_du_moteur = vie(analyses, outil, nombres["en_cours"] > 0)
+        moteurs.append({"outil": outil, "vie": etat_du_moteur} | nombres)
     espace = shutil.disk_usage(analyses)
     return {
         "moteurs": moteurs,
