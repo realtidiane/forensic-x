@@ -74,9 +74,9 @@ TYPES = {
     "connexion": "connexions réseau lues en mémoire",
     "zone_executable": "code injecté ou caché en mémoire",
     "systeme": "version de Windows lue en mémoire",
-    "fichier_disque": "fichiers et dossiers présents ou effacés sur le disque",
-    "modification_fichier": "dates de modification des fichiers",
-    "changement_fichier": "fichiers créés, renommés ou effacés, notés par Windows",
+    "fichier_disque": "fichiers et dossiers présents sur le disque",
+    "modification_fichier": "fichiers dont le contenu a été modifié",
+    "changement_fichier": "fichiers effacés, supprimés, renommés ou créés",
     "tache_planifiee": "tâches planifiées",
     "visite_web": "pages visitées avec le navigateur du poste",
     "telechargement_web": "fichiers téléchargés avec le navigateur",
@@ -108,6 +108,7 @@ Exemples :
 - « Montre-moi ce qui concerne 203.0.113.24 » : types [], nom ""
 - « Est-ce que rapport.pdf apparaît quelque part ? » : types [], nom ""
 - « Tout ce qui s'est passé hier » : types [], nom ""
+- « Toutes les traces de « notes.txt » » : types [], nom ""
 - « Quels sites a-t-il visités ? » : types ["visite_web"], nom ""
 - « Qui est venu sur notre serveur web ? » : types ["visiteur_web"], nom ""
 - « Alertes Emotet » : types ["alerte"], nom "Emotet"
