@@ -636,12 +636,16 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   await chef.getByLabel("Prénom").fill("Ibrahima");
   await chef.getByLabel("Nom", { exact: true }).fill("Diallo");
   await chef.getByLabel("Courriel").fill("ibra@exemple.test");
+  // Le rôle administrateur exclut les autres, et l'écran le dit au moment du clic.
+  await chef.getByRole("checkbox", { name: /^administrateur/ }).check();
   await chef.getByRole("checkbox", { name: /^auditeur/ }).check();
+  await chef.getByText("Rôle décoché : administrateur.").waitFor();
   await chef.getByLabel("Motif").fill("Arrivée d'un auditeur");
   await chef.getByRole("button", { name: "Créer le compte" }).click();
   PROVISOIRES.ibra = await chef.getByRole("dialog").locator("code").innerText();
   await chef.getByRole("button", { name: "J'ai remis le mot de passe" }).click();
   await chef.getByRole("link", { name: "Ibrahima Diallo" }).click();
+  await chef.getByRole("navigation", { name: "Fil d'Ariane" }).getByText("Ibrahima Diallo").waitFor();
   await photo(chef, "administration-compte");
 
   // L'auditeur contrôle l'administrateur, et un responsable apprend qui peut lire ses affaires.
