@@ -1,7 +1,7 @@
 // Parcours complet dans un vrai navigateur : premières connexions avec code à usage unique,
 // ouverture d'une affaire, accès, dépôt, copie, journal. Données fictives seulement.
-// Trois comptes sans code enregistré sont nécessaires : awa (responsable), moussa (gardien)
-// et fatou (analyste).
+// Quatre comptes sans code enregistré sont nécessaires : awa (responsable), moussa (gardien),
+// fatou (analyste) et chef (administrateur).
 import assert from "node:assert/strict";
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { createReadStream, mkdirSync, readFileSync } from "node:fs";
@@ -597,6 +597,50 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   await moussa.getByText("Aucune anomalie.").waitFor({ timeout: 180_000 });
   await photo(moussa, "controle");
 
+  // Espace administrateur : les comptes et le système, jamais le contenu des affaires.
+  const { page: chef } = await connecter("chef");
+  const jetons = [];
+  chef.on("request", (r) => r.headers().authorization && jetons.push(r.headers().authorization));
+  await chef.reload();
+  const etatMoteurs = chef.getByRole("region", { name: "État des moteurs" });
+  await etatMoteurs.waitFor();
+  assert.equal(await etatMoteurs.getByText(/^(Prêt|Au travail)$/).count(), 9);
+  assert.equal(await chef.getByText(reference).count(), 0);
+  await photo(chef, "administration");
+  const refus = await chef.request.get(`${URL_SITE}/api/affaires`, { headers: { Authorization: jetons[0] } });
+  assert.equal(refus.status(), 403);
+
+  await chef.getByRole("navigation").getByRole("link", { name: "Créer un compte" }).click();
+  await chef.getByLabel("Identifiant").fill("ibra");
+  await chef.getByLabel("Prénom").fill("Ibrahima");
+  await chef.getByLabel("Nom", { exact: true }).fill("Diallo");
+  await chef.getByLabel("Courriel").fill("ibra@exemple.test");
+  await chef.getByRole("checkbox", { name: /^auditeur/ }).check();
+  await chef.getByLabel("Motif").fill("Arrivée d'un auditeur");
+  await chef.getByRole("button", { name: "Créer le compte" }).click();
+  PROVISOIRES.ibra = await chef.getByRole("dialog").locator("code").innerText();
+  await chef.getByRole("button", { name: "J'ai remis le mot de passe" }).click();
+  await chef.getByRole("link", { name: "Ibrahima Diallo" }).click();
+  await photo(chef, "administration-compte");
+
+  // L'auditeur contrôle l'administrateur, et un responsable apprend qui peut lire ses affaires.
+  const { page: ibra } = await connecter("ibra");
+  await ibra.getByRole("link", { name: "Journal des comptes" }).click();
+  await ibra.getByText("Arrivée d'un auditeur").first().waitFor();
+  await awa.reload();
+  await awa.getByText(/ibra peut maintenant lire toutes les affaires/).first().waitFor();
+
+  await chef.getByRole("button", { name: "Désactiver" }).click();
+  await motif(chef, "Désactiver le compte", "Fin de la mission");
+  await chef.getByRole("button", { name: "Réactiver" }).waitFor();
+  await ibra.goto("about:blank");
+  await ibra.goto(URL_SITE);
+  await ibra.fill("#username", "ibra");
+  await ibra.fill("#password", MOT_DE_PASSE);
+  await ibra.click("[type=submit]");
+  await ibra.getByText(/désactivé/).first().waitFor();
+  etape("compte créé, contrôlé puis désactivé par l'administrateur");
+
   // Deuxième connexion : le code est exigé, et un code faux est refusé.
   await fatou.setViewportSize({ width: 1280, height: 900 });
   await fatou.getByRole("button", { name: "Se déconnecter" }).click();
@@ -613,7 +657,7 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   await fatou.click("[type=submit]");
   await fatou.getByRole("button", { name: "Se déconnecter" }).waitFor();
 
-  for (const p of [awa, moussa, fatou]) assert.deepEqual(p.erreurs, []);
+  for (const p of [awa, moussa, fatou, chef, ibra]) assert.deepEqual(p.erreurs, []);
   console.log("Parcours réussi.");
 } catch (e) {
   for (const [i, c] of navigateur.contexts().entries())

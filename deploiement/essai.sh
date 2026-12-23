@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installe tout sur une machine neuve, crée trois comptes fictifs et joue le parcours complet
+# Installe tout sur une machine neuve, crée quatre comptes fictifs et joue le parcours complet
 # dans un navigateur. Playwright doit être disponible, ou PLAYWRIGHT_IMAGE nommer son image.
 # IMAGE_PUBLIQUE : dossier rempli par moteurs/volatility/tests/image_publique.sh et
 # moteurs/hayabusa/tests/journaux_publics.sh, moteurs/zeek/tests/captures_publiques.sh et
@@ -31,6 +31,7 @@ creer() { provisoires+="\"$1\":\"$(./gerer.py creer-compte "$@" | sed 's/.* //')
 creer awa Awa Ndiaye awa@exemple.test responsable
 creer moussa Moussa Fall moussa@exemple.test gardien
 creer fatou Fatou Sarr fatou@exemple.test analyste
+creer chef Chef Diop chef@exemple.test administrateur
 ./gerer.py lister-comptes
 export FORENSICX_ESSAI_PROVISOIRES="${provisoires%,}}"
 export FORENSICX_ESSAI_MOT_DE_PASSE="essai-$(head -c 9 /dev/urandom | base64 | tr +/ -_)"
@@ -80,11 +81,13 @@ fi
 
 # Ce qui ne doit pas être joignable depuis la passerelle.
 for chemin in /admin/ /realms/master/ /realms/forensicx/account/ /metrics /health/ready \
-    /interne/analyses/0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11/{fin,extrait}; do
+    /interne/analyses/0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11/{fin,extrait} \
+    /interne/administration/{journal,etat}; do
     code=$(curl -sk -o /dev/null -w '%{http_code}' "https://localhost:8443$chemin")
     [ "$code" = 404 ] || { echo "$chemin répond $code au lieu de 404" >&2; exit 1; }
 done
 [ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost:8443/api/affaires)" = 401 ]
+[ "$(curl -sk -o /dev/null -w '%{http_code}' https://localhost:8443/api/administration/comptes)" = 401 ]
 if $docker compose exec -T registre python3 -c \
     "import socket; socket.create_connection(('1.1.1.1', 443), 4)" 2>/dev/null; then
     echo "Le registre peut joindre Internet." >&2; exit 1
@@ -123,6 +126,7 @@ grep -q journal_recul /tmp/retour
 machine_neuve
 ./sauvegarde.py restaurer "$support"
 ./gerer.py lister-comptes | grep -q '^fatou : Fatou Sarr, analyste$'
+./gerer.py lister-comptes | grep -q '^ibra (désactivé) : Ibrahima Diallo, auditeur$'
 # L'analyse arrêtée pendant le parcours n'a pas de manifeste.
 diff <($docker compose exec -T base-noyau psql -U noyau -Atc 'SELECT sha256_manifeste FROM noyau.analyse WHERE sha256_manifeste IS NOT NULL' | sort) \
     <(sha256sum "$donnees"/analyses/*/resultats/*/manifeste.json | cut -d' ' -f1 | sort)
@@ -135,6 +139,7 @@ machine_neuve
 ./sauvegarde.py restaurer "$migration" | tee /tmp/migration
 grep -q "Rien n'a été perdu" /tmp/migration
 ./gerer.py lister-comptes | grep -q '^fatou : Fatou Sarr, analyste$'
+./gerer.py lister-comptes | grep -q '^ibra (désactivé) : Ibrahima Diallo, auditeur$'
 machine_neuve
 python3 -I - "$migration" <<'FIN'
 import json, pathlib, sys

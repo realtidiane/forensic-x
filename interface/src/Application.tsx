@@ -1,6 +1,8 @@
-import { FolderPlus, LayoutDashboard, LogOut, Menu, Moon, Search, ShieldCheck, Sun } from "lucide-react";
+import { FolderPlus, LayoutDashboard, LogOut, Menu, Moon, ScrollText, Search, ShieldCheck, Sun } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Accueil } from "./Accueil";
+import { Avis } from "./administration/Avis";
+import { PageJournal } from "./administration/Journal";
 import { useActivite } from "./activite";
 import { DossierAffaire, onglets } from "./DossierAffaire";
 import { Annonces, Champ, Erreur, Icone, valeurs } from "./composants";
@@ -22,7 +24,6 @@ export function Application({ moi }: { moi: Moi }) {
   const [ancre, setAncre] = useState(lireAncre);
   const [recherche, setRecherche] = useState(false);
   const [deplie, setDeplie] = useState(false);
-  const [theme, changerTheme] = useTheme();
   const suivi = useActivite();
   // « affaire/onglet/analyse », ou le nom d'une page.
   const [page = "", onglet, analyse] = ancre.split("/");
@@ -68,6 +69,9 @@ export function Application({ moi }: { moi: Moi }) {
   const pages: Destination[] = [
     { nom: "Tableau de bord", vers: "#", icone: LayoutDashboard },
     ...(controleur ? [{ nom: "Contrôler le registre", vers: "#controle", icone: ShieldCheck }] : []),
+    ...(moi.roles.includes("auditeur")
+      ? [{ nom: "Journal des comptes", vers: "#journal-des-comptes", icone: ScrollText }]
+      : []),
   ];
   const courante = affaires?.find((a) => a.id === page);
   const activites = new Map(suivi.activite?.affaires.map((a) => [a.affaire_id, a]));
@@ -165,32 +169,11 @@ export function Application({ moi }: { moi: Moi }) {
             })}
           </ul>
         </nav>
-        <div className="compte">
-          <div>
-            <span className="initiales" aria-hidden="true">
-              {moi.nom.split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase()}
-            </span>
-            <span>
-              {moi.nom}
-              <small>{moi.roles.join(", ")}</small>
-            </span>
-            <button
-              className="nu theme"
-              aria-label={theme === "nuit" ? "Passer en clair" : "Passer en sombre"}
-              title={theme === "nuit" ? "Passer en clair" : "Passer en sombre"}
-              onClick={changerTheme}
-            >
-              <Icone de={theme === "nuit" ? Sun : Moon} />
-            </button>
-          </div>
-          <button className="discret" onClick={() => keycloak.logout()}>
-            <Icone de={LogOut} />
-            Se déconnecter
-          </button>
-        </div>
+        <PiedDeRail moi={moi} />
       </header>
 
       <main>
+        <Avis sujet={moi.sujet} identifiant={moi.identifiant} />
         {moi.alerte && (
           <p className="erreur" role="alert">
             Au démarrage, le registre ne correspondait pas aux scellés externes : base restaurée ou
@@ -202,6 +185,8 @@ export function Application({ moi }: { moi: Moi }) {
           <NouvelleAffaire apres={charger} />
         ) : page === "controle" && controleur ? (
           <Controle />
+        ) : page === "journal-des-comptes" && moi.roles.includes("auditeur") ? (
+          <PageJournal />
         ) : dossier ? (
           <DossierAffaire
             key={page}
@@ -226,6 +211,36 @@ export function Application({ moi }: { moi: Moi }) {
         )}
       </main>
       <Annonces />
+    </div>
+  );
+}
+
+/** Qui est connecté, le thème et la déconnexion, au bas du menu. */
+export function PiedDeRail({ moi }: { moi: Moi }) {
+  const [theme, changerTheme] = useTheme();
+  return (
+    <div className="compte">
+      <div>
+        <span className="initiales" aria-hidden="true">
+          {moi.nom.split(/\s+/).map((m) => m[0]).join("").slice(0, 2).toUpperCase()}
+        </span>
+        <span>
+          {moi.nom}
+          <small>{moi.roles.join(", ")}</small>
+        </span>
+        <button
+          className="nu theme"
+          aria-label={theme === "nuit" ? "Passer en clair" : "Passer en sombre"}
+          title={theme === "nuit" ? "Passer en clair" : "Passer en sombre"}
+          onClick={changerTheme}
+        >
+          <Icone de={theme === "nuit" ? Sun : Moon} />
+        </button>
+      </div>
+      <button className="discret" onClick={() => keycloak.logout()}>
+        <Icone de={LogOut} />
+        Se déconnecter
+      </button>
     </div>
   );
 }

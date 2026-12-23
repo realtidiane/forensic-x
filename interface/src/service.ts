@@ -1,6 +1,6 @@
 import Keycloak from "keycloak-js";
 
-export type Role = "gardien" | "analyste" | "responsable" | "auditeur";
+export type Role = "gardien" | "analyste" | "responsable" | "auditeur" | "administrateur";
 
 export interface Moi {
   identifiant: string;

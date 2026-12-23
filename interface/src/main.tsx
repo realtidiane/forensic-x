@@ -3,6 +3,7 @@ import "@fontsource-variable/atkinson-hyperlegible-mono";
 import "./style.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { Administration } from "./administration/Administration";
 import { Application } from "./Application";
 import { appeler, keycloak, type Moi } from "./service";
 import { appliquerTheme } from "./theme";
@@ -27,7 +28,7 @@ try {
   const moi = await appeler<Moi>("GET", "/moi");
   racine.render(
     <StrictMode>
-      <Application moi={moi} />
+      {moi.roles.includes("administrateur") ? <Administration moi={moi} /> : <Application moi={moi} />}
     </StrictMode>,
   );
 } catch (e) {

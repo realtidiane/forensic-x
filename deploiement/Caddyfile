@@ -1,5 +1,5 @@
 # Seule porte d'entrée. L'administration de Keycloak n'est pas publiée : les comptes se gèrent
-# sur le serveur, avec gerer.py.
+# par le service d'administration, qui inscrit tout au journal, ou sur le serveur avec gerer.py.
 {
 	admin off
 	skip_install_trust
@@ -17,6 +17,11 @@ https://{$FORENSICX_HOTE}:8443 {
 	@noyau path /api/analyses /api/analyses/* /api/chronologie /api/chronologie/* /api/exports /api/liens /api/liens/* /api/rapport /api/rapport/*
 	handle @noyau {
 		reverse_proxy noyau:8000
+	}
+
+	@administration path /api/administration /api/administration/*
+	handle @administration {
+		reverse_proxy administration:8000
 	}
 
 	handle /api/* {

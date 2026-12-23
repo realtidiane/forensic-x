@@ -14,6 +14,7 @@ class Role(StrEnum):
     ANALYSTE = "analyste"
     RESPONSABLE = "responsable"
     AUDITEUR = "auditeur"
+    ADMINISTRATEUR = "administrateur"
 
 
 class JetonInvalide(Exception):
@@ -59,9 +60,13 @@ class Verificateur:
             roles = contenu.get("realm_access", {}).get("roles", [])
         except (jwt.PyJWTError, KeyError, AttributeError) as e:
             raise JetonInvalide(str(e)) from e
+        roles = frozenset(r for r in Role if r in roles)
+        # Qui gère les comptes n'ouvre aucune affaire, même si un autre rôle lui a été donné.
+        if Role.ADMINISTRATEUR in roles:
+            roles = frozenset({Role.ADMINISTRATEUR})
         return Personne(
             sujet=contenu["sub"],
             identifiant=identifiant,
             nom=contenu.get("name") or identifiant,
-            roles=frozenset(r for r in Role if r in roles),
+            roles=roles,
         )

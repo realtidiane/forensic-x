@@ -27,6 +27,28 @@ gardez-en une copie hors du PC. Sans elle, aucune preuve n'est lisible.
 | gardien | déposer et vérifier les preuves de ses affaires, contrôler le registre |
 | analyste | créer et détruire les copies de travail de ses affaires, les analyser |
 | auditeur | lire toutes les affaires et contrôler le registre |
+| administrateur | gérer les comptes, les rôles et les sessions, surveiller le système ; aucune affaire |
+
+## Administrateur
+
+```bash
+./gerer.py creer-compte chef-admin Awa Ndiaye awa.admin@exemple.sn administrateur
+```
+
+Ce compte ouvre l'espace d'administration : comptes, sessions, moteurs, disques, journal des comptes.
+Il n'a aucun autre rôle : une personne qui enquête aussi garde un second compte pour ses affaires.
+
+- Chaque action demande un motif et s'inscrit au journal avant d'être faite.
+- Personne ne modifie son propre compte. Il reste ainsi toujours un administrateur actif.
+- Un compte se désactive, il ne se supprime pas : son nom est dans le journal.
+- Un administrateur pourrait réinitialiser un compte et entrer à la place de son titulaire, ou créer un
+  auditeur. Il ne peut pas le faire sans trace : le titulaire voit un avis à sa connexion suivante, et
+  les responsables et les auditeurs voient chaque nouvel auditeur pendant 30 jours.
+- `gerer.py` agit directement sur Keycloak, sans passer par ce journal : gardez-le pour le premier
+  administrateur et le dépannage.
+
+Si l'espace d'administration annonce que le service des comptes refuse l'accès, par exemple après une
+restauration : `./gerer.py relier-administration`.
 
 Autres commandes : `./gerer.py lister-comptes`, `desactiver-compte`, `reinitialiser-compte`
 (mot de passe ou téléphone perdu). L'administration de Keycloak n'est pas ouverte sur le réseau.
@@ -155,7 +177,7 @@ La relecture extérieure du registre et du coffre reste nécessaire avant tout u
 | `analyses` | noyau et sa base | non |
 | aucun | moteurs d'analyse : ils échangent par dossiers | non |
 | `identites` | Keycloak et sa base | non |
-| `facade` | passerelle, registre, noyau, Keycloak | non |
+| `facade` | passerelle, registre, noyau, administration, Keycloak | non |
 | `exterieur` | passerelle seule, ouverte sur 127.0.0.1 par défaut | oui |
 
 ## Essai complet

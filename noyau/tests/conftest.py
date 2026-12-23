@@ -145,7 +145,7 @@ def pool():
 @pytest.fixture
 def contexte(pool, registre, analyses):
     client = httpx2.Client(transport=httpx2.MockTransport(registre), base_url="http://registre")
-    return Contexte(pool, Registre(client, "secret"), analyses)
+    return Contexte(pool, Registre(client, "secret"), analyses, "secret-administration")
 
 
 @pytest.fixture

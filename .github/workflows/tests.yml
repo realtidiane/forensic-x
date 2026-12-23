@@ -40,7 +40,7 @@ jobs:
         working-directory: moteurs
       - run: pipx install uv
       - run: |
-          for d in registre noyau moteurs/*; do
+          for d in registre noyau administration moteurs/*; do
             echo "== $d"
             (cd $d && uv sync -q --locked && uv run ruff check . && uv run ruff format --check . && uv run pytest -q)
           done

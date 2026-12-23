@@ -58,7 +58,8 @@ services:
       FORENSICX_EMETTEUR: ${FORENSICX_URL}/realms/forensicx
       FORENSICX_CLES_EMETTEUR: http://comptes:8080/realms/forensicx/protocol/openid-connect/certs
       FORENSICX_SECRET_NOYAU: /run/secrets/noyau
-    secrets: [base_registre_service, noyau]
+      FORENSICX_SECRET_ADMINISTRATION: /run/secrets/administration
+    secrets: [base_registre_service, noyau, administration]
     volumes:
       - ${FORENSICX_COFFRE}:/donnees/coffre
       - ${FORENSICX_COPIES}:/donnees/copies
@@ -104,7 +105,8 @@ services:
       FORENSICX_REGISTRE: http://registre:8000
       FORENSICX_SECRET_NOYAU: /run/secrets/noyau
       FORENSICX_ANALYSES: /donnees/analyses
-    secrets: [base_noyau, noyau]
+      FORENSICX_SECRET_ADMINISTRATION: /run/secrets/administration
+    secrets: [base_noyau, noyau, administration]
     volumes:
       - ${FORENSICX_ANALYSES:?lancez ./gerer.py mettre-a-jour}:/donnees/analyses
     networks: [analyses, facade]
@@ -112,6 +114,30 @@ services:
     depends_on:
       base-noyau: { condition: service_healthy }
       registre: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/sante', timeout=3)"]
+      interval: 5s
+      retries: 20
+
+  # À part du registre : le service qui gère les comptes n'atteint ni le coffre ni une base.
+  administration:
+    <<: *durci
+    build: ../administration
+    user: "${FORENSICX_UID}:${FORENSICX_GID}"
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      FORENSICX_REGISTRE: http://registre:8000
+      FORENSICX_NOYAU: http://noyau:8000
+      FORENSICX_COMPTES: http://comptes:8080
+      FORENSICX_SECRET_ADMINISTRATION: /run/secrets/administration
+      FORENSICX_SECRET_COMPTES: /run/secrets/administration_comptes
+    secrets: [administration, administration_comptes]
+    networks: [facade]
+    mem_limit: 256m
+    depends_on:
+      registre: { condition: service_healthy }
+      noyau: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/sante', timeout=3)"]
       interval: 5s
@@ -276,6 +302,7 @@ services:
     depends_on:
       registre: { condition: service_healthy }
       noyau: { condition: service_healthy }
+      administration: { condition: service_healthy }
 
 networks:
   preuves: { internal: true }
@@ -297,3 +324,5 @@ secrets:
   comptes_admin: { file: ./prive/mots-de-passe/comptes_admin }
   base_noyau: { file: ./prive/mots-de-passe/base_noyau }
   noyau: { file: ./prive/mots-de-passe/noyau }
+  administration: { file: ./prive/mots-de-passe/administration }
+  administration_comptes: { file: ./prive/mots-de-passe/administration_comptes }

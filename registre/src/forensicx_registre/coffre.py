@@ -34,6 +34,8 @@ class Empreinte:
 
 
 class Coffre(Protocol):
+    dossier: Path
+
     def preparer(self, identifiant: UUID, source: BinaryIO, taille: int | None) -> Empreinte:
         """Écrit un original en attente et renvoie l'empreinte des octets lus."""
 
@@ -86,6 +88,7 @@ class CoffreFichiers:
     def __init__(self, racine: Path, cle: bytes):
         if not racine.is_dir():
             raise ErreurRegistre(f"Coffre introuvable : {racine}. Le support est-il branché ?")
+        self.dossier = racine
         self._originaux = racine / "originaux"
         self._attente = racine / "en-attente"
         self._cle = AESGCM(cle)

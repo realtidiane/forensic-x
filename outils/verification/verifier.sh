@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Joue toutes les vérifications du dépôt sans GitHub, sur le dernier commit :
-#   outils/verification/verifier.sh [registre|noyau|MOTEUR|installation]...
+#   outils/verification/verifier.sh [registre|noyau|administration|MOTEUR|installation]...
 # Sans argument : toutes. « changes [BASE] » ne joue que ce que les commits depuis BASE (origin/main
 # par défaut) peuvent casser, installation complète toujours comprise. Tout se passe dans un
 # conteneur qui a son propre Docker : une plateforme installée sur la même machine n'est ni arrêtée
@@ -20,6 +20,7 @@ if [ "${1:-}" = changes ]; then
     else
         grep -qE '^(registre|deploiement)/' <<<"$changes" && set -- "$@" registre
         grep -q '^noyau/' <<<"$changes" && set -- "$@" noyau
+        grep -q '^administration/' <<<"$changes" && set -- "$@" administration
         for m in moteurs/*/; do
             m=$(basename "$m"); grep -q "^moteurs/$m/" <<<"$changes" && set -- "$@" "$m"
         done

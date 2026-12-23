@@ -42,6 +42,7 @@ def ouvrir(admin, dsn, coffre, dossier_cles, scelles_externes, tmp_path):
             scelles=scelles_externes,
             cle_scelle=cles.lire_cle_scelle(dossier_cles / "scelle.cle"),
             secret_noyau="secret-de-test",
+            secret_administration="secret-administration",
         )  # fmt: skip
 
     return ouvrir
