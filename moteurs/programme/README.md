@@ -10,7 +10,7 @@ code sait faire et ses textes utiles.
 | Outil | Ce qu'il apporte |
 |---|---|
 | [capa](https://github.com/mandiant/capa) 10.0.0 (Apache 2.0) et ses règles | Capacités du code, avec les techniques MITRE ATT&CK |
-| [YARA-X](https://github.com/VirusTotal/yara-x) 1.25.0 (BSD) | Comparaison aux 5 088 règles de [YARA Forge](https://github.com/YARAHQ/yara-forge), du 20 décembre 2026 |
+| [YARA-X](https://github.com/VirusTotal/yara-x) 1.25.0 (BSD) | Comparaison aux 10 867 règles de [YARA Forge](https://github.com/YARAHQ/yara-forge), du 20 décembre 2026 |
 | [FLOSS](https://github.com/mandiant/flare-floss) 3.2.0 (Apache 2.0) | Textes que le programme déchiffre ou construit |
 | [pefile](https://github.com/erocarrera/pefile) (MIT) | Identité d'un programme Windows |
 

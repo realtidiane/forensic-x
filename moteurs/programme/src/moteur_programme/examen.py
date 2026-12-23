@@ -154,7 +154,11 @@ def chercher_textes(contenu: bytes) -> list[dict]:
                     avant = texte[max(t.start() - 15, 0) : t.start()].lower()
                     if nature == "adresse IP" and "version" in avant:
                         continue
-                    cle = nature, t.group()[:TEXTE_MAX]
+                    trouve = t.group()[:TEXTE_MAX]
+                    if nature == "adresse web":
+                        # La ponctuation du code ou de la phrase autour n'en fait pas partie.
+                        trouve = trouve.rstrip("\\.,;" if "(" in trouve else "\\.,;)")
+                    cle = nature, trouve
                     if len(trouves) < TEXTES_MAX:
                         trouves.setdefault(cle, m.start() + t.start() * largeur)
     return [{"nature": n, "texte": t, "position": p} for (n, t), p in trouves.items()]

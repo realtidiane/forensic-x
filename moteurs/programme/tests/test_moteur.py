@@ -240,3 +240,11 @@ def test_examen_lance_a_part(tmp_path, dossier_regles):
                 Path(dossier_regles) / "regles.yarc"]  # fmt: skip
     sortie = subprocess.run(commande, capture_output=True, check=True).stdout  # noqa: S603
     assert json.loads(sortie)["regles"][0]["regle"] == "essai"
+
+
+def test_la_ponctuation_ne_fait_pas_partie_d_une_adresse():
+    textes = chercher_textes(
+        b'echo "http://a.test/x\\"; voir (http://b.test/y). http://c.test/z_(1)'
+    )
+    adresses = [t["texte"] for t in textes if t["nature"] == "adresse web"]
+    assert adresses == ["http://a.test/x", "http://b.test/y", "http://c.test/z_(1)"]
