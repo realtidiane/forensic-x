@@ -15,7 +15,7 @@ export function Entrees({ entrees, courte }: { entrees: EntreeCompte[]; courte?:
     <ol className={courte ? "chaine courte" : "chaine"}>
       {entrees.map((e) => (
         <li key={e.sequence} className={e.action === "administration_echouee" ? "incident" : undefined}>
-          <time dateTime={e.date_utc}>{formaterDate(e.date_utc)}</time>
+          {!courte && <time dateTime={e.date_utc}>{formaterDate(e.date_utc)}</time>}
           <div>
             <strong>{nommerAction(e.action)}</strong> : {e.details.identifiant}
             <br />
@@ -33,7 +33,7 @@ export function Entrees({ entrees, courte }: { entrees: EntreeCompte[]; courte?:
                     </small>
                   ),
               )}
-            <small className="lignes">par {nommerActeur(e.acteur)}</small>
+            <small className="lignes">par {nommerActeur(e.acteur)}{courte && `, ${formaterDate(e.date_utc)}`}</small>
           </div>
           {!courte && <code title="Numéro dans le journal du registre">n° {e.sequence}</code>}
         </li>

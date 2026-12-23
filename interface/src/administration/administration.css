@@ -8,6 +8,9 @@
 .jours line { stroke: var(--trait); vector-effect: non-scaling-stroke; }
 .jours .axe { display: flex; justify-content: space-between; margin-top: 0.3rem; }
 .jours .bulle { top: 0; translate: -50% -110%; }
+.passages li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.15rem 1rem; padding: 0.5rem 0; border-top: 1px solid var(--trait); overflow-wrap: anywhere; }
+.passages li:first-child { border-top: 0; }
+.etat-compte { display: flex; align-items: center; gap: 0.75rem; }
 .jauges { display: grid; gap: 0.9rem; }
 .jauges > li > div:first-child { display: flex; justify-content: space-between; gap: 1rem; }
 .jauge { height: 8px; margin: 0.3rem 0; border-radius: 4px; background: var(--trait); overflow: hidden; }

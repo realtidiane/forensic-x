@@ -232,6 +232,13 @@ export function Tableau() {
               </div>
             </Carte>
           )}
+          <Carte titre="Dernières actions" action={<a href="#journal">Tout le journal</a>}>
+            {entrees?.length ? (
+              <Entrees entrees={entrees.slice(0, 5)} courte />
+            ) : (
+              <p className="aide">Aucune action sur les comptes.</p>
+            )}
+          </Carte>
         </div>
         <div className="pile">
           <Carte titre="Serveur">
@@ -265,9 +272,9 @@ export function Tableau() {
           </Carte>
           {!!e.comptes?.derniers_echecs.length && (
             <Carte titre="Derniers échecs de connexion">
-              <ul className="rangs">
+              <ul className="passages">
                 {e.comptes.derniers_echecs.map((c) => (
-                  <li key={c.date_utc + c.identifiant} className="deux">
+                  <li key={c.date_utc + c.identifiant}>
                     <span>{c.identifiant ?? "Identifiant non donné"}</span>
                     <small>{formaterDate(c.date_utc)}, depuis {c.adresse}</small>
                   </li>
@@ -275,13 +282,6 @@ export function Tableau() {
               </ul>
             </Carte>
           )}
-          <Carte titre="Dernières actions" action={<a href="#journal">Tout le journal</a>}>
-            {entrees?.length ? (
-              <Entrees entrees={entrees.slice(0, 5)} courte />
-            ) : (
-              <p className="aide">Aucune action sur les comptes.</p>
-            )}
-          </Carte>
         </div>
       </div>
     </>

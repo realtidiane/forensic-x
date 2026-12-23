@@ -153,6 +153,9 @@ function Formulaire(props: {
           Un auditeur lit toutes les affaires. Les responsables et les auditeurs en seront avertis.
         </p>
       )}
+      {compte && [...roles].sort().join() !== [...compte.roles].sort().join() && (
+        <p className="aide">Changer les rôles déconnecte la personne, qui pourra se reconnecter aussitôt.</p>
+      )}
       <Champ nom="motif" libelle="Motif" pattern=".*\S.*" maxLength={2000} aide="Inscrit au journal, avec votre nom." />
       <Erreur message={erreur} />
       <button disabled={enCours}>{compte ? "Enregistrer les changements" : "Créer le compte"}</button>
@@ -197,7 +200,7 @@ export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
       <div className="titre">
         <div>
           <h1>{nommer(c)}</h1>
-          <p>{c.identifiant} <EtatCompte actif={c.actif} /></p>
+          <p className="etat-compte">{c.identifiant} <EtatCompte actif={c.actif} /></p>
         </div>
         {!soi && (
           <div className="boutons">
@@ -226,7 +229,7 @@ export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
             </p>
           ) : (
             <Formulaire
-              key={version}
+              key={[c.prenom, c.nom, c.courriel, ...c.roles].join("\n")}
               compte={c}
               envoyer={async (corps) => {
                 const suite = await appeler<Suite>("PATCH", `/administration/comptes/${sujet}`, corps);
@@ -262,7 +265,7 @@ export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
             )}
           >
             {c.sessions.length === 0 ? <p className="aide">Cette personne n'est pas connectée.</p> : (
-              <ul className="rangs">
+              <ul className="passages">
                 {c.sessions.map((s) => (
                   <li key={s.id}>
                     Depuis {s.adresse}
@@ -274,12 +277,12 @@ export function FicheCompte({ sujet, moi }: { sujet: string; moi: string }) {
           </Carte>
           <Carte titre="Dernières connexions">
             {c.connexions.length === 0 ? <p className="aide">Aucune connexion enregistrée.</p> : (
-              <ul className="rangs">
+              <ul className="passages">
                 {c.connexions.slice(0, 8).map((x) => (
                   <li key={x.date_utc}>
                     <Pastille ton={x.reussie ? "succes" : "incident"} icone={x.reussie ? Check : CircleAlert}>
                       {x.reussie ? "Réussie" : "Refusée"}
-                    </Pastille>{" "}
+                    </Pastille>
                     <small>{formaterDate(x.date_utc)}, depuis {x.adresse}</small>
                   </li>
                 ))}
