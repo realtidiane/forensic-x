@@ -55,6 +55,15 @@ UPDATE noyau.analyse a SET constats = (
     FROM (SELECT type, count(*) AS n FROM noyau.constat WHERE analyse_id = a.id GROUP BY type) t
 ) WHERE constats IS NULL AND etat IN ('terminee', 'partielle');
 
+-- Nombre d'alertes par gravité, compté une fois pour le tableau de bord.
+ALTER TABLE noyau.analyse ADD COLUMN IF NOT EXISTS gravites jsonb;
+UPDATE noyau.analyse a SET gravites = (
+    SELECT jsonb_object_agg(gravite, n) FROM (
+        SELECT donnees->>'gravite' AS gravite, count(*) AS n FROM noyau.constat
+        WHERE analyse_id = a.id AND type = 'alerte' AND donnees->>'gravite' IS NOT NULL GROUP BY 1
+    ) t
+) WHERE gravites IS NULL AND constats ? 'alerte';
+
 -- Ce qui peut se retrouver dans une autre preuve, relevé dans les constats de chaque analyse.
 -- Tout se recalcule à partir des constats : `elements_version` dit avec quelle lecture.
 ALTER TABLE noyau.analyse ADD COLUMN IF NOT EXISTS elements_version integer NOT NULL DEFAULT 0;

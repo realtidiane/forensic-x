@@ -141,6 +141,7 @@ class Suivi:
         if manifeste.sha256_entree != a["sha256"]:
             raise ResultatInvalide("Le manifeste concerne un autre fichier.")
         nombres: Counter = Counter()
+        gravites: Counter = Counter()
         with conn.transaction():
             with conn.cursor().copy(
                 "COPY noyau.constat (analyse_id, numero, type, date, type_date, sources, donnees)"
@@ -148,14 +149,16 @@ class Suivi:
             ) as copie:
                 for numero, c in enumerate(resultats.lire_constats(racine, nom, manifeste), 1):
                     nombres[c.type] += 1
+                    if c.type == "alerte" and c.donnees.get("gravite"):
+                        gravites[str(c.donnees["gravite"])] += 1
                     copie.write_row((
                         a["id"], numero, c.type, c.date, c.type_date,
                         Jsonb([s.model_dump() for s in c.sources]), Jsonb(c.donnees),
                     ))  # fmt: skip
             if nombres:
                 conn.execute(
-                    "UPDATE noyau.analyse SET constats = %s WHERE id = %s",
-                    (Jsonb(nombres), a["id"]),
+                    "UPDATE noyau.analyse SET constats = %s, gravites = %s WHERE id = %s",
+                    (Jsonb(nombres), Jsonb(gravites) if gravites else None, a["id"]),
                 )
             self._finir(conn, a, etat.etat, etat.message, manifeste.version, sha256)
 

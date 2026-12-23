@@ -77,6 +77,9 @@ class Registre:
     def moi(self, autorisation: str) -> dict:
         return self._appeler("GET", "/api/moi", {"Authorization": autorisation})
 
+    def lister_affaires(self, autorisation: str) -> list[dict]:
+        return self._appeler("GET", "/api/affaires", {"Authorization": autorisation})
+
     def verifier_acces(self, affaire_id: UUID, autorisation: str) -> dict:
         return self._appeler("GET", f"/api/affaires/{affaire_id}", {"Authorization": autorisation})
 

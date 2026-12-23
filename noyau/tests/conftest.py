@@ -47,6 +47,8 @@ class FauxRegistre:
             return httpx2.Response(404, json={"detail": "Introuvable."})
         if requete.url.path == "/api/moi":
             return httpx2.Response(200, json={"nom": "Fatou <b>Sow</b>"})
+        if requete.url.path == "/api/affaires" and requete.method == "GET":
+            return httpx2.Response(200, json=[{"id": str(AFFAIRE)}])
         if requete.url.path.endswith("/historique"):
             return httpx2.Response(200, json=[
                 {"sequence": 1, "action": "affaire_ouverte", "motif": "=1+1", "details": {"a": "é"}}
