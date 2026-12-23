@@ -411,6 +411,7 @@ try {
     await fatou.getByRole("button", { name: "Analyser les journaux web" }).click();
     await motif(fatou, "Déposer et analyser", "Visiteurs du serveur");
     await fatou.getByText("Leur analyse est demandée.").waitFor();
+    await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
     await ligne("journaux-web-poste-windows.zip", "Journaux web").click({ timeout: 900_000 });
     await fatou.getByRole("button", { name: "Visiteurs (2)" }).click();
     await fatou.getByText("outil d'attaque ou de test : sqlmap (1)").waitFor();
