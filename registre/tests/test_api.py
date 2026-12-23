@@ -404,6 +404,7 @@ def test_extrait_relie_a_sa_preuve_d_origine(client, comptes, dossier):
     source, derivee = fiche["preuves"]
     assert source["origine_id"] is None and derivee["id"] == extrait
     assert derivee["origine_id"] == origine and derivee["nom"] == "extrait-poste-01.zip"
+    extraire(client, comptes["anal"], analyse, 422, prefixe="../x")
     assert derivee["methode"] == "Extraction par sleuthkit 4.15.0"
     assert derivee["autorisation"] == source["autorisation"]
     journal = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)

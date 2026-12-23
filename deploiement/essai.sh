@@ -89,7 +89,7 @@ if $docker compose exec -T registre python3 -c \
     "import socket; socket.create_connection(('1.1.1.1', 443), 4)" 2>/dev/null; then
     echo "Le registre peut joindre Internet." >&2; exit 1
 fi
-for moteur in volatility hayabusa plaso zeek suricata sleuthkit; do
+for moteur in volatility hayabusa plaso zeek suricata sleuthkit web; do
     if [ "$($docker compose exec -T moteur-$moteur ls /sys/class/net)" != lo ]; then
         echo "Le moteur $moteur a un accès réseau." >&2; exit 1
     fi

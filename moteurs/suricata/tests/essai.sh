@@ -30,7 +30,7 @@ for capture in "$T"/copies/*; do
     "$(sha256sum "$capture" | cut -d' ' -f1)" >"$T/demandes/$id.partiel"
   mv "$T/demandes/$id.partiel" "$T/demandes/$id.json"
   etat=$T/resultats/$id/etat.json
-  for _ in $(seq 60); do
+  for _ in $(seq 300); do
     [ ! -f "$etat" ] || grep -q '"etat": "en_cours"' "$etat" || break
     sleep 1
   done

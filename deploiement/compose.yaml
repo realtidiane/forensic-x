@@ -129,6 +129,15 @@ services:
       - ${FORENSICX_ANALYSES}/volatility/index:/index
       - ${FORENSICX_ANALYSES}/volatility/resultats:/resultats
 
+  moteur-web:
+    <<: [*durci, *moteur]
+    build: ../moteurs/web
+    tmpfs: ["/tmp:size=64m"]
+    volumes:
+      - ${FORENSICX_COPIES}:/copies:ro
+      - ${FORENSICX_ANALYSES}/web/demandes:/demandes:ro
+      - ${FORENSICX_ANALYSES}/web/resultats:/resultats
+
   moteur-hayabusa:
     <<: [*durci, *moteur]
     build: ../moteurs/hayabusa

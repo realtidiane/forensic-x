@@ -17,6 +17,7 @@ from psycopg_pool import ConnectionPool
 
 from .elements import (
     ALERTE,
+    ATTAQUE_WEB,
     DOSSIER,
     EFFACE,
     IDENTIFIEE,
@@ -31,13 +32,13 @@ from .elements import (
 )
 
 # À augmenter quand une règle change : l'avis d'un analyste dit sur quelle version il porte.
-VERSION_REGLES = 2
+VERSION_REGLES = 3
 # La même connexion, ports compris, est dans deux preuves.
 CONNEXION = "meme_connexion"
 # Ce qui suffit à proposer un lien entre deux preuves d'origines différentes. Même une empreinte
 # commune en a besoin : deux ordinateurs ont des centaines de programmes de Windows identiques.
 SUFFISANTS = {
-    "adresse": {INTERNET, ALERTE, CONNEXION, TELECHARGEMENT},
+    "adresse": {INTERNET, ALERTE, CONNEXION, TELECHARGEMENT, ATTAQUE_WEB},
     "domaine": {ALERTE, TELECHARGEMENT},
     "programme": {ALERTE, INTERNET, TELECHARGEMENT, INJECTION, DOSSIER},
     "empreinte": {ALERTE, TELECHARGEMENT, INJECTION, DOSSIER, EFFACE},
@@ -187,11 +188,12 @@ def _meme_origine(sources: list[dict]) -> bool:
 def _suffit(genre: str, appuis: set[str], sources: list[dict]) -> bool:
     """Joindre un site connu par son nom est banal : il faut alors un autre point d'appui.
 
-    Une alerte seule ne relie que des faits proches : une règle peut citer un nom très courant."""
+    Une alerte seule ne relie que des faits proches : une règle peut citer un nom très courant, et
+    les mêmes robots sondent tous les serveurs web."""
     banals = {INTERNET, CONNEXION} if NOMMEE in appuis else set()
     ecart = _ecart(sources)
     if ecart is not None and ecart > ELOIGNEES:
-        banals.add(ALERTE)
+        banals |= {ALERTE, ATTAQUE_WEB}
     return bool(appuis & (SUFFISANTS[genre] - banals))
 
 

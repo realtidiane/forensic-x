@@ -16,7 +16,7 @@ from psycopg.rows import dict_row
 NATURES = {"fait": "Faits constatés", "interpretation": "Interprétation de l'analyste"}
 OUTILS = {
     "volatility": "Volatility 3", "hayabusa": "Hayabusa", "plaso": "Plaso", "zeek": "Zeek",
-    "sleuthkit": "The Sleuth Kit", "suricata": "Suricata",
+    "sleuthkit": "The Sleuth Kit", "suricata": "Suricata", "web": "Journaux web",
 }  # fmt: skip
 ETATS = {
     "en_attente": "en attente", "en_cours": "en cours", "terminee": "terminée",
@@ -37,6 +37,8 @@ TYPES = {
     "nom_demande": "Nom demandé", "session_tls": "Session chiffrée",
     "certificat": "Certificat", "fichier": "Fichier vu sur le réseau",
     "echange": "Échange réseau", "flux": "Connexion réseau",
+    "requete_web": "Requête reçue par un serveur web", "visiteur_web": "Visiteur d'un serveur web",
+    "journal_web": "Journal de serveur web",
 }  # fmt: skip
 GENRES = {
     "adresse": "Adresse IP", "domaine": "Domaine", "programme": "Programme",

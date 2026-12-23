@@ -317,8 +317,23 @@ def test_verser_les_journaux_d_un_disque(client, suivi, analyse, repondre, regis
     (extrait,) = registre.extraits
     assert extrait["contenu"] == b"zip" and extrait["sha256"] == "c" * 64
     assert extrait["motif"] == "Suite" and "Journaux Windows" in extrait["nature"]
+    assert client.post(chemin, json=corps | {"genre": "web"}).status_code == 404
+    assert client.post(chemin, json=corps | {"genre": "../x"}).status_code == 422
     (dossier / "manifeste.json").write_text((dossier / "manifeste.json").read_text() + " ")
     assert client.post(chemin, json=corps).status_code == 409
+
+
+def test_verser_les_journaux_web_d_un_disque(client, suivi, analyse, repondre, registre):
+    sorties = {"constats.jsonl": hashlib.sha256(b"").hexdigest()}
+    dossier = repondre(sha256_sorties=sorties | {"bruts/journaux-web.zip": "d" * 64})
+    suivi.avancer()
+    (dossier / "bruts").mkdir()
+    (dossier / "bruts" / "journaux-web.zip").write_bytes(b"web")
+    corps = {"motif": "Suite", "genre": "web"}
+    assert client.post(f"/api/analyses/{analyse}/journaux", json=corps).status_code == 201
+    (extrait,) = registre.extraits
+    assert extrait["contenu"] == b"web" and extrait["prefixe"] == "journaux-web"
+    assert "serveurs web" in extrait["nature"]
 
 
 def test_analyse_echouee_sans_manifeste(client, suivi, analyse, analyses):
@@ -411,7 +426,7 @@ def test_export(client, suivi, analyse, repondre, registre, analyses):
     assert lignes[0]["sources"] == "bruts/windows.pslist.json:0"
     assert tableau("journal.csv")[0]["motif"] == "'=1+1"
     assert sorted(p.name for p in analyses.iterdir()) == [
-        "hayabusa", "plaso", "sleuthkit", "suricata", "volatility", "zeek",
+        "hayabusa", "plaso", "sleuthkit", "suricata", "volatility", "web", "zeek",
     ]  # fmt: skip
 
 

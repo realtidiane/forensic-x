@@ -279,7 +279,7 @@ def test_journaux_windows_extraits(analyser, d):
     assert a["sources"] == [{"fichier": "bruts/fichiers-52416.body", "ligne": 0}]
     assert b["donnees"]["nom"] == "volume-52416/A_b.EVTX"
     resultat = d.resultats / IDENTIFIANT
-    archive = resultat / "bruts" / journaux.ARCHIVE
+    archive = resultat / "bruts" / "journaux-windows.zip"
     with zipfile.ZipFile(archive) as z:
         assert z.namelist() == [a["donnees"]["nom"], b["donnees"]["nom"]]
         assert z.read(b["donnees"]["nom"]) == b"ElfFile"
@@ -290,11 +290,51 @@ def test_journaux_windows_extraits(analyser, d):
     assert not (resultat / "travail").exists()
 
 
+def test_journaux_web_extraits(analyser, d):
+    """Sur tous les systèmes de fichiers : la plupart des serveurs web sont sous Linux."""
+    ext = "File System Type: Ext4\nVolume Name: serveur\n"
+    etat, constats = analyser({
+        "mmls-0": TABLE, "fsstat-63": ext, "icat-63": "GET /", "fsstat-52416": NTFS,
+        "icat-52416": "GET /iis",
+        "fls-63": ligne("/var/log/apache2/access.log", "30")
+        + ligne("/var/log/nginx/boutique.log.2.gz", "31")
+        + ligne("/var/log/apache2/error.log", "32") + ligne("/var/log/auth.log", "33")
+        + ligne("/var/log/apache2/access.log.1 (deleted)", "34"),
+        "fls-52416": ligne("/inetpub/logs/LogFiles/W3SVC1/u_ex150902.log", "40-128-1")
+        + ligne("/xampp/apache/logs/access.log", "41-128-1"),
+    }, DISQUE)  # fmt: skip
+    assert "Journaux de serveurs web extraits : 4." in etat["message"]
+    lus = [c["donnees"] for c in constats if c["type"] == "journal_web"]
+    assert [x["nom"] for x in lus] == [
+        "volume-63/var_log_apache2_access.log", "volume-63/var_log_nginx_boutique.log.2.gz",
+        "volume-52416/inetpub_logs_LogFiles_W3SVC1_u_ex150902.log",
+        "volume-52416/xampp_apache_logs_access.log",
+    ]  # fmt: skip
+    with zipfile.ZipFile(d.resultats / IDENTIFIANT / "bruts" / "journaux-web.zip") as z:
+        assert z.read(lus[0]["nom"]) == b"GET /" and len(z.namelist()) == 4
+
+
+@pytest.mark.parametrize(
+    ("chemin", "pris"),
+    [
+        ("/var/log/apache2/other_vhosts_access.log.10.gz", True),
+        ("/var/log/httpd/ssl_access_log-20260101", True),
+        ("/opt/tomcat/logs/localhost_access_log.2015-09-02.txt", True),
+        ("/access.log", True), ("/srv/www/site-access.log", True),
+        ("/var/log/nginx/error.log", False), ("/var/log/syslog", False),
+        ("/home/a/accessoires.log", False), ("/home/a/access.logique/x", False),
+        ("/Users/a/access.log:flux", False),
+    ],
+)  # fmt: skip
+def test_noms_des_journaux_web(chemin, pris):
+    assert bool(journaux.WEB.fullmatch(chemin)) is pris
+
+
 def test_journal_illisible(analyser, d):
     etat, constats = analyser({"fsstat-0": NTFS, "fls-0": ligne(f"{LOGS}/Security.evtx")})
     assert etat["etat"] == "partielle" and "illisibles ou trop gros : 1." in etat["message"]
     assert not [c for c in constats if c["type"] == "journal_windows"]
-    assert not (d.resultats / IDENTIFIANT / "bruts" / journaux.ARCHIVE).exists()
+    assert not (d.resultats / IDENTIFIANT / "bruts" / "journaux-windows.zip").exists()
 
 
 def test_programmes_identifies(analyser, d):
@@ -347,8 +387,10 @@ def test_archive_des_journaux_reproductible(tmp_path):
     for essai in ("a", "b"):
         bruts = tmp_path / essai
         bruts.mkdir()
-        trouve = journaux.extraire([constat, constat], copier, bruts, tmp_path / f"{essai}-travail")
-        archives.append((bruts / journaux.ARCHIVE).read_bytes())
+        trouve = journaux.extraire(
+            journaux.GENRES[0], [constat, constat], copier, bruts, tmp_path / f"{essai}-travail"
+        )
+        archives.append((bruts / "journaux-windows.zip").read_bytes())
     assert archives[0] == archives[1]
     assert [c["donnees"]["nom"] for c in trouve.constats] == ["volume-0/a.evtx", "volume-0/a_.evtx"]
 

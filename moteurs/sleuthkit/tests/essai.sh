@@ -62,6 +62,14 @@ for nom, origine in attendus.items():
     assert extraits.read(nom) == publics.read(membre), nom
 print("Journaux Windows extraits, identiques à ceux déposés sur le disque.")
 FIN
+python3 -I - "$poste/bruts/journaux-web.zip" <<'FIN'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    (nom,) = z.namelist()
+    assert nom == "volume-0/xampp_apache_logs_access.log", nom
+    assert z.read(nom).count(b"\n") == 3
+print("Journal du serveur web extrait.")
+FIN
 python3 -I - "$poste/constats.jsonl" <<'FIN'
 import json, sys
 lus = [json.loads(x) for x in open(sys.argv[1], encoding="utf-8")]

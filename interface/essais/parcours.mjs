@@ -406,6 +406,22 @@ try {
       await fatou.getByRole("region", { name: "Tableau des résultats" }).getByText(lu).first().waitFor();
       await photo(fatou, `poste-registre-${vue.split(" ")[0].toLowerCase()}`, false);
     }
+    await fatou.getByRole("button", { name: "Journaux web (1)" }).click();
+    await fatou.getByText("/xampp/apache/logs/access.log").waitFor();
+    await fatou.getByRole("button", { name: "Analyser les journaux web" }).click();
+    await motif(fatou, "Déposer et analyser", "Visiteurs du serveur");
+    await fatou.getByText("Leur analyse est demandée.").waitFor();
+    await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
+    await ligne("journaux-web-poste-windows.zip", "Journaux web").click({ timeout: 900_000 });
+    await fatou.getByRole("button", { name: "Visiteurs (2)" }).click();
+    await fatou.getByText("outil d'attaque ou de test : sqlmap (1)").waitFor();
+    await photo(fatou, "web-visiteurs", false);
+    await fatou.getByRole("button", { name: "Requêtes reçues (3)" }).click();
+    await fatou.getByText("Indice à vérifier : script appelé dans un dossier de dépôt").waitFor();
+    await photo(fatou, "web-requetes", false);
+    await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
+    etape("journal web du disque analysé");
+    await ligne("poste-windows.dd", "The Sleuth Kit").click();
     await fatou.getByRole("button", { name: "Analyser les journaux Windows" }).click();
     await motif(fatou, "Déposer et analyser", "Connexions au poste");
     await fatou.getByText("Leurs deux analyses sont demandées.").waitFor();

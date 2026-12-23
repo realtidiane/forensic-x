@@ -474,6 +474,7 @@ def noyau(ctx: Ctx, x_forensicx_secret: Annotated[str, Header()] = "") -> None:
 async def deposer_extrait(
     analyse_id: UUID, nature: Texte, motif: Texte, sha256: Sha256, request: Request, ctx: Ctx,
     p: Annotated[Personne, Depends(identite)],
+    prefixe: Literal["extrait", "journaux-web"] = "extrait",
 ) -> dict:  # fmt: skip
     """Le noyau envoie ce qu'une analyse a sorti d'une preuve, à la demande d'un analyste.
 
@@ -488,7 +489,7 @@ async def deposer_extrait(
             exiger_membre(conn, r.affaire_d_analyse(analyse_id), p)
             identifiant = r.deposer_extrait(
                 analyse_id, _FluxRequete(request), nature=nature, remettant=p.nom,
-                acteur=p.acteur, motif=motif, sha256=sha256, taille=taille,
+                acteur=p.acteur, motif=motif, sha256=sha256, taille=taille, prefixe=prefixe,
             )  # fmt: skip
             return {"id": identifiant, "avertissement": _sceller(ctx, conn)}
 

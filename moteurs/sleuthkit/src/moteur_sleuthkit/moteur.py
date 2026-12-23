@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import changements, empreintes, registre, traces
 from .echange import Bilan, Echec, lancer, servir
-from .journaux import ARCHIVE, Extraction, extraire
+from .journaux import GENRES, Extraction, extraire
 from .morceaux import preparer
 
 CONSTATS_MAX = 1_000_000
@@ -347,8 +347,9 @@ class SleuthKit:
 
     def _extraire(
         self, copie: Path, bruts: Path, volumes: list[Volume], executions: list[dict]
-    ) -> tuple[Extraction, traces.Traces, registre.Registre]:
-        """Sort des volumes NTFS les journaux Windows, les tâches, l'historique web, le registre."""
+    ) -> tuple[list[Extraction], traces.Traces, registre.Registre]:
+        """Sort les journaux de Windows, les tâches, l'historique web et le registre des volumes
+        NTFS, et les journaux de serveurs web de tous les volumes."""
         travail = bruts.parent / "travail"
         secteurs = {v.partition.debut: v.partition.secteur for v in volumes}
 
@@ -361,11 +362,14 @@ class SleuthKit:
             (travail / f"entree-{entree}.json").replace(cible)
             return execution["code"] == 0 and cible.stat().st_size > 0
 
-        def fichiers() -> Iterator[dict]:
-            return chain.from_iterable(lire_fichiers(bruts, v) for v in volumes if v.ntfs)
+        def fichiers(tous: bool = False) -> Iterator[dict]:
+            return chain.from_iterable(lire_fichiers(bruts, v) for v in volumes if tous or v.ntfs)
 
         return (
-            extraire(fichiers(), copier, bruts, travail),
+            [
+                extraire(genre, fichiers(genre.type == "journal_web"), copier, bruts, travail)
+                for genre in GENRES
+            ],
             traces.lire(fichiers(), copier, bruts, travail),
             registre.lire(fichiers(), copier, bruts, travail),
         )
@@ -424,11 +428,11 @@ class SleuthKit:
         nombre = sum(1 for v in volumes for _ in lire_fichiers(bruts, v))
         modifies = sum(1 for v in volumes for _ in lire_modifications(bruts, v))
         effaces = sum(c["donnees"]["efface"] for v in volumes for c in lire_fichiers(bruts, v))
-        journaux, lues, ruches = self._extraire(copie, bruts, volumes, executions)
+        (journaux, web), lues, ruches = self._extraire(copie, bruts, volumes, executions)
         identifies = self._identifier(copie, bruts, volumes, executions)
         par_nom = Counter(nom for nom, _ in _changements(bruts, volumes))
         changes = par_nom.total()
-        constats += [*journaux.constats, *lues.constats, *ruches.constats]
+        constats += [*journaux.constats, *web.constats, *lues.constats, *ruches.constats]
         fixes = len(constats) + nombre
         reste = max(CONSTATS_MAX - fixes, 0)
         parts = partager(par_nom, max(reste - modifies, reste // 2))
@@ -442,7 +446,7 @@ class SleuthKit:
         )
         coupee = table_coupee(sortie, taille) or any(v.coupe for v in volumes)
         entier = (
-            not (inconnues or coupee or journaux.manquants or lues.illisibles)
+            not (inconnues or coupee or journaux.manquants or web.manquants or lues.illisibles)
             and not (ruches.illisibles or ruches.en_retard or identifies.restants)
             and all(v.complet and v.changements_complets is not False for v in volumes)
             and len(partitions) <= PARTITIONS_MAX
@@ -452,7 +456,7 @@ class SleuthKit:
             "terminee" if entier else "partielle",
             _message(
                 nombre, effaces, changes, gardes, total, volumes, inconnues, len(partitions),
-                coupee, journaux, lues, ruches, identifies,
+                coupee, journaux, web, lues, ruches, identifies,
             ),
             islice(suite, CONSTATS_MAX),
             {
@@ -468,7 +472,11 @@ class SleuthKit:
                 "ruches_illisibles": ruches.illisibles[:100],
                 "ruches_en_retard": ruches.en_retard[:100],
                 "archive_des_traces": f"bruts/{traces.ARCHIVE}" if lues.constats else None,
-                "archive_des_journaux": f"bruts/{ARCHIVE}" if journaux.constats else None,
+                "journaux_web_extraits": len(web.constats),
+                "archive_des_journaux": (
+                    f"bruts/{GENRES[0].archive}" if journaux.constats else None
+                ),
+                "archive_des_journaux_web": f"bruts/{GENRES[1].archive}" if web.constats else None,
             },
         )  # fmt: skip
 
@@ -476,8 +484,8 @@ class SleuthKit:
 def _message(
     nombre: int, effaces: int, changes: int, gardes: int, total: int, volumes: list[Volume],
     inconnues: list[Partition], partitions: int,
-    coupee: bool, journaux: Extraction, lues: traces.Traces, ruches: registre.Registre,
-    identifies: Empreintes,
+    coupee: bool, journaux: Extraction, web: Extraction, lues: traces.Traces,
+    ruches: registre.Registre, identifies: Empreintes,
 ) -> str:  # fmt: skip
     phrases = [f"Volumes lus : {len(volumes)}. Éléments : {nombre}, dont {effaces} effacés."]
     if changes:
@@ -490,6 +498,10 @@ def _message(
         phrases.append(f"Journaux Windows extraits : {len(journaux.constats)}.")
     if journaux.manquants:
         phrases.append(f"Journaux Windows illisibles ou trop gros : {journaux.manquants}.")
+    if web.constats:
+        phrases.append(f"Journaux de serveurs web extraits : {len(web.constats)}.")
+    if web.manquants:
+        phrases.append(f"Journaux de serveurs web illisibles ou trop gros : {web.manquants}.")
     if lues.taches or lues.historiques:
         phrases.append(
             f"Tâches planifiées lues : {lues.taches}. Historiques web lus : {lues.historiques}."

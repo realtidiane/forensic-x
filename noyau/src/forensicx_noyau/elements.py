@@ -23,6 +23,8 @@ DOSSIER = "dossier_inhabituel"
 DEMARRAGE = "demarrage"
 EFFACE = "efface"
 IDENTIFIEE = "identifiee"
+# Une de ses requêtes à un serveur web ressemble à une attaque.
+ATTAQUE_WEB = "attaque_web"
 # L'inverse d'un point d'appui : la capture montre le nom demandé avant de joindre cette adresse.
 NOMMEE = "nommee"
 
@@ -63,7 +65,7 @@ HABITUEL = re.compile(r"\\appdata\\local\\(microsoft|programs|google|packages)\\
 # Types sans élément utile, ou qui répètent un autre constat.
 SANS_ELEMENT = (
     "partition", "systeme", "certificat", "modification_fichier", "journal_windows",
-    "peripherique_usb",
+    "peripherique_usb", "journal_web", "visiteur_web",
 )  # fmt: skip
 # Volatility ne lit que les quatorze premiers caractères du nom d'un processus.
 NOM_COUPE = 14
@@ -249,6 +251,10 @@ def relever(type_: str, d: dict) -> Releve:
             r.commande(d.get("bibliotheque"))
             r.appuyer(DEMARRAGE, "programme", "domaine", "adresse")
             r.compte(d.get("compte") or d.get("utilisateur"))
+        case "requete_web":
+            # Tout Internet visite un serveur : une adresse publique n'y est pas un indice.
+            if adresse := lire_adresse(d.get("origine")):
+                r.ajouter("adresse", str(adresse), *([ATTAQUE_WEB] if d.get("indices") else []))
         case "visite_web":
             r.lien_web(d.get("adresse"))
             r.compte(d.get("utilisateur"))

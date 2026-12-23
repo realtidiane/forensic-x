@@ -9,11 +9,15 @@ l'analyse : prévoir sa taille en place libre.
 
 ## Ce que l'analyste doit savoir
 
-- Le moteur lit les noms, les tailles et les dates. Il ne garde le contenu que de quatre
+- Le moteur lit les noms, les tailles et les dates. Il ne garde le contenu que de cinq
   sortes de fichiers, s'ils ne sont pas effacés : les journaux Windows de
-  `Windows/System32/winevt/Logs` (`bruts/journaux-windows.zip`), les tâches planifiées et
+  `Windows/System32/winevt/Logs` (`bruts/journaux-windows.zip`), les journaux
+  des accès des serveurs web (`bruts/journaux-web.zip`), les tâches planifiées et
   l'historique des navigateurs (`bruts/traces-windows.zip`), et le registre de Windows, dont seules
   les clés utiles sont transcrites (`bruts/registre.txt`). La même image rend toujours les mêmes sorties.
+- Serveurs web : les journaux d'Apache, de nginx, de Tomcat et d'IIS sont reconnus à leur nom usuel
+  (`access.log`, `W3SVC1/u_ex….log`, le dossier `log/nginx`…), sur tous les systèmes de fichiers. Un
+  nom inhabituel n'est pas vu : il faut alors déposer ce journal à part.
 - Programmes : l'empreinte SHA-256 des programmes et des scripts est calculée (`sha256`,
   `bruts/empreintes.txt`), sans les écrire ni les lancer. Ne sont pas lus : les fichiers effacés ou
   de plus de 100 Mo, les bibliothèques (`.dll`, `.sys`) du dossier Windows et ses réserves de mises

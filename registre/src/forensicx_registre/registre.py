@@ -262,6 +262,7 @@ class Registre:
         motif: str,
         sha256: str,
         taille: int,
+        prefixe: str = "extrait",
     ) -> UUID:
         """Dépose des fichiers qu'une analyse a sortis d'une preuve, avec le lien vers celle-ci."""
         fin = self._analyse(analyse_id, "analyse_finie")
@@ -272,7 +273,7 @@ class Registre:
         # La place du préfixe et de l'extension, dans la limite de 255 octets.
         base = Path(origine["nom"]).stem.encode()[:200].decode(errors="ignore")
         reception = Reception(
-            nom=f"extrait-{base}.zip",
+            nom=f"{prefixe}-{base}.zip",
             nature=nature,
             remettant=remettant,
             lieu="FORENSIC-X",

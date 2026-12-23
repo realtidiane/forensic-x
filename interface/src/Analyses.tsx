@@ -21,6 +21,7 @@ export const outils: Record<string, string> = {
   plaso: "Plaso",
   sleuthkit: "The Sleuth Kit",
   suricata: "Suricata",
+  web: "Journaux web",
   zeek: "Zeek",
 };
 export const nommerOutil = (code: string) => outils[code] ?? code;
@@ -51,12 +52,15 @@ export function useAnalyses(affaire: string) {
   return { analyses, erreur, charger };
 }
 
+export type GenreJournaux = "windows" | "web";
+type AnalyserJournaux = (analyse: Analyse, genre: GenreJournaux) => void;
+
 export function Analyses(props: {
   analyses: Analyse[];
   preuves: Preuve[];
   erreur?: string;
   annuler?: (analyse: Analyse) => void;
-  analyserJournaux?: (analyse: Analyse) => void;
+  analyserJournaux?: AnalyserJournaux;
 }) {
   const [ouverte, setOuverte] = useState<string>();
   const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
@@ -117,6 +121,8 @@ export function Analyses(props: {
 
 const vues: [TypeConstat, string][] = [
   ["alerte", "Alertes"],
+  ["visiteur_web", "Visiteurs"],
+  ["requete_web", "Requêtes reçues"],
   ["evenement", "Événements"],
   ["processus", "Processus"],
   ["connexion", "Connexions"],
@@ -137,6 +143,7 @@ const vues: [TypeConstat, string][] = [
   ["reglage_windows", "Réglages"],
   ["partition", "Partitions"],
   ["journal_windows", "Journaux Windows"],
+  ["journal_web", "Journaux web"],
   ["machine", "Machines"],
   ["adresse_externe", "Adresses d'Internet"],
   ["echange_web", "Pages web"],
@@ -153,7 +160,7 @@ function Resultats(props: {
   nom: string;
   avance: number;
   fermer: () => void;
-  analyserJournaux?: (analyse: Analyse) => void;
+  analyserJournaux?: AnalyserJournaux;
 }) {
   const { analyse, nom, avance, fermer, analyserJournaux } = props;
   const [type, setType] = useState<TypeConstat>(
@@ -211,9 +218,16 @@ function Resultats(props: {
           celles d'origine ; seule la chronologie les corrige.
         </p>
       )}
-      {analyserJournaux && !!analyse.constats?.journal_windows && (
+      {analyserJournaux && !!(analyse.constats?.journal_windows || analyse.constats?.journal_web) && (
         <div className="boutons">
-          <button onClick={() => analyserJournaux(analyse)}>Analyser les journaux Windows</button>
+          {!!analyse.constats.journal_windows && (
+            <button onClick={() => analyserJournaux(analyse, "windows")}>
+              Analyser les journaux Windows
+            </button>
+          )}
+          {!!analyse.constats.journal_web && (
+            <button onClick={() => analyserJournaux(analyse, "web")}>Analyser les journaux web</button>
+          )}
         </div>
       )}
       <div className="filtres">
@@ -330,6 +344,19 @@ const gravites: Record<string, string> = {
   low: "Faible",
 };
 export const gravite = (code: unknown) => gravites[texte(code)] ?? texte(code);
+
+const journalExtrait: [string, (c: Constat) => ReactNode][] = [
+  [
+    "Journal",
+    (c) => (
+      <>
+        <code>{texte(c.donnees.chemin)}</code>
+        <small>{octets(c.donnees.octets)}</small>
+      </>
+    ),
+  ],
+  ["Empreinte SHA-256", (c) => <code>{texte(c.donnees.sha256)}</code>],
+];
 
 const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
   processus: [
@@ -518,17 +545,38 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
     ["Réglage", (c) => texte(c.donnees.nom)],
     ["Valeur", (c) => <span className="lignes">{valeurReglage(c)}</span>],
   ],
-  journal_windows: [
+  journal_windows: journalExtrait,
+  journal_web: journalExtrait,
+  visiteur_web: [
+    [
+      "Adresse",
+      (c) => (
+        <>
+          <code>{texte(c.donnees.adresse)}</code>
+          <small>
+            {nombre(c.donnees.requetes)} requêtes, dont {nombre(c.donnees.refusees)} refusées
+          </small>
+        </>
+      ),
+    ],
+    ["Indices", (c) => <span className="lignes">{texte(c.donnees.indices) || "Aucun"}</span>],
+    ["Première requête", (c) => instant(c.donnees.premiere)],
+    ["Dernière requête", (c) => instant(c.donnees.derniere)],
+    ["Logiciels annoncés", (c) => <span className="lignes">{texte(c.donnees.logiciels)}</span>],
+  ],
+  requete_web: [
+    ["Date", (c) => instant(c.date)],
+    ["Requête", (c) => <RequeteWeb donnees={c.donnees} />],
+    ["Réponse", (c) => texte(c.donnees.statut)],
     [
       "Journal",
       (c) => (
         <>
-          <code>{texte(c.donnees.chemin)}</code>
-          <small>{octets(c.donnees.octets)}</small>
+          <code>{texte(c.donnees.journal)}</code>
+          <small>ligne {texte(c.donnees.ligne)}</small>
         </>
       ),
     ],
-    ["Empreinte SHA-256", (c) => <code>{texte(c.donnees.sha256)}</code>],
   ],
   modification_fichier: [
     ["Modifié", (c) => instant(c.date)],
@@ -644,6 +692,7 @@ export const Extremites = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   </>
 );
 
+const nombre = (valeur: unknown) => Number(valeur).toLocaleString("fr");
 const octets = (valeur: unknown) => (typeof valeur === "number" ? formaterTaille(valeur) : "volume inconnu");
 
 /** Ce qui a circulé, en une phrase. Les valeurs exactes sont dans l'export et les sorties brutes. */
@@ -777,6 +826,19 @@ export const VisiteWeb = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>
     <span className="lignes">{texte(d.titre)}</span>
     <code>{texte(d.adresse)}</code>
+  </>
+);
+
+export const RequeteWeb = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
+  <>
+    <code>
+      {texte(d.methode)} {texte(d.adresse)}
+    </code>
+    <small>
+      Depuis {texte(d.origine)}
+      {!!d.compte && `, compte ${texte(d.compte)}`}
+    </small>
+    {!!d.indices && <small className="signal">Indice à vérifier : {texte(d.indices)}</small>}
   </>
 );
 
@@ -917,10 +979,14 @@ function Tableau(props: { analyse: Analyse; type: TypeConstat; constats: Constat
   return (
     <>
       <p className="aide">
-        {!["machine", "zone_executable", "journal_windows", "partition"].includes(type) &&
+        {!["machine", "zone_executable", "journal_windows", "journal_web", "partition"].includes(type) &&
           "Heures en UTC."}
-        {type === "journal_windows" &&
+        {(type === "journal_windows" || type === "journal_web") &&
           "Journaux sortis de l'image, sans la modifier. Le reste du disque n'est pas extrait."}
+        {type === "visiteur_web" &&
+          " Ceux qui portent un indice d'attaque sont en tête. Un indice est à vérifier ; un visiteur sans indice n'est pas forcément honnête. Le logiciel est celui que le visiteur annonce : il peut mentir."}
+        {type === "requete_web" &&
+          " Une requête montre une tentative, pas sa réussite. Ce qu'un formulaire envoie (méthode POST) n'est pas dans le journal."}
         {type === "processus" &&
           " Un processus absent de la liste active peut être terminé, caché, ou un reste en mémoire."}
         {type === "fichier_disque" &&
