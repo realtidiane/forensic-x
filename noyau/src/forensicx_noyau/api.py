@@ -23,7 +23,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.background import BackgroundTask
 
-from . import export, liens, rapport
+from . import export, liens, rapport, redaction
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
 from .suivi import Suivi
@@ -423,13 +423,6 @@ class ConstatCite(BaseModel):
     numero: Annotated[int, Field(ge=1, le=2_000_000_000)]
 
 
-class NouvellePhrase(BaseModel):
-    affaire_id: UUID
-    nature: Literal["fait", "interpretation"]
-    texte: Motif
-    constats: Annotated[list[ConstatCite], Field(min_length=1, max_length=20)]
-
-
 @api.get("/rapport")
 def lire_rapport(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
     fiche, journal = ctx.registre.lire_affaire(affaire, acces)
@@ -441,20 +434,45 @@ def lire_rapport(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
     return {"phrases": rapport.etablir(conn, fiche, journal), "valides": valides.fetchall()}
 
 
-@api.post("/rapport/phrases", status_code=201)
-def ajouter_phrase(corps: NouvellePhrase, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
-    fiche = ctx.registre.verifier_acces(corps.affaire_id, acces)
-    # Le même constat cité deux fois ne compte qu'une fois.
-    cites = list(
-        {(c.analyse_id, c.numero): c.model_dump(mode="json") for c in corps.constats}.values()
-    )
+class Citations(BaseModel):
+    affaire_id: UUID
+    constats: Annotated[list[ConstatCite], Field(min_length=1, max_length=20)]
+
+
+def _citer(conn, fiche: dict, constats: list[ConstatCite]) -> list[dict]:
+    """Les constats demandés, dans cet ordre. Le même cité deux fois ne compte qu'une fois."""
+    cites = [{"analyse_id": str(a), "numero": n} for a, n in
+             dict.fromkeys((c.analyse_id, c.numero) for c in constats)]  # fmt: skip
     trouves = rapport.lire_constats(conn, fiche, cites)
     if len(trouves) != len(cites):
         raise HTTPException(409, "Un constat cité n'existe plus dans cette affaire.")
+    return [trouves[rapport.cle(c)] for c in cites]
+
+
+@api.post("/rapport/proposition")
+def proposer_phrase(corps: Citations, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    """Ce que disent les constats, écrit par des règles fixes. Rien n'est gardé."""
+    fiche = ctx.registre.verifier_acces(corps.affaire_id, acces)
+    noms = {p["id"]: p["nom"] for p in fiche["preuves"]}
+    lus = _citer(conn, fiche, corps.constats)
+    phrases = (redaction.decrire(c, noms.get(str(c["preuve_id"]), "")) for c in lus)
+    return {"texte": " ".join(filter(None, phrases))}
+
+
+class NouvellePhrase(Citations):
+    nature: Literal["fait", "interpretation"]
+    texte: Motif
+
+
+@api.post("/rapport/phrases", status_code=201)
+def ajouter_phrase(corps: NouvellePhrase, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    fiche = ctx.registre.verifier_acces(corps.affaire_id, acces)
+    lus = _citer(conn, fiche, corps.constats)
     identifiant = uuid4()
     ctx.registre.ajouter_phrase(corps.affaire_id, {
         "phrase_id": str(identifiant), "nature": corps.nature, "texte": corps.texte,
-        "constats": cites, "sha256": rapport.empreinte(trouves[rapport.cle(c)] for c in cites),
+        "constats": [{"analyse_id": str(c["analyse_id"]), "numero": c["numero"]} for c in lus],
+        "sha256": rapport.empreinte(lus),
     }, acces)  # fmt: skip
     return {"id": identifiant}
 

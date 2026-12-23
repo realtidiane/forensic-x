@@ -2,11 +2,13 @@ import hashlib
 import io
 import zipfile
 from datetime import UTC, datetime
+from typing import get_args
 
 import pytest
 from conftest import AFFAIRE, PREUVE, constat
 
-from forensicx_noyau import rapport
+from forensicx_noyau import rapport, redaction
+from forensicx_noyau.resultats import TypeConstat
 
 
 @pytest.fixture
@@ -55,6 +57,21 @@ def test_une_phrase_cite_des_constats_qui_existent(client, ecrire, registre):
     corps = {"affaire_id": str(AFFAIRE), "motif": "Imprécis"}
     assert client.post(f"/api/rapport/phrases/{phrase}/retrait", json=corps).status_code == 204
     assert lire(client)["phrases"] == []
+
+
+def test_proposition_sans_ia(client, ecrire, analyse, registre):
+    r = client.post("/api/rapport/proposition", json={
+        "affaire_id": str(AFFAIRE), "constats": [
+            {"analyse_id": analyse, "numero": n} for n in (3, 1)],
+    })  # fmt: skip
+    texte = r.json()["texte"]
+    assert texte.startswith(
+        "Dans « ../m.raw », le 06/03/2025 à 17:59:20 UTC, le processus « svchost.exe » (PID 4100) a"
+        " démarré. Dans"
+    )
+    assert registre.phrases == []
+    ecrire(texte, 3, 1)
+    assert lire(client)["phrases"][0]["absentes"] == []
 
 
 def test_un_constat_modifie_se_voit(client, ecrire, pool):
@@ -128,11 +145,41 @@ def test_acces(client, ecrire):
     ("Le 7 mars 2025, evil.exe a joint 203.0.113.99.", ["7 mars 2025", "203.0.113.99"]),
     ("autre.exe, PID 410.", ["autre.exe", "410"]),
     ("Un programme inconnu a tourné.", []),
+    ("Il s'est arrêté à 18:01:02, joint par [fe80::1:2]:80.", ["fe80::1:2", "80"]),
+    ("Commande « evil.exe  -p 12 », puis « evil.exe -p 13 ».", ["13"]),
 ])  # fmt: skip
 def test_valeurs_absentes(phrase, absentes):
     date = datetime(2025, 3, 6, 17, 59, 20, tzinfo=UTC)
     c = {
         "date": date, "date_origine": date, "preuve_id": PREUVE,
-        "donnees": {"nom": "Evil.exe", "pid": 4100, "adresse": "203.0.113.9", "port": 443},
+        "donnees": {"nom": "Evil.exe", "pid": 4100, "adresse": "203.0.113.9", "port": 443,
+                    "commande": "Evil.exe\n-p 12 -x", "fin": "2025-03-06T18:01:02+00:00"},
     }  # fmt: skip
     assert rapport.valeurs_absentes(phrase, [c], [{"id": PREUVE, "nom": "poste.raw"}]) == absentes
+
+
+@pytest.mark.parametrize(("type_", "type_date", "donnees", "attendu"), [
+    ("connexion", None, {"protocole": "TCPv6", "adresse_locale": "fe80::1", "port_local": 80,
+     "adresse_distante": "::", "port_distant": 0, "etat": "", "pid": None, "processus": None},
+     "la mémoire contient une connexion TCPv6 entre l'adresse locale [fe80::1]:80 et l'adresse"
+     " distante [::]:0."),
+    ("execution_programme", "modification", {"programme": "a.exe", "preuve": "ShimCache"},
+     "d'après ShimCache, Windows a connu le programme « a.exe », modifié à cette date. Cette trace"
+     " ne prouve pas qu'il a été lancé."),
+    ("fichier", "capture", {"origine": "10.0.0.1", "destination": "10.0.0.2", "genre": None,
+     "octets": 1, "envoye_par_origine": False, "nom": "a.zip", "sha256": None},
+     "un fichier « a.zip » de type inconnu (1 octet) est passé de 10.0.0.2 à 10.0.0.1."),
+    ("fichier_disque", None, {"chemin": "/a", "nature": "fichier", "efface": True, "octets": 0},
+     "le fichier effacé « /a » (0 octet) a laissé une trace."),
+    ("alerte", "capture", {"regle": "R", "gravite": "high", "origine": "10.0.0.1",
+     "port_origine": 5, "destination": "10.0.0.2", "port_destination": 80},
+     "une règle de détection a signalé « R », de gravité élevée, de 10.0.0.1:5 vers 10.0.0.2:80."
+     " C'est un indice à vérifier."),
+])  # fmt: skip
+def test_une_phrase_ne_dit_que_le_constat(type_, type_date, donnees, attendu):
+    constat = {"type": type_, "type_date": type_date, "date": None, "donnees": donnees}
+    assert redaction.decrire(constat, "p.dd") == f"Dans « p.dd », {attendu}"
+
+
+def test_chaque_type_de_constat_a_une_phrase():
+    assert set(get_args(TypeConstat)) - set(redaction.PHRASES) == {"systeme"}

@@ -7,6 +7,7 @@ import { appeler, type ConstatDate, type Nature, type Phrase, type Preuve, type 
 
 /** Le serveur refuse au-delà. */
 const CITATIONS_MAX = 20;
+const TEXTE_MAX = 2000;
 
 /** Les constats choisis dans tous les onglets pour la prochaine phrase. */
 interface Choix {
@@ -54,7 +55,8 @@ export function Rapport(props: {
   affaire: string;
   preuves: Preuve[];
   version: unknown;
-  ajouter?: (texte: string, nature: Nature) => Promise<void>;
+  /** Rend vrai si la phrase est inscrite. */
+  ajouter?: (texte: string, nature: Nature) => Promise<boolean>;
   retirer?: (phrase: Phrase) => void;
   valider?: () => void;
   lireBrouillon: () => void;
@@ -82,7 +84,7 @@ export function Rapport(props: {
         limites, et le chemin de chaque constat jusqu'à la preuve originale.
       </p>
       <Erreur message={erreur} />
-      {props.ajouter && <NouvellePhrase ajouter={props.ajouter} noms={noms} />}
+      {props.ajouter && <NouvellePhrase affaire={affaire} ajouter={props.ajouter} noms={noms} />}
       {vue && vue.phrases.length === 0 && (
         <p className="vide">Le rapport ne contient encore aucune phrase.</p>
       )}
@@ -133,11 +135,14 @@ export function Rapport(props: {
 }
 
 function NouvellePhrase(props: {
-  ajouter: (texte: string, nature: Nature) => Promise<void>;
+  affaire: string;
+  ajouter: (texte: string, nature: Nature) => Promise<boolean>;
   noms: Map<string, string>;
 }) {
   const choix = useContext(Citations);
   const [envoi, setEnvoi] = useState(false);
+  const [texte, setTexte] = useState("");
+  const [erreur, setErreur] = useState<string>();
   const id = useId();
   if (!choix || choix.constats.length === 0)
     return (
@@ -146,16 +151,33 @@ function NouvellePhrase(props: {
         Analyses, Liens et Chronologie.
       </p>
     );
+  const partir = async () => {
+    try {
+      const constats = choix.constats.map(({ analyse_id, numero }) => ({ analyse_id, numero }));
+      const propose = await appeler<{ texte: string }>("POST", "/rapport/proposition", {
+        affaire_id: props.affaire,
+        constats,
+      });
+      // Ce qui est déjà écrit n'est jamais remplacé.
+      setTexte((deja) => [deja.trim(), propose.texte].filter(Boolean).join(" ").slice(0, TEXTE_MAX));
+      setErreur(undefined);
+    } catch (e) {
+      setErreur((e as Error).message);
+    }
+  };
   return (
     <form
       className="etape"
       aria-label="Nouvelle phrase"
       onSubmit={(e) => {
         e.preventDefault();
-        const { texte = "", nature } = valeurs(e.currentTarget);
+        const { nature } = valeurs(e.currentTarget);
         if (!texte.trim()) return;
         setEnvoi(true);
-        void props.ajouter(texte.trim(), nature as Nature).finally(() => setEnvoi(false));
+        void props
+          .ajouter(texte.trim(), nature as Nature)
+          .then((fait) => fait && setTexte(""))
+          .finally(() => setEnvoi(false));
       }}
     >
       <h2>Nouvelle phrase</h2>
@@ -164,7 +186,25 @@ function NouvellePhrase(props: {
       </Cites>
       <div className="champ">
         <label htmlFor={id}>Phrase</label>
-        <textarea id={id} name="texte" required maxLength={2000} rows={3} />
+        <textarea
+          id={id}
+          required
+          maxLength={TEXTE_MAX}
+          rows={5}
+          value={texte}
+          aria-describedby={`${id}-aide`}
+          onChange={(e) => setTexte(e.target.value)}
+        />
+        <small id={`${id}-aide`}>
+          Vous pouvez partir du texte des constats : la plateforme les met en phrases, sans IA et sans
+          rien en déduire. Relisez, raccourcissez, corrigez.
+        </small>
+        <div className="boutons">
+          <button type="button" className="discret" onClick={() => void partir()}>
+            Partir du texte des constats
+          </button>
+        </div>
+        <Erreur message={erreur} />
       </div>
       <fieldset className="choix">
         <legend>Cette phrase est</legend>

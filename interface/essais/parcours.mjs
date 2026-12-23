@@ -451,8 +451,11 @@ try {
       await fatou.getByText("2 constats choisis pour le rapport.").waitFor();
       await photo(fatou, "citer", false);
       await fatou.getByRole("button", { name: "Écrire la phrase" }).click();
-      await fatou.getByLabel("Phrase", { exact: true }).fill("PC01 a joint 203.0.113.77.");
+      const champ = fatou.getByLabel("Phrase", { exact: true });
+      await fatou.getByRole("button", { name: "Partir du texte des constats" }).click();
+      await assert.doesNotReject(fatou.waitForFunction((c) => c.value.startsWith("Dans « "), await champ.elementHandle()));
       await photo(fatou, "phrase", false);
+      await champ.fill("PC01 a joint 203.0.113.77.");
       await fatou.getByRole("button", { name: "Ajouter au rapport" }).click();
       const phrase = fatou.getByRole("listitem").filter({ hasText: "PC01 a joint 203.0.113.77." });
       await phrase.getByText("Absent des constats cités : 203.0.113.77.").waitFor();

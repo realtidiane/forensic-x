@@ -70,7 +70,8 @@ const analysesPossibles = {
 type Outil = keyof typeof analysesPossibles;
 
 type Onglet = "preuves" | "analyses" | "liens" | "chronologie" | "rapport" | "journal" | "acces";
-type Agir = (action: () => Promise<unknown>, succes: string) => Promise<void>;
+/** Rend vrai si l'action a réussi. */
+type Agir = (action: () => Promise<unknown>, succes: string) => Promise<boolean>;
 
 interface Proprietes {
   id: string;
@@ -109,9 +110,11 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
       await actualiser();
       setSucces(message);
       setErreur(resultat?.avertissement ?? undefined);
+      return true;
     } catch (e) {
       await actualiser();
       setErreur((e as Error).message);
+      return false;
     }
   };
 

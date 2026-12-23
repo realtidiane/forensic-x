@@ -51,8 +51,10 @@ MOIS = (
 # « exe.jpg ». Le rapport les montre.
 INVISIBLES = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2060-\u2069]")
 # Ce qu'une phrase affirme de vérifiable : adresse, empreinte, date, heure, nom de fichier, nombre.
+DATE_ISO = re.compile(r"\d{4}-\d\d-\d\dt\d\d:\d\d:\d\d(?:\.\d+)?(?:z|\+00:00)")
 VALEURS = re.compile(
     r"[0-9a-fA-F]{32,}"
+    r"|(?:[0-9a-fA-F]{1,4}:|:){2,}[0-9a-fA-F]{0,4}(?![\w:])"
     r"|\d{1,3}(?:\.\d{1,3}){3}"
     r"|\d{4}-\d{2}-\d{2}"
     r"|\d{1,2}/\d{1,2}/\d{4}"
@@ -60,7 +62,7 @@ VALEURS = re.compile(
     r"|\d{1,2} h \d{2}"
     r"|(?:\d{1,2}(?:er)? )?(?:" + "|".join(MOIS) + r") \d{4}"
     r"|\w[\w\-]*(?:\.[\w\-]+)*\.[a-zA-Z]\w{1,9}\b"
-    r"|\d+",
+    r"|(?<![\w-])\d+(?!\w)",
 )  # fmt: skip
 
 
@@ -153,29 +155,50 @@ def empreinte(constats: Iterable[dict]) -> str:
     ).hexdigest()
 
 
+def _aplatir(valeur: object) -> str:
+    """Les textes d'un constat sur une ligne, sans l'échappement du JSON."""
+    if isinstance(valeur, dict):
+        return "\n".join(_aplatir(v) for v in valeur.values())
+    return " ".join(str(valeur).split()).lower()
+
+
+def _ecritures(date: datetime) -> set[str]:
+    """Les façons d'écrire une date dans une phrase."""
+    d = date.astimezone(UTC)
+    mois = f"{MOIS[d.month - 1]} {d.year}"
+    return {
+        f"{d:%Y-%m-%d}", f"{d:%d/%m/%Y}", f"{d.day}/{d.month}/{d.year}", f"{d:%H:%M}",
+        f"{d:%H:%M:%S}", f"{d.hour}:{d:%M}", f"{d.hour} h {d:%M}", f"{d:%H} h {d:%M}",
+        mois, f"{d.day} {mois}", f"{d.day:02} {mois}", f"{d.day}er {mois}",
+    }  # fmt: skip
+
+
 def valeurs_absentes(phrase: str, constats: Iterable[dict], preuves: Iterable[dict]) -> list[str]:
     """Adresses, dates, noms de fichier et nombres de la phrase qu'aucun constat cité ne contient.
 
     Une valeur absente n'est pas toujours fausse : la phrase a pu compter ou arrondir."""
-    noms = {str(p["id"]): p["nom"] for p in preuves}
-    connus: list[str] = []
-    dates: set[str] = set()
+    noms = {str(p["id"]): p["nom"].lower() for p in preuves}
+    connus, dates = [], set()
     for c in constats:
-        connus += [json.dumps(c["donnees"], ensure_ascii=False), noms.get(str(c["preuve_id"]), "")]
-        for d in {c["date"], c["date_origine"]} - {None}:
-            d = d.astimezone(UTC)
-            mois = f"{MOIS[d.month - 1]} {d.year}"
-            dates |= {
-                f"{d:%Y-%m-%d}", f"{d:%d/%m/%Y}", f"{d.day}/{d.month}/{d.year}", f"{d:%H:%M}",
-                f"{d:%H:%M:%S}", f"{d.hour}:{d:%M}", f"{d.hour} h {d:%M}", f"{d:%H} h {d:%M}",
-                mois, f"{d.day} {mois}", f"{d.day:02} {mois}", f"{d.day}er {mois}",
-            }  # fmt: skip
-    contenu = "\n".join(connus).lower()
+        connus += [_aplatir(c["donnees"]), noms.get(str(c["preuve_id"]), "")]
+        lues = {c["date"], c["date_origine"]} - {None}
+        for iso in DATE_ISO.findall(connus[-2]):
+            try:
+                lues.add(datetime.fromisoformat(iso.upper()))
+            except ValueError:
+                pass
+        dates |= {e for d in lues for e in _ecritures(d)}
+    contenu = "\n".join(connus)
+
+    def retirer(citation: re.Match) -> str:
+        """Une citation exacte ne se découpe pas."""
+        return "" if _aplatir(citation[1]).removesuffix("…") in contenu else citation[0]
+
     absentes = []
-    for trouve in VALEURS.finditer(phrase):
+    for trouve in VALEURS.finditer(re.sub(r"« ([^»]*) »", retirer, phrase)):
         valeur = trouve[0].lower()
         # Un nombre ne doit pas être reconnu à l'intérieur d'un autre : 10 dans 4100.
-        present = re.search(rf"(?<![\w]){re.escape(valeur)}(?![\w])", contenu)
+        present = re.search(rf"(?<!\w){re.escape(valeur)}(?!\w)", contenu)
         if not present and valeur not in dates and trouve[0] not in absentes:
             absentes.append(trouve[0])
     return absentes
