@@ -87,5 +87,32 @@
     {"question": "Quel est le fuseau horaire de l'ordinateur ?", "types": ["reglage_windows"], "mots": [""], "du": null, "au": null},
     {"question": "Fichiers dont le contenu a changé le 16 mai 2026", "types": ["modification_fichier", "changement_fichier"], "mots": [""], "du": "2026-05-16T00:00", "au": "2026-05-17T00:00"},
     {"question": "Quels exécutables ont circulé sur le réseau ?", "types": ["fichier"], "mots": [""], "du": null, "au": null}
+  ],
+  "mesure_4": [
+    {"question": "Quels fichiers ont été détruits le 20 juin 2026 ?", "types": ["changement_fichier", "fichier_disque"], "mots": [""], "du": "2026-06-20T00:00", "au": "2026-06-21T00:00"},
+    {"question": "Tout sur 198.51.100.23", "types": [], "mots": ["198.51.100.23"], "du": null, "au": null},
+    {"question": "Activité entre 1h et 2h30 le 21 juin 2026", "types": [], "mots": [""], "du": "2026-06-21T01:00", "au": "2026-06-21T02:30"},
+    {"question": "Qu'a fait le compte ibra.sow ?", "types": ["compte_windows", "evenement"], "mots": ["ibra.sow"], "du": null, "au": null},
+    {"question": "Liste des utilisateurs du PC", "types": ["compte_windows"], "mots": [""], "du": null, "au": null},
+    {"question": "Sur quels sites web l'employé est-il allé ?", "types": ["visite_web"], "mots": [""], "du": null, "au": null},
+    {"question": "Le navigateur a-t-il servi à récupérer setup.exe ?", "types": ["telechargement_web"], "mots": ["setup.exe"], "du": null, "au": null},
+    {"question": "Quels périphériques de stockage ont été connectés ?", "types": ["peripherique_usb"], "mots": [""], "du": null, "au": null},
+    {"question": "Connexions réseau ouvertes au moment de la capture mémoire", "types": ["connexion"], "mots": [""], "du": null, "au": null},
+    {"question": "Trafic vers 203.0.113.80 le 20/06/2026", "types": ["flux"], "mots": ["203.0.113.80"], "du": "2026-06-20T00:00", "au": "2026-06-21T00:00"},
+    {"question": "Alertes élevées après le 20 juin 2026", "types": ["alerte"], "mots": ["", "élevées"], "du": "2026-06-21T00:00", "au": null},
+    {"question": "Y a-t-il une tâche programmée nommée Updater ?", "types": ["tache_planifiee"], "mots": ["updater"], "du": null, "au": null},
+    {"question": "Quels logiciels a-t-on ouverts sur la machine ?", "types": ["execution_programme"], "mots": [""], "du": null, "au": null},
+    {"question": "Le service Spooler a-t-il été modifié ?", "types": ["service_windows"], "mots": ["spooler"], "du": null, "au": null},
+    {"question": "Notre site a-t-il subi des attaques le 22 juin 2026 ?", "types": ["requete_web", "alerte", "visiteur_web"], "mots": [""], "du": "2026-06-22T00:00", "au": "2026-06-23T00:00"},
+    {"question": "Requêtes DNS pour evil.test", "types": ["nom_demande"], "mots": ["evil.test"], "du": null, "au": null},
+    {"question": "Quels événements 4624 a-t-on enregistrés ?", "types": ["evenement"], "mots": ["4624"], "du": null, "au": null},
+    {"question": "Le programme est-il connu comme malveillant par YARA ?", "types": ["regle_yara"], "mots": [""], "du": null, "au": null},
+    {"question": "Quelles techniques ATT&CK le programme emploie-t-il ?", "types": ["capacite"], "mots": [""], "du": null, "au": null},
+    {"question": "Quelles chaînes de caractères contient le binaire ?", "types": ["texte_programme"], "mots": [""], "du": null, "au": null},
+    {"question": "Mémoire exécutable suspecte dans un processus", "types": ["zone_executable"], "mots": [""], "du": null, "au": null},
+    {"question": "Fichiers renommés le 20 juin 2026 avant 6h", "types": ["changement_fichier"], "mots": [""], "du": null, "au": "2026-06-20T06:00"},
+    {"question": "Où est rançon.txt sur le disque ?", "types": ["fichier_disque"], "mots": ["rançon.txt"], "du": null, "au": null},
+    {"question": "Quels ordinateurs sont présents sur le réseau ?", "types": ["machine"], "mots": [""], "du": null, "au": null},
+    {"question": "Quel est le nom du poste ?", "types": ["reglage_windows", "machine"], "mots": [""], "du": null, "au": null}
   ]
 }
