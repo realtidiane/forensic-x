@@ -35,6 +35,20 @@ commun.
 - Quand la lecture change, augmenter `VERSION` dans `elements.py` : les analyses déjà faites sont
   relues seules. Quand une règle change, augmenter `VERSION_REGLES` dans `liens.py`.
 
+## Rapport
+
+`rapport.py` assemble le rapport d'une affaire. Il fonctionne sans IA.
+
+- Une phrase cite au moins un constat de l'affaire. Elle n'existe que dans le journal du registre,
+  avec l'empreinte des constats cités : si l'un d'eux change, la phrase est signalée et la validation
+  refusée. Elle ne se modifie pas : elle se retire.
+- Une adresse, une date, un nom de fichier ou un nombre absent des constats cités est signalé, à
+  l'écran et dans le rapport. Ce contrôle ne juge pas le sens de la phrase.
+- Le rapport validé est une page HTML autonome, sans script, gardée telle quelle. Son empreinte est au
+  journal, et elle est comparée à chaque téléchargement.
+- Les valeurs venues des preuves y sont du texte. Les caractères invisibles qui retournent un nom de
+  fichier y sont montrés, par exemple `[U+202E]`.
+
 ## Essais
 
     uv sync
