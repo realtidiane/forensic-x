@@ -65,7 +65,7 @@ export function FriseDesOperations(props: { vue: Operations; references: Map<str
       {pistes.map((p) => (
         <div className="rangee" key={p.outil}>
           <span>{nommerOutil(p.outil)}</span>
-          <div className="piste" style={{ height: p.rangs * RANG + 4 }}>
+          <div className="piste" style={{ minHeight: p.rangs * RANG + 4 }}>
             {jours.map((j) => (
               <i key={j.getTime()} style={{ left: `${place(j.getTime())}%` }} />
             ))}
@@ -113,10 +113,11 @@ export function FriseDesOperations(props: { vue: Operations; references: Map<str
           {jours.map((j) => (
             <span
               key={j.getTime()}
-              className={place(j.getTime()) > 45 ? "tard" : undefined}
-              style={{ left: `${place(j.getTime())}%` }}
+              className={place(j.getTime()) > 88 ? "tard" : undefined}
+              // Le dernier jour se décale juste assez pour rester dans l'axe.
+              style={{ left: `min(${place(j.getTime())}%, 100% - 3.2rem)` }}
             >
-              {place(j.getTime()) < 72 && nommerJour.format(j)}
+              {nommerJour.format(j)}
             </span>
           ))}
           <span className="maintenant">maintenant</span>

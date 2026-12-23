@@ -459,7 +459,9 @@ try {
     await photo(fatou, "web-requetes", false);
     await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
     etape("journal web du disque analysé");
-    await ligne("poste-windows.dd", "The Sleuth Kit").click();
+    // Les journaux Windows sortis du disque attendent encore : la Synthèse y mène.
+    await ecran(fatou, "Synthèse");
+    await fatou.getByRole("link", { name: "Analyser 2 journaux Windows sortis de poste-windows.dd" }).click();
     await fatou.getByRole("button", { name: "Analyser les journaux Windows" }).click();
     await motif(fatou, "Déposer et analyser", "Connexions au poste");
     await fatou.getByText("Leurs deux analyses sont demandées.").waitFor();
@@ -580,6 +582,10 @@ try {
     await retour.click();
     await resultats("fichier-poste-windows.zip", "Examen de programme").click({ timeout: 900_000 });
     await fatou.getByText("copie.exe").first().waitFor();
+    // L'extraction est plus récente, mais l'écran ouvre la liste des fichiers du disque.
+    await ecran(fatou, "Disque");
+    await fatou.getByRole("button", { name: /^Fichiers du disque/ }).waitFor();
+    await photo(fatou, "disque-apres-extraction", false);
     etape("fichier extrait du disque et examiné");
   }
 

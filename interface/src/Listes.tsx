@@ -70,7 +70,7 @@ export function TableauDesAffaires(props: { affaires: ResumeAffaire[]; activite?
                       </small>
                     </>
                   ) : (
-                    <small>Aucune</small>
+                    <small>{s?.cherchees ? "Aucune" : "Pas cherchées"}</small>
                   )}
                 </td>
                 <td className="date">{formaterDate(derniere(a))}</td>

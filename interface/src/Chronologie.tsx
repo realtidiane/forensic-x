@@ -252,11 +252,12 @@ export function Chronologie({ affaire, preuves }: { affaire: string; preuves: Pr
   );
 }
 
-const Trajet = ({ donnees: d }: { donnees: ConstatDate["donnees"] }) => (
-  <small>
-    {adresse(d.origine, d.port_origine)} vers {adresse(d.destination, d.port_destination)}
-  </small>
-);
+const Trajet = ({ donnees: d }: { donnees: ConstatDate["donnees"] }) =>
+  d.origine || d.destination ? (
+    <small>
+      {adresse(d.origine, d.port_origine)} vers {adresse(d.destination, d.port_destination)}
+    </small>
+  ) : null;
 
 /** `sansGravite` : le tableau a déjà une colonne pour elle. */
 export function decrire({ type, type_date, donnees: d }: ConstatDate, sansGravite = false): ReactNode {
