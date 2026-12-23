@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { GenreLien, Lien } from "./service";
 
-const HAUTEUR = 46;
-const LARGEUR = 900;
-const BOITE = 300;
+const HAUTEUR = 48;
+const LARGEUR = 1100;
+const BOITE = 330;
 /** Au-delà, les traits se confondent : la liste prend le relais. */
 const MAXIMUM = 14;
 const couper = (t: string, n = 36) => (t.length > n ? `${t.slice(0, n - 13)}…${t.slice(-12)}` : t);

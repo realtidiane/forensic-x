@@ -44,7 +44,7 @@ export function Cadre(props: {
         <Compte moi={props.moi} />
       </header>
       <div className="colonne">
-        <div className="barre">
+        <div className="entete">
           <nav className="fil" aria-label="Fil d'Ariane">
             <ol>
               {props.fil.map((e, i) => (

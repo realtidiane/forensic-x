@@ -124,6 +124,9 @@ async function cas(nom, fn) {
     console.log(`✗ ${nom} → ${e.message.split("\n").slice(0, 3).join(" | ")}`);
   }
 }
+/** Le lien d'un écran de l'affaire ouverte. Son nom se termine parfois par un nombre ou un état. */
+const ecran = (page, nom) => page.getByRole("navigation", { name: "Affaire ouverte" })
+  .getByRole("link", { name: new RegExp(`^${nom}( |$)`) });
 const photo = (p, nom) => IMAGES && p.screenshot({ path: `${IMAGES}/${nom}.png` });
 const dire = (r) => `${r.code} ${typeof r.detail === "string" ? r.detail : JSON.stringify(r.detail ?? r.json).slice(0, 300)}`;
 const resume = (x) => `${x.etat} | ${x.message} | ${JSON.stringify(x.constats ?? null)}`;
@@ -173,7 +176,7 @@ await cas("D aude contrôle (attendu 200)", async () => dire(await api("aude", "
 await cas("D aude, boutons visibles", async () => {
   const { page } = gens.aude;
   await page.goto(`${URL_SITE}/#${affaire}`);
-  await page.getByRole("tab", { name: "Preuves" }).waitFor();
+  await ecran(page, "Preuves").waitFor();
   return (await page.getByRole("main").getByRole("button").allInnerTexts()).join(" / ");
 });
 await cas("D exter ouvre l'adresse de l'affaire", async () => {
@@ -187,9 +190,9 @@ await cas("D accès retiré pendant que la page est ouverte", async () => {
   await api("rita", "POST", `/affaires/${affaire}/membres`, { sujet: sujet("exter") });
   const { page } = gens.exter;
   await page.reload();
-  await page.getByRole("tab", { name: "Journal" }).waitFor();
+  await ecran(page, "Journal").waitFor();
   await api("rita", "DELETE", `/affaires/${affaire}/membres/${sujet("exter")}`);
-  await page.getByRole("tab", { name: "Journal" }).click();
+  await ecran(page, "Journal").click();
   await attendre(1000);
   await photo(page, "acces-retire");
   return (await page.getByRole("main").innerText()).slice(0, 400);
@@ -230,7 +233,7 @@ await cas("S chronologie, fin avant début", async () => {
   const { page } = gens.ana;
   await page.goto(`${URL_SITE}/#${affaire}`);
   await page.reload();
-  await page.getByRole("tab", { name: "Chronologie" }).click();
+  await ecran(page, "Chronologie").click();
   await page.getByLabel("Du").fill("12/09/2020");
   await page.getByLabel("au", { exact: true }).fill("11/09/2020");
   await attendre(1200);
@@ -238,7 +241,7 @@ await cas("S chronologie, fin avant début", async () => {
 });
 await cas("S motif d'espaces dans la boîte", async () => {
   const { page } = gens.ana;
-  await page.getByRole("tab", { name: "Preuves" }).click();
+  await ecran(page, "Preuves").click();
   await page.getByRole("button", { name: "Créer une copie de travail" }).first().click();
   const boite = page.getByRole("dialog");
   await boite.getByLabel("Motif").fill("    ");
@@ -273,9 +276,14 @@ await cas("B outils proposés par extension", async () => {
   const { page } = gens.ana;
   await page.goto(`${URL_SITE}/#${b}/preuves`);
   await page.reload();
-  await page.getByRole("region").first().waitFor();
-  for (const s of await page.locator("section.etiquette").all())
-    vus.push(`${await s.locator("h2").innerText()} : ${(await s.locator(".copies button").allInnerTexts()).join(", ")}`);
+  const liste = page.getByRole("region", { name: "Preuves de l'affaire" }).getByRole("link");
+  await liste.first().waitFor();
+  for (const lien of await liste.all()) {
+    const nom = await lien.innerText();
+    await lien.click();
+    const fiche = page.getByRole("region", { name: nom, exact: true });
+    vus.push(`${nom} : ${(await fiche.locator(".copies button").allInnerTexts()).join(", ")}`);
+  }
   await photo(page, "extensions");
   return "\n   " + vus.join("\n   ");
 });
@@ -367,10 +375,10 @@ await cas("C journal affiché", async () => {
   const { page } = gens.ana;
   await page.goto(`${URL_SITE}/#${affaire}`);
   await page.reload();
-  await page.getByRole("tab", { name: "Journal" }).click();
+  await ecran(page, "Journal").click();
   await attendre(1200);
   await photo(page, "journal");
-  return (await page.locator(".chaine strong").allInnerTexts()).join(" / ");
+  return (await page.locator(".chaine:not(.courte) strong").allInnerTexts()).join(" / ");
 });
 // --- Deux analystes en même temps, sur la même affaire
 const ensemble = (methode, chemin, corps) =>
@@ -420,10 +428,10 @@ await cas("M chaque écran suit l'autre analyste", async () => {
   for (const n of ["ana", "binta"]) {
     await gens[n].page.goto(`${URL_SITE}/#${m}`);
     await gens[n].page.reload();
-    await gens[n].page.getByRole("tab", { name: "Journal" }).click();
-    await gens[n].page.locator(".chaine li").first().waitFor();
+    await ecran(gens[n].page, "Journal").click();
+    await gens[n].page.locator(".chaine:not(.courte) li").first().waitFor();
   }
-  const compter = (n) => gens[n].page.locator(".chaine li").count();
+  const compter = (n) => gens[n].page.locator(".chaine:not(.courte) li").count();
   return `entrées vues : ana ${await compter("ana")}, binta ${await compter("binta")}`;
 });
 await cas("M registre intact (attendu : aucune anomalie)", async () => dire(await api("aude", "POST", "/controle?complet=true")));

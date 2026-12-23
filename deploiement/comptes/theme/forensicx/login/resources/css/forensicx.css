@@ -1,37 +1,36 @@
 /* Mêmes couleurs que interface/src/style.css, thème « nuit ». */
 @font-face {
-  font-family: "Atkinson Hyperlegible Next Variable";
-  font-weight: 200 800;
+  font-family: "Inter Variable";
+  font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20C0;
+  src: url("../fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4;
 }
 @font-face {
-  font-family: "Atkinson Hyperlegible Next Variable";
-  font-weight: 200 800;
+  font-family: "Inter Variable";
+  font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2") format("woff2");
+  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
 }
 
 :root.pf-v5-theme-dark {
   color-scheme: dark;
-  --encre: #e6eff1;
-  --encre-douce: #9db4bc;
-  --rail: #0b2029;
-  --papier: #17323d;
-  --creux: #122b35;
-  --survol: #1f3f4b;
-  --trait: #2b4c58;
-  --bord-champ: #5d7f8b;
-  --action: #7fd0da;
-  --action-vive: #a8e4ea;
-  --sur-action: #06232b;
-  --kraft: #d9b778;
-  --incident: #ff9189;
-  --incident-fond: #45272d;
-  --pf-v5-global--FontFamily--text: "Atkinson Hyperlegible Next Variable", sans-serif;
-  --pf-v5-global--FontFamily--heading: "Atkinson Hyperlegible Next Variable", sans-serif;
+  --encre: #e8eef4;
+  --encre-douce: #9fb0c0;
+  --rail: #0b1018;
+  --papier: #141d29;
+  --creux: #101824;
+  --survol: #1a2533;
+  --trait: #25323f;
+  --bord-champ: #66798c;
+  --action: #42c5d8;
+  --action-vive: #74d9e7;
+  --sur-action: #06222a;
+  --incident: #f07a84;
+  --incident-fond: #2d1a22;
+  --pf-v5-global--FontFamily--text: "Inter Variable", sans-serif;
+  --pf-v5-global--FontFamily--heading: "Inter Variable", sans-serif;
   --pf-v5-global--Color--100: var(--encre);
   --pf-v5-global--Color--200: var(--encre-douce);
   --pf-v5-global--BackgroundColor--100: var(--papier);
@@ -40,6 +39,8 @@
   --pf-v5-global--link--Color: var(--action);
   --pf-v5-global--link--Color--hover: var(--action-vive);
   --pf-v5-global--danger-color--100: var(--incident);
+  --pf-v5-global--warning-color--100: #f08243;
+  --pf-v5-global--warning-color--200: #f08243;
 }
 
 .login-pf body {
@@ -60,30 +61,31 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: 0;
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
   text-align: left;
   color: var(--encre) !important;
 }
 #kc-header-wrapper::before {
   content: "";
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 1.75rem;
+  height: 1.75rem;
   background: url("../img/icone.svg") center / contain no-repeat;
 }
 .pf-v5-c-login__main {
   margin: 0;
   color: var(--encre);
   background: var(--papier);
-  border-radius: 10px;
+  border: 1px solid var(--trait);
+  border-radius: 8px;
 }
 .pf-v5-c-login__main-header {
   border-top: 0;
 }
 .pf-v5-c-login__main-header .pf-v5-c-title {
-  font-size: 1.375rem;
-  font-weight: 700;
+  font-size: 1.25rem;
+  font-weight: 650;
 }
 
 .pf-v5-c-form-control {
@@ -100,7 +102,7 @@
   border-color: var(--incident);
 }
 .pf-v5-c-form-control > :is(input, select):focus-visible {
-  outline: 3px solid var(--action);
+  outline: 2px solid var(--action);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -110,13 +112,15 @@
 .pf-v5-c-button {
   border-radius: 6px;
 }
+.pf-v5-c-input-group .pf-v5-c-button,
+.pf-v5-c-input-group .pf-v5-c-button::after,
 .pf-v5-c-button.pf-m-control,
 .pf-v5-c-button::after {
   border-radius: 6px;
 }
 .pf-v5-c-button:focus-visible,
 a:focus-visible {
-  outline: 3px solid var(--action);
+  outline: 2px solid var(--action);
   outline-offset: 2px;
 }
 .pf-v5-c-button.pf-m-primary {

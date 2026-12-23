@@ -31,7 +31,7 @@ const analysesPossibles = {
     bouton: "Dater les événements",
     question: "Dater tous les événements des journaux ?",
     consequence:
-      "Plaso relève chaque événement, même anodin, pour l'onglet Chronologie. Comptez plusieurs minutes et cinq fois la taille des journaux sur le disque.",
+      "Plaso relève chaque événement, même anodin, pour l'écran Chronologie. Comptez plusieurs minutes et cinq fois la taille des journaux sur le disque.",
   },
   suricata: {
     bouton: "Chercher des attaques",
@@ -297,7 +297,7 @@ function FichePreuve(props: {
         void lancer(
           "Demande de l'analyse…",
           () => appeler("POST", "/analyses", { copie_id: copie.id, outil, motif }),
-          "Analyse demandée. Son avancement est dans l'onglet Analyses.",
+          "Analyse demandée. Son avancement est dans l'écran Analyses.",
         ),
     });
   const detruire = (copie: Copie) =>
