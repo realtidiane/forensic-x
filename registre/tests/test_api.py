@@ -355,7 +355,7 @@ def test_phrases_et_rapport(client, comptes, dossier):
     assert ajout["motif"] == "Un programme a été lancé."
     assert ajout["details"] == {
         "phrase_id": phrase, "nature": "fait", "sha256": "a" * 64,
-        "constats": "0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11/3", "modele": None,
+        "constats": "0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11/3",
     }  # fmt: skip
     assert par_action["phrase_retiree"]["details"] == {"phrase_id": phrase}
     assert par_action["rapport_valide"]["details"] == {"sha256": "b" * 64}

@@ -119,8 +119,6 @@ class NouvellePhrase(BaseModel):
     texte: Texte
     constats: Annotated[list[ConstatCite], Field(min_length=1, max_length=20)]
     sha256: Sha256
-    # Le modèle d'IA qui a rédigé la proposition, relue par la personne qui l'ajoute.
-    modele: Texte | None = None
 
 
 class FinAnalyse(BaseModel):

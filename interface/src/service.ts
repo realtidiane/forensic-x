@@ -178,7 +178,6 @@ export interface Phrase {
   nature: Nature;
   texte: string;
   constats: ConstatDate[];
-  modele: string | null;
   acteur: string;
   date_utc: string;
   /** Un constat cité a disparu ou n'est plus le même. */

@@ -104,7 +104,7 @@ def lire_phrases(journal: list[dict]) -> list[dict]:
         if e["action"] == "phrase_ajoutee":
             phrases[d["phrase_id"]] = {
                 "id": d["phrase_id"], "nature": d["nature"], "texte": e["motif"],
-                "constats": _citations(d["constats"]), "sha256": d["sha256"], "modele": d["modele"],
+                "constats": _citations(d["constats"]), "sha256": d["sha256"],
                 "acteur": e["acteur"], "date_utc": e["date_utc"],
             }  # fmt: skip
         elif e["action"] == "phrase_retiree":
@@ -253,11 +253,6 @@ def _tableau(titres: list[str], lignes: list[list[str]]) -> str:
 def _phrase(p: dict, reperes: dict) -> str:
     refs = ", ".join(f'<a href="#c{reperes[cle(c)]}">C{reperes[cle(c)]}</a>' for c in p["constats"])
     notes = f"Écrite par {_personne(p['acteur'])} le {instant(p['date_utc'])}."
-    if p["modele"]:
-        notes = (
-            f"Proposée par une IA locale ({texte(p['modele'])}), relue et retenue par"
-            f" {_personne(p['acteur'])} le {instant(p['date_utc'])}."
-        )
     if p["change"]:
         notes += " <strong>Un constat cité a disparu ou changé : phrase à revoir.</strong>"
     if p["absentes"]:

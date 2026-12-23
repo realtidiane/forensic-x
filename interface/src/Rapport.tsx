@@ -236,7 +236,6 @@ function FichePhrase(props: {
     <li>
       <p className="phrase">{p.texte}</p>
       <small>
-        {p.modele && `Proposée par une IA locale (${p.modele}), relue. `}
         {p.acteur.split(" (")[0]}, le {formaterDate(p.date_utc)}
       </small>
       {p.change && (

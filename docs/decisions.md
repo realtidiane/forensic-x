@@ -83,3 +83,4 @@
 | 2026-12-23 | Le rapport distingue les faits de l'interprétation | Un lecteur doit savoir ce que l'outil a vu et ce que l'analyste en pense |
 | 2026-12-23 | Le rapport est une page HTML sans script, pas un PDF | Elle s'ouvre partout sans réseau, s'imprime en PDF depuis le navigateur, et n'ajoute aucune dépendance au service qui la produit |
 | 2026-12-23 | Des règles fixes mettent les constats en phrases, avant toute IA | Le texte proposé ne peut rien inventer, il est immédiat et il marche sur toute machine. L'analyste le relit quand même |
+| 2026-12-23 | Aucune IA locale n'est livrée | Trois petits modèles mesurés, critères fixés avant : l'un dépasse 8 Go, les deux autres écrivent 17 % et au moins 8 % de phrases fausses pour 5 % admis. Détail dans le plan de la phase 5 |

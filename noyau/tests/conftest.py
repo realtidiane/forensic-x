@@ -78,7 +78,7 @@ class FauxRegistre:
             self.phrases.append({
                 "sequence": 100 + len(self.phrases), "action": "phrase_ajoutee",
                 "motif": p.pop("texte"), "acteur": "Fatou (fatou)",
-                "date_utc": "2026-12-22T10:00:00+00:00", "details": {"modele": None} | p,
+                "date_utc": "2026-12-22T10:00:00+00:00", "details": p,
             })  # fmt: skip
             return httpx2.Response(204)
         if requete.url.path.endswith("/retrait"):

@@ -146,7 +146,7 @@ class Registre:
 
     def ajouter_phrase(
         self, affaire_id: UUID, phrase_id: UUID, *, acteur: str, texte: str, nature: str,
-        constats: list[dict], sha256: str, modele: str | None,
+        constats: list[dict], sha256: str,
     ) -> None:  # fmt: skip
         """Une phrase du rapport, avec les constats qu'elle cite et leur empreinte.
 
@@ -164,7 +164,7 @@ class Registre:
                     "phrase_id": str(phrase_id), "nature": nature,
                     # Le journal n'accepte pas de liste : « analyse/numéro », séparés par un blanc.
                     "constats": " ".join(f"{c['analyse_id']}/{c['numero']}" for c in constats),
-                    "sha256": sha256, "modele": modele,
+                    "sha256": sha256,
                 },
             )  # fmt: skip
 
