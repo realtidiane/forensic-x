@@ -7,7 +7,7 @@ Plateforme d'investigation numérique à usage interne. Code propriétaire.
 | Dossier | Contenu | État |
 | --- | --- | --- |
 | `registre/` | Registre des preuves, coffre chiffré, journal chaîné, scellés, API | Phase 1, lots 1 et 2 |
-| `noyau/` | [Analyses et constats](noyau/README.md) | Phase 2, lot 2 |
+| `noyau/` | [Analyses, constats, liens et rapport](noyau/README.md) | Phases 2, 4 et 5 |
 | `interface/` | Interface web | Phase 1, lot 2 |
 | `deploiement/` | [Installation](deploiement/README.md), comptes et rôles, essai complet | Phase 1, lot 2 |
 | `moteurs/volatility/` | [Moteur mémoire](moteurs/volatility/README.md), indépendant du reste | Phase 2, lot 1 |
@@ -16,7 +16,7 @@ Plateforme d'investigation numérique à usage interne. Code propriétaire.
 | `moteurs/zeek/` | [Moteur réseau](moteurs/zeek/README.md) | Phase 3, lot 1 |
 | `moteurs/suricata/` | [Moteur des alertes réseau](moteurs/suricata/README.md) | Phase 3, lot 2 |
 | `moteurs/sleuthkit/` | [Moteur disque](moteurs/sleuthkit/README.md) | Phase 3, lot 3 |
-| `outils/` | Contrôle du dépôt avant envoi, vérifications sans GitHub | Phase 1, lot 1 |
+| `outils/` | Contrôle du dépôt avant envoi, vérifications sans GitHub, banc de mesure des IA locales | Phase 1, lot 1 |
 | `docs/plans/` | Plans de développement | |
 
 ## Avant le premier envoi

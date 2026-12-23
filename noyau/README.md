@@ -44,6 +44,8 @@ commun.
   refusée. Elle ne se modifie pas : elle se retire.
 - Une adresse, une date, un nom de fichier ou un nombre absent des constats cités est signalé, à
   l'écran et dans le rapport. Ce contrôle ne juge pas le sens de la phrase.
+- `redaction.py` met chaque constat en une phrase, par des règles fixes et sans rien en déduire.
+  L'analyste peut partir de ce texte, puis le corrige.
 - Le rapport validé est une page HTML autonome, sans script, gardée telle quelle. Son empreinte est au
   journal, et elle est comparée à chaque téléchargement.
 - Les valeurs venues des preuves y sont du texte. Les caractères invisibles qui retournent un nom de

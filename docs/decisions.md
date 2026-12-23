@@ -82,3 +82,4 @@
 | 2026-12-23 | Une phrase du rapport n'existe que dans le journal, avec l'empreinte des constats cités | Même choix que pour les avis : elle ne s'efface pas, son auteur est connu, et un constat modifié se voit |
 | 2026-12-23 | Le rapport distingue les faits de l'interprétation | Un lecteur doit savoir ce que l'outil a vu et ce que l'analyste en pense |
 | 2026-12-23 | Le rapport est une page HTML sans script, pas un PDF | Elle s'ouvre partout sans réseau, s'imprime en PDF depuis le navigateur, et n'ajoute aucune dépendance au service qui la produit |
+| 2026-12-23 | Des règles fixes mettent les constats en phrases, avant toute IA | Le texte proposé ne peut rien inventer, il est immédiat et il marche sur toute machine. L'analyste le relit quand même |
