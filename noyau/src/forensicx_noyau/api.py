@@ -55,7 +55,7 @@ FILTRES_ALERTES = (
 )
 MACHINES_MAX = 1000
 CONSTATS_PAR_LIEN = 50
-RECENTES_MAX = 12
+RECENTES_MAX = 60
 # Limites du calendrier de Python.
 SECONDES_MIN, SECONDES_MAX = -62_135_596_800, 253_402_300_799
 # Les journaux que le moteur disque sort d'une image.

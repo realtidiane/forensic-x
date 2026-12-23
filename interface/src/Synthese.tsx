@@ -1,16 +1,17 @@
 import {
   ArrowRight, Copy, FileCheck, HardDrive, Link2, type LucideIcon, PenLine, ScanSearch,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import type { Source } from "./Analyses";
 import { Bande } from "./Bande";
-import { BarreGravites, Carte, compterGraves, Icone } from "./composants";
+import { BarreGravites, compterGraves, Icone, Panneau, Titre, Volet } from "./composants";
 import { formaterDate, nommerAction } from "./format";
 import {
   type Activite, type Affaire, type Analyse, appeler, type Entree, type Phrase, type RapportValide,
 } from "./service";
 
 export type Onglet =
-  | "synthese" | "preuves" | "analyses" | "liens" | "chronologie" | "rapport" | "journal" | "acces";
+  | "synthese" | "preuves" | "analyses" | Source | "chronologie" | "liens" | "rapport" | "journal" | "acces";
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n.toLocaleString("fr")} ${n > 1 ? plusieurs : un}`;
 
@@ -20,6 +21,7 @@ export function Synthese(props: {
   analyses: Analyse[];
   suivie?: Activite["affaires"][number];
   aller: (onglet: Onglet, suite?: string) => void;
+  actions: ReactNode;
 }) {
   const { affaire, analyses, suivie, aller } = props;
   const [journal, setJournal] = useState<Entree[]>();
@@ -71,20 +73,23 @@ export function Synthese(props: {
 
   return (
     <>
+      <Titre nom={affaire.intitule} actions={props.actions}>
+        <span className="mono preuve">{affaire.reference}</span>, ouverte le {formaterDate(affaire.creee_le)} par{" "}
+        {affaire.responsable}
+        {affaire.statut === "cloturee" && <strong>. Affaire clôturée.</strong>}
+      </Titre>
       <ol className="parcours" aria-label="Étapes de l'affaire">
         {etapes.map(([nom, valeur, icone, onglet]) => (
           <li key={nom} className={valeur ? "fait" : undefined}>
             <button onClick={() => aller(onglet)}>
-              <span>
-                <Icone de={icone} />
-              </span>
+              <Icone de={icone} />
               <strong>{valeur?.toLocaleString("fr") ?? "…"}</strong>
               <small>{nom}</small>
             </button>
           </li>
         ))}
       </ol>
-      <Carte
+      <Panneau
         titre="Bande de temps"
         action={
           <button className="nu" onClick={() => aller("chronologie")}>
@@ -99,9 +104,9 @@ export function Synthese(props: {
           </p>
         )}
         <Bande affaire={affaire.id} version={`${finies} ${affaire.preuves.map((p) => p.avance_s)}`} />
-      </Carte>
+      </Panneau>
       <div className="grille">
-        <Carte titre="À faire">
+        <Volet titre="À faire">
           {taches.length === 0 ? (
             <p className="aide">Rien en attente dans cette affaire.</p>
           ) : (
@@ -122,8 +127,8 @@ export function Synthese(props: {
               <BarreGravites gravites={suivie.alertes} legende />
             </>
           )}
-        </Carte>
-        <Carte titre="Derniers gestes inscrits">
+        </Volet>
+        <Volet titre="Derniers gestes inscrits">
           <ol className="chaine courte">
             {journal
               ?.slice(-6)
@@ -139,7 +144,7 @@ export function Synthese(props: {
                 </li>
               ))}
           </ol>
-        </Carte>
+        </Volet>
       </div>
     </>
   );

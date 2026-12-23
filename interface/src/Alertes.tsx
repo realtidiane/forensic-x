@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { gravite as nommerGravite, instant } from "./Analyses";
-import { BarreGravites, Erreur } from "./composants";
+import { instant } from "./Analyses";
+import { Attente, BarreGravites, Erreur, Gravite } from "./composants";
 import { appeler, type ResumeAlertes } from "./service";
 
 /** Ce que l'analyste a choisi de voir. `null` : pas de filtre. */
@@ -50,16 +50,15 @@ export function FiltresAlertes(props: {
       <BarreGravites
         gravites={Object.fromEntries(resume.gravites.map((g) => [g.gravite, g.nombre]))}
       />
-      <div className="filtres alertes">
-        <div role="group" aria-label="Gravité" className="boutons">
+      <div className="filtres" style={{ marginTop: "0.75rem" }}>
+        <div role="group" aria-label="Gravité" className="segments">
           {resume.gravites.map((g) => (
             <button
               key={g.gravite}
-              className={g.gravite === tri.gravite ? undefined : "discret"}
               aria-pressed={g.gravite === tri.gravite}
               onClick={() => changer({ gravite: g.gravite === tri.gravite ? null : g.gravite })}
             >
-              {nommerGravite(g.gravite)} : {nombre(g.nombre)}
+              <Gravite code={g.gravite} /> : {nombre(g.nombre)}
             </button>
           ))}
         </div>
@@ -77,11 +76,10 @@ export function FiltresAlertes(props: {
             ))}
           </select>
         </label>
-        <div role="group" aria-label="Présentation" className="boutons">
+        <div role="group" aria-label="Présentation" className="segments">
           {(["regles", "liste"] as const).map((vue) => (
             <button
               key={vue}
-              className={vue === tri.vue ? undefined : "discret"}
               aria-pressed={vue === tri.vue}
               onClick={() => changer({ vue, regle: null })}
             >
@@ -110,7 +108,8 @@ export function ReglesAlertes(props: {
 }) {
   const { gravite, machine } = props.tri;
   const { resume, erreur } = useResume(props.analyse, props.recherche, gravite, machine);
-  if (erreur || !resume) return <Erreur message={erreur} />;
+  if (erreur) return <Erreur message={erreur} />;
+  if (!resume) return <Attente />;
   if (resume.regles.length === 0) return <p className="vide">Aucun résultat.</p>;
   const total = resume.regles.reduce((somme, r) => somme + r.nombre, 0);
   const maximum = Math.max(...resume.regles.map((r) => r.nombre));
@@ -138,7 +137,7 @@ export function ReglesAlertes(props: {
             {resume.regles.map((r) => (
               <tr key={`${r.gravite} ${r.regle}`}>
                 <td>
-                  <span className={`gravite ${r.gravite}`}>{nommerGravite(r.gravite)}</span>
+                  <Gravite code={r.gravite} />
                 </td>
                 <td className="texte">{r.regle}</td>
                 <td className="nombre">{nombre(r.machines)}</td>

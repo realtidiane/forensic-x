@@ -112,3 +112,6 @@ export function lireInstant(saisie: string, fin = false): string | undefined {
   if (fin) date.setTime(date.getTime() + (m[6] ? 1 : m[4] ? 60 : 86_400) * 1000);
   return date.toISOString();
 }
+
+/** Pour chercher sans se soucier des accents ni des majuscules. */
+export const simplifier = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

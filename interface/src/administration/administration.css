@@ -19,8 +19,8 @@
 .surveiller li { display: flex; align-items: start; gap: 0.6rem; padding: 0.45rem 0; border-top: 1px solid var(--trait); }
 .surveiller li:first-child { border-top: 0; }
 .surveiller .icone { margin-top: 0.2rem; color: var(--incident); }
-.surveiller .attention .icone { color: var(--moyenne); }
-.carte.surveiller { margin-top: 1rem; }
+.surveiller .attention .icone { color: var(--attention); }
+.panneau.surveiller { margin-top: 1rem; }
 .choix-roles { display: grid; gap: 0.1rem; margin: 0.9rem 0; }
 .choix-roles legend { margin-bottom: 0.3rem; font-weight: 600; }
 .choix-roles label { display: flex; align-items: start; gap: 0.6rem; padding: 0.4rem 0.5rem; border-radius: var(--rayon); cursor: pointer; }
@@ -30,8 +30,8 @@
 .fiche { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1rem; margin-top: 1rem; align-items: start; }
 .fiche .systeme { margin: 0; }
 .fiche .systeme > div { grid-template-columns: 11rem 1fr; }
-.provisoire { display: block; margin: 1rem 0; padding: 0.75rem 1rem; border: 1px solid var(--kraft); border-radius: var(--rayon); font-size: 1.25rem; user-select: all; overflow-wrap: anywhere; }
-.avis-compte { display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: 1rem; padding: 0.8rem 1rem; border: 1px solid var(--kraft); border-radius: var(--rayon-carte); background: var(--papier); }
+.provisoire { display: block; margin: 1rem 0; padding: 0.75rem 1rem; border: 1px solid var(--preuve); border-radius: var(--rayon); font-size: var(--t-4); user-select: all; overflow-wrap: anywhere; }
+.avis-compte { display: flex; justify-content: space-between; align-items: start; gap: 1rem; margin-bottom: 1rem; padding: 0.8rem 1rem; border: 1px solid var(--preuve); border-radius: var(--rayon-panneau); background: var(--papier); }
 .avis-compte li { margin-top: 0.4rem; }
 tr.inactif td { color: var(--encre-douce); }
 .defilement.serre :is(th, td):not(:first-child) { padding-left: 0.5rem; padding-right: 0.5rem; }

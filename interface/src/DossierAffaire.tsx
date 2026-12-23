@@ -1,106 +1,52 @@
 import {
-  CalendarClock, FileText, HardDrive, LayoutDashboard, Link2, type LucideIcon, ScanSearch, ScrollText,
-  Users,
+  Bug, ChartGantt, Database, FileText, HardDrive, History, LayoutDashboard, type LucideIcon, MemoryStick,
+  Network, ScanSearch, ScrollText, Users, Waypoints,
 } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Analyses, type ExtraireFichier, type GenreJournaux, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
-import { Chronologie } from "./Chronologie";
-import { Liens } from "./Liens";
-import { Citations, Rapport } from "./Rapport";
+import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Acces } from "./Acces";
 import {
-  Champ,
-  type DemandeMotif,
-  DialogueMotif,
-  Empreinte,
-  Erreur,
-  Icone,
-  nommerEtat,
-  valeurs,
-} from "./composants";
-import { formaterAvance, formaterDate, formaterJour, formaterTaille, nommerAction } from "./format";
+  Analyses, dernieres, type ExtraireFichier, type GenreJournaux, nommerOutil, ResultatsDeSource, sources,
+  type Source, useAnalyses,
+} from "./Analyses";
+import { Chronologie } from "./Chronologie";
+import { Attente, type DemandeMotif, DialogueMotif, Erreur, Icone } from "./composants";
+import { Journal } from "./Journal";
+import { Liens } from "./Liens";
+import { type Agir, Depot, Preuves } from "./Preuves";
+import { Citations, Rapport } from "./Rapport";
 import { type Onglet, Synthese } from "./Synthese";
 import {
-  type Activite,
-  type Affaire,
-  type Analyse,
-  appeler,
-  type ConstatDate,
-  type Copie,
-  type Decision,
-  type Entree,
-  envoyer,
-  type Lien,
-  type Moi,
-  type Phrase,
-  type Personne,
-  type Preuve,
-  telecharger,
+  type Activite, type Affaire, type Analyse, appeler, type ConstatDate, type Decision, type Lien, type Moi,
+  type Phrase, telecharger,
 } from "./service";
 
-const analysesPossibles = {
-  volatility: {
-    bouton: "Analyser la mémoire",
-    question: "Analyser la mémoire ?",
-    consequence:
-      "Volatility 3 lit la copie et relève les processus et les connexions. Il faut une capture de mémoire Windows.",
-  },
-  hayabusa: {
-    bouton: "Analyser les journaux",
-    question: "Analyser les journaux Windows ?",
-    consequence:
-      "Hayabusa cherche des traces d'attaque dans un journal .evtx, ou dans une archive .zip qui en contient.",
-  },
-  plaso: {
-    bouton: "Dater les événements",
-    question: "Dater tous les événements des journaux ?",
-    consequence:
-      "Plaso relève chaque événement, même anodin, pour l'onglet Chronologie. Comptez plusieurs minutes et cinq fois la taille des journaux sur le disque.",
-  },
-  suricata: {
-    bouton: "Chercher des attaques",
-    question: "Chercher des attaques dans la capture réseau ?",
-    consequence:
-      "Suricata compare la capture à des règles connues. Un échange chiffré ou une attaque récente peut lui échapper.",
-  },
-  sleuthkit: {
-    bouton: "Lister les fichiers",
-    question: "Lister les fichiers du disque ?",
-    consequence:
-      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il sort aussi les journaux de Windows et des serveurs web. Une image en plusieurs morceaux (.E01, .E02…) se dépose dans une seule archive .zip.",
-  },
-  web: {
-    bouton: "Lire le journal web",
-    question: "Lire le journal de ce serveur web ?",
-    consequence:
-      "Chaque requête reçue est relevée, avec les visiteurs et les indices d'attaque. Il faut le journal des accès d'Apache, de nginx ou d'IIS, seul, compressé ou dans une archive.",
-  },
-  programme: {
-    bouton: "Examiner le programme",
-    question: "Examiner ce programme, sans le lancer ?",
-    consequence:
-      "YARA le compare à des programmes malveillants connus, capa décrit ce que son code sait faire et FLOSS cherche ses textes cachés. Jusqu'à 20 fichiers par archive .zip, au besoin avec le mot de passe « infected ».",
-  },
-  zeek: {
-    bouton: "Décrire les échanges",
-    question: "Décrire tous les échanges de la capture réseau ?",
-    consequence:
-      "Zeek relève les connexions, les noms demandés, les pages web et les fichiers transportés, même anodins.",
-  },
-};
-type Outil = keyof typeof analysesPossibles;
-
-export const onglets: { code: Onglet; nom: string; icone: LucideIcon }[] = [
+interface Rubrique {
+  code: Onglet;
+  nom: string;
+  icone: LucideIcon;
+}
+const travail: Rubrique[] = [
   { code: "synthese", nom: "Synthèse", icone: LayoutDashboard },
   { code: "preuves", nom: "Preuves", icone: HardDrive },
   { code: "analyses", nom: "Analyses", icone: ScanSearch },
-  { code: "liens", nom: "Liens", icone: Link2 },
-  { code: "chronologie", nom: "Chronologie", icone: CalendarClock },
+];
+const parSource: Rubrique[] = [
+  { code: "memoire", nom: "Mémoire", icone: MemoryStick },
+  { code: "disque", nom: "Disque", icone: Database },
+  { code: "reseau", nom: "Réseau", icone: Network },
+  { code: "journaux", nom: "Journaux", icone: ScrollText },
+  { code: "programmes", nom: "Programmes", icone: Bug },
+];
+const enquete: Rubrique[] = [
+  { code: "chronologie", nom: "Chronologie", icone: ChartGantt },
+  { code: "liens", nom: "Liens", icone: Waypoints },
   { code: "rapport", nom: "Rapport", icone: FileText },
-  { code: "journal", nom: "Journal", icone: ScrollText },
+  { code: "journal", nom: "Journal", icone: History },
   { code: "acces", nom: "Accès", icone: Users },
 ];
-/** Rend vrai si l'action a réussi. */
-type Agir = (action: () => Promise<unknown>, succes: string) => Promise<boolean>;
+/** Les écrans d'une affaire, dans l'ordre du menu. */
+export const onglets = [...travail, ...parSource, ...enquete];
 
 interface Proprietes {
   id: string;
@@ -110,9 +56,11 @@ interface Proprietes {
   onglet?: string;
   analyse?: string;
   suivie?: Activite["affaires"][number];
+  /** La place du menu où l'affaire range ses rubriques. */
+  menu: HTMLElement | null;
 }
 
-export function DossierAffaire({ id, moi, apres, analyse: analyseOuverte, suivie, ...props }: Proprietes) {
+export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, ...props }: Proprietes) {
   const [affaire, setAffaire] = useState<Affaire>();
   const [erreur, setErreur] = useState<string>();
   const [succes, setSucces] = useState<string>();
@@ -159,7 +107,7 @@ export function DossierAffaire({ id, moi, apres, analyse: analyseOuverte, suivie
     }
   };
 
-  if (!affaire) return <Erreur message={erreur} />;
+  if (!affaire) return erreur ? <Erreur message={erreur} /> : <Attente />;
 
   const ouverte = affaire.statut === "ouverte";
   const membre = affaire.membres.some((m) => m.sujet === moi.sujet);
@@ -298,617 +246,190 @@ export function DossierAffaire({ id, moi, apres, analyse: analyseOuverte, suivie
     });
 
   const analyste = peut("analyste");
+  const exportable = membre && (moi.roles.includes("analyste") || moi.roles.includes("responsable"));
+  const actives = suivi.analyses.filter((a) => !a.finie_le).length;
   const comptes: Partial<Record<Onglet, number>> = {
     preuves: affaire.preuves.length,
     analyses: suivi.analyses.length,
     acces: affaire.membres.length,
   };
+  const marque = (code: Onglet) => {
+    if (code === "analyses" && actives) return <b className="vif">{actives} en cours</b>;
+    if (code in sources) return <EtatDeSource analyses={suivi.analyses} source={code as Source} />;
+    return comptes[code] ? <b>{comptes[code]}</b> : null;
+  };
+  const rubrique = ({ code, nom, icone }: Rubrique) => (
+    <a key={code} href={`#${id}/${code}`} aria-current={onglet === code ? "page" : undefined}>
+      <Icone de={icone} />
+      {nom}
+      {marque(code)}
+    </a>
+  );
+  const outilsDeLecture = {
+    analyses: suivi.analyses,
+    preuves: affaire.preuves,
+    erreur: suivi.erreur,
+    annuler: analyste ? annuler : undefined,
+    analyserJournaux: analyste ? analyserJournaux : undefined,
+    extraireFichier: analyste ? extraireFichier : undefined,
+    ouverte: suite,
+  };
   return (
     <Citations.Provider value={analyste ? { constats: cites, changer: setCites } : undefined}>
-    <article>
-      {demande && <DialogueMotif demande={demande} fermer={() => setDemande(undefined)} />}
-      <header className="titre">
-        <div>
-          <h1>{affaire.intitule}</h1>
-          <p>
-            {affaire.reference}, ouverte le {formaterDate(affaire.creee_le)} par{" "}
-            {affaire.responsable}
-            {!ouverte && <strong>. Affaire clôturée.</strong>}
-          </p>
+      {menu &&
+        createPortal(
+          <nav aria-label="Affaire ouverte">
+            <a className="ouverte" href={`#${id}`}>
+              <span className="mono">{affaire.reference}</span>
+              <strong>{affaire.intitule}</strong>
+            </a>
+            {travail.map(rubrique)}
+            <h2>Résultats par source</h2>
+            {parSource.map(rubrique)}
+            <h2>Enquête</h2>
+            {enquete.map(rubrique)}
+          </nav>,
+          menu,
+        )}
+      <article className="vue" key={onglet}>
+        {demande && <DialogueMotif demande={demande} fermer={() => setDemande(undefined)} />}
+        <div aria-live="polite">
+          <Erreur message={erreur} />
+          {succes && <p className="succes">{succes}</p>}
         </div>
-        <div className="boutons">
-          {membre && (moi.roles.includes("analyste") || moi.roles.includes("responsable")) && (
-            <button className="discret" disabled={enExport} onClick={exporter}>
-              {enExport ? "Création de l'archive…" : "Exporter l'affaire"}
-            </button>
-          )}
-          {peut("responsable") && (
-            <button className="discret" onClick={cloturer}>
-              Clôturer l'affaire
-            </button>
-          )}
-        </div>
-      </header>
 
-      <div className="onglets" role="tablist">
-        {onglets.map(({ code, nom, icone }) => (
-          <button key={code} role="tab" aria-selected={onglet === code} onClick={() => aller(code)}>
-            <Icone de={icone} />
-            {nom}
-            {comptes[code] ? <small>{comptes[code]}</small> : null}
-          </button>
-        ))}
-      </div>
-
-      <div aria-live="polite">
-        <Erreur message={erreur} />
-        {succes && <p className="succes">{succes}</p>}
-      </div>
-
-      {onglet === "synthese" && (
-        <Synthese affaire={affaire} analyses={suivi.analyses} suivie={suivie} aller={aller} />
-      )}
-      {onglet === "preuves" &&
-        (depot ? (
-          <Depot
-            affaire={id}
-            fermer={() => setDepot(false)}
-            termine={async (avertissement) => {
-              setDepot(false);
-              setSucces("Preuve déposée, relue et inscrite au journal.");
-              setErreur(avertissement ?? undefined);
-              await Promise.all([charger(), apres()]);
-            }}
+        {onglet === "synthese" && (
+          <Synthese
+            affaire={affaire}
+            analyses={suivi.analyses}
+            suivie={suivie}
+            aller={aller}
+            actions={
+              <>
+                {exportable && (
+                  <button className="discret" disabled={enExport} onClick={exporter}>
+                    {enExport ? "Création de l'archive…" : "Exporter l'affaire"}
+                  </button>
+                )}
+                {peut("responsable") && (
+                  <button className="discret" onClick={cloturer}>
+                    Clôturer l'affaire
+                  </button>
+                )}
+              </>
+            }
           />
-        ) : (
-          <>
-            {peut("gardien") && (
-              <button
-                onClick={() => {
-                  setDepot(true);
-                  // Le succès du dépôt précédent ferait croire celui-ci terminé.
-                  setErreur(undefined);
-                  setSucces(undefined);
-                }}
-              >
-                Déposer une preuve
-              </button>
-            )}
-            {affaire.preuves.length === 0 && (
-              <p className="vide">
-                Aucune preuve dans cette affaire.
-                {!peut("gardien") && " Seul un gardien membre de l'affaire peut en déposer."}
-              </p>
-            )}
-            {affaire.preuves.map((p) => (
-              <FichePreuve
-                key={p.id}
-                preuve={p}
-                origine={affaire.preuves.find((o) => o.id === p.origine_id)}
-                copies={affaire.copies.filter((c) => c.preuve_id === p.id && !c.detruite_le)}
-                verifiable={membre && moi.roles.includes("gardien")}
-                copiable={peut("analyste")}
-                analysees={
-                  new Set(
-                    suivi.analyses.filter((a) => !a.finie_le).map((a) => `${a.copie_id} ${a.outil}`),
-                  )
-                }
-                agir={agir}
-                demander={setDemande}
-              />
-            ))}
-          </>
-        ))}
-      {onglet === "analyses" && (
-        <Analyses
-          analyses={suivi.analyses}
-          preuves={affaire.preuves}
-          erreur={suivi.erreur}
-          annuler={peut("analyste") ? annuler : undefined}
-          analyserJournaux={peut("analyste") ? analyserJournaux : undefined}
-          extraireFichier={peut("analyste") ? extraireFichier : undefined}
-          ouverte={analyseOuverte}
-          ouvrir={(analyse) => aller("analyses", analyse)}
-        />
-      )}
-      {onglet === "liens" && (
-        <Liens
-          affaire={id}
-          preuves={affaire.preuves}
-          version={affaire}
-          donner={peut("analyste") ? donnerAvis : undefined}
-        />
-      )}
-      {onglet === "chronologie" && <Chronologie affaire={id} preuves={affaire.preuves} />}
-      {onglet === "rapport" && (
-        <Rapport
-          affaire={id}
-          preuves={affaire.preuves}
-          version={affaire}
-          ajouter={
-            analyste
-              ? (texte, nature) =>
-                  agir(async () => {
-                    await appeler("POST", "/rapport/phrases", {
-                      affaire_id: id,
-                      nature,
-                      texte,
-                      constats: cites.map(({ analyse_id, numero }) => ({ analyse_id, numero })),
-                    });
-                    setCites([]);
-                  }, "Phrase ajoutée au rapport et inscrite au journal.")
-              : undefined
-          }
-          retirer={analyste ? retirer : undefined}
-          valider={peut("responsable") ? validerRapport : undefined}
-          lireBrouillon={() =>
-            void agir(() => telecharger(`/rapport/brouillon?affaire=${id}`), "Brouillon téléchargé.")
-          }
-          lireValide={(r) =>
-            void agir(
-              () => telecharger(`/rapport/valides/${r.id}`),
-              `Rapport n° ${r.numero} téléchargé. Son empreinte est celle du journal.`,
-            )
-          }
-        />
-      )}
-      {onglet === "journal" && <Journal affaire={affaire} />}
-      {onglet === "acces" && <Acces affaire={affaire} moi={moi} modifiable={peut("responsable")} agir={agir} />}
-      {cites.length > 0 && onglet !== "rapport" && (
-        <div className="panier" role="status">
-          {cites.length} {cites.length > 1 ? "constats choisis" : "constat choisi"} pour le rapport.
-          <button onClick={() => aller("rapport")}>Écrire la phrase</button>
-          <button className="discret" onClick={() => setCites([])}>
-            Abandonner ce choix
-          </button>
-        </div>
-      )}
-    </article>
+        )}
+        {onglet === "preuves" &&
+          (depot ? (
+            <Depot
+              affaire={id}
+              fermer={() => setDepot(false)}
+              termine={async (avertissement) => {
+                setDepot(false);
+                aller("preuves");
+                setSucces("Preuve déposée, relue et inscrite au journal.");
+                setErreur(avertissement ?? undefined);
+                await Promise.all([charger(), apres()]);
+              }}
+            />
+          ) : (
+            <Preuves
+              affaire={affaire}
+              analyses={suivi.analyses}
+              choisie={suite}
+              deposer={
+                peut("gardien")
+                  ? () => {
+                      setDepot(true);
+                      // Le succès du dépôt précédent ferait croire celui-ci terminé.
+                      setErreur(undefined);
+                      setSucces(undefined);
+                    }
+                  : undefined
+              }
+              verifiable={membre && moi.roles.includes("gardien")}
+              copiable={analyste}
+              agir={agir}
+              demander={setDemande}
+            />
+          ))}
+        {onglet === "analyses" && (
+          <Analyses {...outilsDeLecture} ouvrir={(analyse) => aller("analyses", analyse)} />
+        )}
+        {onglet in sources && (
+          <ResultatsDeSource
+            {...outilsDeLecture}
+            source={onglet as Source}
+            nom={onglets.find((o) => o.code === onglet)?.nom ?? ""}
+            ouvrir={(analyse) => aller(onglet, analyse)}
+          />
+        )}
+        {onglet === "liens" && (
+          <Liens
+            affaire={id}
+            preuves={affaire.preuves}
+            version={affaire}
+            donner={peut("analyste") ? donnerAvis : undefined}
+          />
+        )}
+        {onglet === "chronologie" && <Chronologie affaire={id} preuves={affaire.preuves} />}
+        {onglet === "rapport" && (
+          <Rapport
+            affaire={id}
+            preuves={affaire.preuves}
+            version={affaire}
+            ajouter={
+              analyste
+                ? (texte, nature) =>
+                    agir(async () => {
+                      await appeler("POST", "/rapport/phrases", {
+                        affaire_id: id,
+                        nature,
+                        texte,
+                        constats: cites.map(({ analyse_id, numero }) => ({ analyse_id, numero })),
+                      });
+                      setCites([]);
+                    }, "Phrase ajoutée au rapport et inscrite au journal.")
+                : undefined
+            }
+            retirer={analyste ? retirer : undefined}
+            valider={peut("responsable") ? validerRapport : undefined}
+            lireBrouillon={() =>
+              void agir(() => telecharger(`/rapport/brouillon?affaire=${id}`), "Brouillon téléchargé.")
+            }
+            lireValide={(r) =>
+              void agir(
+                () => telecharger(`/rapport/valides/${r.id}`),
+                `Rapport n° ${r.numero} téléchargé. Son empreinte est celle du journal.`,
+              )
+            }
+          />
+        )}
+        {onglet === "journal" && <Journal affaire={affaire} />}
+        {onglet === "acces" && <Acces affaire={affaire} moi={moi} modifiable={peut("responsable")} agir={agir} />}
+        {cites.length > 0 && onglet !== "rapport" && (
+          <div className="panier" role="status">
+            {cites.length} {cites.length > 1 ? "constats choisis" : "constat choisi"} pour le rapport.
+            <button onClick={() => aller("rapport")}>Écrire la phrase</button>
+            <button className="discret" onClick={() => setCites([])}>
+              Abandonner ce choix
+            </button>
+          </div>
+        )}
+      </article>
     </Citations.Provider>
   );
 }
 
-function FichePreuve(props: {
-  preuve: Preuve;
-  origine?: Preuve;
-  copies: Copie[];
-  verifiable: boolean;
-  copiable: boolean;
-  analysees: Set<string>;
-  agir: Agir;
-  demander: (demande: DemandeMotif) => void;
-}) {
-  const { preuve: p, copies, agir } = props;
-  const [enCours, setEnCours] = useState<string>();
-
-  async function lancer(etat: string, action: () => Promise<unknown>, succes: string) {
-    setEnCours(etat);
-    await agir(action, succes);
-    setEnCours(undefined);
-  }
-  const verifier = () =>
-    lancer(
-      "Relecture de l'original…",
-      () => appeler("POST", `/preuves/${p.id}/verification`),
-      `${p.nom} : original intact.`,
-    );
-  const copier = () =>
-    props.demander({
-      question: "Créer une copie de travail ?",
-      consequence: `La copie de ${p.nom} est comparée à l'original avant usage.`,
-      bouton: "Créer la copie",
-      suite: (motif) =>
-        void lancer(
-          "Création de la copie…",
-          () => appeler("POST", `/preuves/${p.id}/copies`, { motif }),
-          "Copie de travail créée et vérifiée.",
-        ),
-    });
-  const regler = () =>
-    props.demander({
-      question: "Déclarer un décalage d'horloge ?",
-      consequence: `Pour une machine qui n'était pas à l'heure. La chronologie corrige les dates de ${p.nom} et montre toujours l'heure d'origine. La preuve ne change pas. Zéro partout annule le décalage.`,
-      bouton: "Déclarer le décalage",
-      champs: <ChampsHorloge avance={p.avance_s} />,
-      verifier: (saisie) =>
-        lireAvance(saisie) === p.avance_s ? "Ce décalage est déjà celui de la preuve." : undefined,
-      suite: (motif, saisie) =>
-        void lancer(
-          "Inscription du décalage…",
-          () => appeler("POST", `/preuves/${p.id}/horloge`, { avance_s: lireAvance(saisie), motif }),
-          "Décalage d'horloge inscrit au journal.",
-        ),
-    });
-  const adaptees: Outil[] = /^journaux-web-.*\.zip$/i.test(p.nom) && p.origine_id
-    ? ["web"]
-    : /^fichier-.*\.zip$/i.test(p.nom) && p.origine_id
-    ? ["programme"]
-    : /\.(evtx|zip)$/i.test(p.nom)
-    ? /zip$/i.test(p.nom) && !p.origine_id
-      ? ["hayabusa", "plaso", "web", "sleuthkit", "programme"]
-      : ["hayabusa", "plaso"]
-    : /\.(exe|dll|sys|scr|com|msi|elf|so|ps1|bat|cmd|sh|py|pl|php\d?|phtml|aspx?|jspx?|vbs|jse?|hta|do[ct][xm]?|xls[xmb]?|pp[ts][xm]?|rtf|pdf|lnk|jar|apk)$/i.test(p.nom)
-      ? ["programme"]
-    : // « access.log », « access_log », « access.log.2.gz »…
-      /([._]log([._-][\w.-]+)?|\.(txt|gz|tgz|tar))$/i.test(p.nom)
-      ? ["web"]
-    : /\.(pcap|pcapng|cap)$/i.test(p.nom)
-      ? ["suricata", "zeek"]
-      : /\.(dd|img|e01)$/i.test(p.nom)
-        ? ["sleuthkit"]
-        : /\.(dmp|mem|vmem|lime)$/i.test(p.nom)
-          ? ["volatility"]
-          : // Un nom sans extension, .raw ou .bin peut désigner un disque comme une mémoire :
-            // l'analyste choisit.
-            /(^[^.]+|\.(raw|bin))$/i.test(p.nom)
-            ? ["volatility", "sleuthkit", "programme"]
-            : [];
-  const analyser = (copie: Copie, outil: Outil) =>
-    props.demander({
-      ...analysesPossibles[outil],
-      bouton: "Lancer l'analyse",
-      suite: (motif) =>
-        void lancer(
-          "Demande de l'analyse…",
-          () => appeler("POST", "/analyses", { copie_id: copie.id, outil, motif }),
-          "Analyse demandée. Son avancement est dans l'onglet Analyses.",
-        ),
-    });
-  const detruire = (copie: Copie) =>
-    props.demander({
-      question: "Détruire cette copie de travail ?",
-      consequence: "L'original reste dans le coffre.",
-      bouton: "Détruire la copie",
-      suite: (motif) =>
-        void lancer(
-          "Destruction de la copie…",
-          () => appeler("POST", `/copies/${copie.id}/destruction`, { motif }),
-          "Copie de travail détruite.",
-        ),
-    });
-
-  return (
-    <section className="etiquette" aria-label={p.nom}>
-      <h2>{p.nom}</h2>
-      <p>
-        {p.nature}, {formaterTaille(p.taille)}
-      </p>
-      <Empreinte sha256={p.sha256} />
-      <dl>
-        <dt>Remise par</dt>
-        <dd>
-          {p.remettant}, {p.lieu}, le {formaterDate(p.recue_le)}
-        </dd>
-        <dt>Collecte</dt>
-        <dd>
-          {p.methode}
-          {props.origine && `, depuis ${props.origine.nom}`}
-        </dd>
-        {p.avance_s !== 0 && (
-          <>
-            <dt>Horloge</dt>
-            <dd>
-              {formaterAvance(p.avance_s)}
-              {props.origine ? ", d'après la preuve d'origine" : ", déclaration inscrite au journal"}
-            </dd>
-          </>
-        )}
-        <dt>Autorisation</dt>
-        <dd>{p.autorisation}</dd>
-        <dt>Conservation</dt>
-        <dd>jusqu'au {formaterJour(p.conserver_jusqu_au)}</dd>
-      </dl>
-      {copies.length > 0 && (
-        <ul className="copies">
-          {copies.map((c) => (
-            <li key={c.id}>
-              <span>
-                Copie de travail du {formaterDate(c.creee_le)}
-                <code>{c.emplacement}</code>
-              </span>
-              {props.copiable && (
-                <span className="boutons">
-                  {adaptees.length === 0 && <span>Aucune analyse pour ce type de fichier.</span>}
-                  {adaptees.map((outil) =>
-                    props.analysees.has(`${c.id} ${outil}`) ? (
-                      <span key={outil} role="status">
-                        {nommerOutil(outil)} : analyse en cours
-                      </span>
-                    ) : (
-                      <button
-                        key={outil}
-                        className="discret"
-                        disabled={!!enCours}
-                        onClick={() => analyser(c, outil)}
-                      >
-                        {analysesPossibles[outil].bouton}
-                      </button>
-                    ),
-                  )}
-                  {!adaptees.some((outil) => props.analysees.has(`${c.id} ${outil}`)) && (
-                    <button className="discret" disabled={!!enCours} onClick={() => detruire(c)}>
-                      Détruire la copie
-                    </button>
-                  )}
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="boutons">
-        {props.verifiable && (
-          <button className="discret" disabled={!!enCours} onClick={verifier}>
-            Vérifier l'original
-          </button>
-        )}
-        {props.copiable && (
-          <button className="discret" disabled={!!enCours} onClick={copier}>
-            Créer une copie de travail
-          </button>
-        )}
-        {props.copiable && !p.origine_id && (
-          <button className="discret" disabled={!!enCours} onClick={regler}>
-            Déclarer un décalage d'horloge
-          </button>
-        )}
-        {enCours && <span role="status">{enCours}</span>}
-      </div>
-    </section>
+/** Ce que dit le menu d'une source : ce qui tourne, ce qui a échoué, ou combien de constats. */
+function EtatDeSource({ analyses, source }: { analyses: Analyse[]; source: Source }) {
+  const siennes = dernieres(analyses.filter((a) => sources[source].outils.includes(a.outil)));
+  if (siennes.some((a) => !a.finie_le)) return <b className="vif">en cours</b>;
+  if (siennes.some((a) => a.etat === "echouee")) return <b className="incident">échec</b>;
+  const total = siennes.reduce(
+    (somme, a) => somme + Object.values(a.constats ?? {}).reduce((x, y) => x + y, 0),
+    0,
   );
-}
-
-const unites = [
-  ["jours", "Jours", 86_400, 18_000],
-  ["heures", "Heures", 3600, 23],
-  ["minutes", "Minutes", 60, 59],
-  ["secondes", "Secondes", 1, 59],
-] as const;
-
-const lireAvance = (saisie: Record<string, string>) => {
-  const total = unites.reduce((somme, [nom, , taille]) => somme + Number(saisie[nom]) * taille, 0);
-  return saisie.sens === "retard" && total ? -total : total;
-};
-
-function ChampsHorloge({ avance }: { avance: number }) {
-  let reste = Math.abs(avance);
-  return (
-    <>
-      <div className="champ">
-        <label htmlFor="sens">L'horloge de la machine était</label>
-        <select id="sens" name="sens" defaultValue={avance < 0 ? "retard" : "avance"} autoFocus>
-          <option value="avance">en avance</option>
-          <option value="retard">en retard</option>
-        </select>
-      </div>
-      <div className="duree">
-        {unites.map(([nom, libelle, taille, max]) => {
-          const valeur = Math.floor(reste / taille);
-          reste %= taille;
-          return (
-            <Champ key={nom} nom={nom} libelle={libelle} type="number" min={0} max={max} defaultValue={valeur} />
-          );
-        })}
-      </div>
-    </>
-  );
-}
-
-function Depot(props: {
-  affaire: string;
-  fermer: () => void;
-  termine: (avertissement: string | null) => Promise<void>;
-}) {
-  const [erreur, setErreur] = useState<string>();
-  const [part, setPart] = useState<number>();
-
-  useEffect(() => {
-    if (part === undefined) return;
-    const retenir = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", retenir);
-    return () => window.removeEventListener("beforeunload", retenir);
-  }, [part]);
-
-  async function deposer(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const formulaire = e.currentTarget;
-    const fichier = new FormData(formulaire).get("fichier") as File;
-    const { recue_le, sha256, ...champs } = valeurs(formulaire);
-    setErreur(undefined);
-    setPart(0);
-    try {
-      const { id } = await appeler<{ id: string }>("POST", `/affaires/${props.affaire}/receptions`, {
-        ...champs,
-        nom: fichier.name,
-        recue_le: new Date(recue_le ?? "").toISOString(),
-        sha256: sha256?.trim() || null,
-      });
-      const resultat = await envoyer(`/receptions/${id}/contenu`, fichier, setPart);
-      await props.termine(resultat.avertissement);
-    } catch (e) {
-      setErreur((e as Error).message);
-      setPart(undefined);
-    }
-  }
-
-  return (
-    <form className="formulaire" onSubmit={deposer}>
-      <h2>Déposer une preuve</h2>
-      <p className="aide">
-        L'original est chiffré, relu en entier, puis inscrit au journal. Il ne pourra plus être
-        modifié ni supprimé.
-      </p>
-      <fieldset disabled={part !== undefined}>
-        <Champ nom="fichier" libelle="Fichier" type="file" />
-        <Champ
-          nom="sha256"
-          libelle="Empreinte SHA-256 fournie"
-          required={false}
-          pattern="\s*[0-9a-fA-F]{64}\s*"
-          title="64 caractères, chiffres et lettres de a à f"
-          aide="Un écart avec le fichier reçu bloque le dépôt et ouvre un incident."
-        />
-        <Champ nom="nature" libelle="Nature" aide="Mémoire vive, image disque, journaux…" />
-        <div className="paire">
-          <Champ nom="remettant" libelle="Remise par" />
-          <Champ nom="lieu" libelle="Lieu" />
-          <Champ nom="recue_le" libelle="Reçue le" type="datetime-local" />
-          <Champ nom="conserver_jusqu_au" libelle="À conserver jusqu'au" type="date" />
-        </div>
-        <Champ nom="methode" libelle="Méthode de collecte" />
-        <Champ nom="motif" libelle="Motif" />
-        <Champ nom="autorisation" libelle="Autorisation écrite" aide="Référence du document." />
-      </fieldset>
-      <Erreur message={erreur} />
-      {part !== undefined ? (
-        <p role="status">
-          <progress value={part} />{" "}
-          {part < 1 ? `Envoi : ${Math.floor(part * 100)} %` : "Relecture du coffre…"}
-        </p>
-      ) : (
-        <div className="boutons">
-          <button>Déposer la preuve</button>
-          <button type="button" className="discret" onClick={props.fermer}>
-            Annuler
-          </button>
-        </div>
-      )}
-    </form>
-  );
-}
-
-/** Ce que l'entrée concerne : une personne, une preuve, ou un fichier refusé. */
-function objet(e: Entree, preuves: Map<string, string>): string | undefined {
-  if (e.preuve_id) return preuves.get(e.preuve_id);
-  if (e.action.startsWith("lien_")) return String(e.details.valeur);
-  if (e.action.startsWith("membre_")) return `${e.details.nom} (${e.details.identifiant})`;
-  if (e.action === "incident_empreinte") return String(e.details.nom);
-}
-
-function Journal({ affaire }: { affaire: Affaire }) {
-  const [entrees, setEntrees] = useState<Entree[]>();
-  const [erreur, setErreur] = useState<string>();
-  useEffect(() => {
-    appeler<Entree[]>("GET", `/affaires/${affaire.id}/historique`)
-      .then(setEntrees)
-      .catch((e: Error) => setErreur(e.message));
-  }, [affaire]);
-
-  const noms = new Map(affaire.preuves.map((p) => [p.id, p.nom]));
-  return (
-    <>
-      <Erreur message={erreur} />
-      <ol className="chaine">
-        {entrees?.map((e) => (
-          <li key={e.sequence} className={e.action.startsWith("incident") ? "incident" : undefined}>
-            <time dateTime={e.date_utc}>{formaterDate(e.date_utc)}</time>
-            <div>
-              <strong>{nommerAction(e.action)}</strong>
-              {objet(e, noms) && <span> : {objet(e, noms)}</span>}
-              <p>{e.motif}</p>
-              {e.action === "analyse_finie" && (
-                <p>
-                  {nommerVersion(String(e.details.outil), e.details.version)}, état :{" "}
-                  {nommerEtat(String(e.details.etat))}
-                </p>
-              )}
-              {e.action === "horloge_declaree" && (
-                <p>
-                  Horloge {formaterAvance(Number(e.details.avance_s))}, auparavant{" "}
-                  {formaterAvance(Number(e.details.avance_precedente_s))}
-                </p>
-              )}
-              {e.action === "analyse_demandee" && !!e.details.objet && (
-                <p>Fichier demandé : {String(e.details.objet)}</p>
-              )}
-              {e.action === "preuve_deposee" && !!e.details.origine_id && (
-                <p>Extraite de {noms.get(String(e.details.origine_id))}</p>
-              )}
-              {["affaire_exportee", "rapport_valide"].includes(e.action) && (
-                <Empreinte sha256={String(e.details.sha256)} />
-              )}
-              {e.action === "analyse_finie" && !!e.details.sha256_manifeste && (
-                <Empreinte sha256={String(e.details.sha256_manifeste)} />
-              )}
-              {e.action === "incident_empreinte" && (
-                <dl className="ecart">
-                  <dt>Fournie</dt>
-                  <dd><Empreinte sha256={String(e.details.sha256_attendu)} /></dd>
-                  <dt>Calculée</dt>
-                  <dd><Empreinte sha256={String(e.details.sha256_calcule)} /></dd>
-                </dl>
-              )}
-              <small title={e.acteur}>{e.acteur.split(" (")[0]}</small>
-            </div>
-            <code title={`Empreinte de l'entrée ${e.sequence} : ${e.empreinte}`}>
-              {e.empreinte.slice(0, 8)}
-            </code>
-          </li>
-        ))}
-      </ol>
-    </>
-  );
-}
-
-function Acces(props: { affaire: Affaire; moi: Moi; modifiable: boolean; agir: Agir }) {
-  const { affaire, modifiable, agir } = props;
-  const [connus, setConnus] = useState<Personne[]>([]);
-  useEffect(() => {
-    if (modifiable)
-      appeler<Personne[]>("GET", "/utilisateurs").then(setConnus, () => setConnus([]));
-  }, [modifiable]);
-
-  const candidats = connus.filter((c) => !affaire.membres.some((m) => m.sujet === c.sujet));
-  async function ajouter(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const corps = valeurs(e.currentTarget);
-    await agir(() => appeler("POST", `/affaires/${affaire.id}/membres`, corps), "Accès donné.");
-  }
-
-  return (
-    <>
-      <ul className="membres">
-        {affaire.membres.map((m) => (
-          <li key={m.sujet}>
-            <span>
-              {m.nom} <small>{m.identifiant}</small>
-            </span>
-            {modifiable && m.sujet !== props.moi.sujet && (
-              <button
-                className="discret"
-                onClick={() =>
-                  agir(
-                    () => appeler("DELETE", `/affaires/${affaire.id}/membres/${encodeURIComponent(m.sujet)}`),
-                    "Accès retiré.",
-                  )
-                }
-              >
-                Retirer l'accès
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-      {modifiable &&
-        (candidats.length > 0 ? (
-          <form className="ligne" onSubmit={ajouter}>
-            <label>
-              Personne{" "}
-              <select name="sujet">
-                {candidats.map((c) => (
-                  <option key={c.sujet} value={c.sujet}>
-                    {c.nom} ({c.identifiant})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button>Donner accès</button>
-          </form>
-        ) : (
-          <p className="aide">
-            Personne d'autre à ajouter. Une personne apparaît ici après sa première connexion.
-          </p>
-        ))}
-    </>
-  );
+  return total ? <b>{total.toLocaleString("fr")}</b> : null;
 }

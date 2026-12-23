@@ -25,7 +25,7 @@ export function CarteDesLiens(props: {
     !vise || vise === cle(l) || (preuve ? vise === preuve : l.sources.some((s) => s.preuve_id === vise));
   const viser = (c?: string) => () => setVise(c);
   return (
-    <figure className="carte" style={{ margin: "1rem 0" }}>
+    <figure className="panneau" style={{ margin: "1rem 0", padding: "1rem" }}>
       <div className="toile">
         <svg
           viewBox={`0 0 ${LARGEUR} ${rangs * HAUTEUR}`}
