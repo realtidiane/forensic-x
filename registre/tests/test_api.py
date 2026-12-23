@@ -255,7 +255,12 @@ def test_analyse_inscrite_au_journal(client, comptes, dossier):
     preuve = deposer(comptes["gard"], dossier)["id"]
     copie = comptes["anal"]("POST", f"/preuves/{preuve}/copies", 201, {"motif": "x"})["id"]
     analyse = "0b8f7d1e-3b57-4c0e-9d5a-0f6f5a3f2c11"
-    corps = {"analyse_id": analyse, "outil": "volatility", "motif": "Processus suspects"}
+    corps = {
+        "analyse_id": analyse,
+        "outil": "volatility",
+        "motif": "Processus suspects",
+        "objet": "/Temp/outil.exe",
+    }
     chemin = f"/copies/{copie}/analyses"
     comptes["gard"]("POST", chemin, 403, corps)
 
@@ -282,6 +287,8 @@ def test_analyse_inscrite_au_journal(client, comptes, dossier):
     historique = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)
     demandes = [e["motif"] for e in historique if e["action"] == "annulation_demandee"]
     assert demandes == ["Mauvais fichier"]
+    (demande,) = [e for e in historique if e["action"] == "analyse_demandee"]
+    assert demande["details"]["objet"] == "/Temp/outil.exe"
     comptes["anal"]("POST", annulation, 400, {"motif": "trop tard"})
     fins = [e for e in historique if e["action"] == "analyse_finie"]
     assert len(fins) == 1 and fins[0]["details"]["sha256_manifeste"] == "a" * 64

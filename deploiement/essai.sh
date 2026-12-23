@@ -126,6 +126,31 @@ machine_neuve
 # L'analyse arrêtée pendant le parcours n'a pas de manifeste.
 diff <($docker compose exec -T base-noyau psql -U noyau -Atc 'SELECT sha256_manifeste FROM noyau.analyse WHERE sha256_manifeste IS NOT NULL' | sort) \
     <(sha256sum "$donnees"/analyses/*/resultats/*/manifeste.json | cut -d' ' -f1 | sort)
+# Changement de serveur : tout doit être identique, et une seule ligne en moins doit se voir.
+migration=$(mktemp -d)
+./sauvegarde.py creer --migration "$migration"
+[ -z "$($docker compose ps -q registre noyau passerelle)" ] ||
+    { echo "L'ancien serveur répond encore après la migration." >&2; exit 1; }
+machine_neuve
+./sauvegarde.py restaurer "$migration" | tee /tmp/migration
+grep -q "Rien n'a été perdu" /tmp/migration
+./gerer.py lister-comptes | grep -q '^fatou : Fatou Sarr, analyste$'
+machine_neuve
+python3 -I - "$migration" <<'FIN'
+import json, pathlib, sys
+(chemin,) = pathlib.Path(sys.argv[1]).glob("etats/*/manifeste.json")
+m = json.loads(chemin.read_text())
+nombre, somme = m["inventaire"]["tables"]["noyau noyau.constat"].split()
+m["inventaire"]["tables"]["noyau noyau.constat"] = f"{int(nombre) + 1} {somme}"
+chemin.write_text(json.dumps(m))
+FIN
+if ./sauvegarde.py restaurer "$migration" 2>/tmp/ecarts; then
+    echo "Une ligne perdue n'a pas été signalée." >&2; exit 1
+fi
+grep -q "Migration incomplète, écarts : 1\\." /tmp/ecarts
+$docker compose up -d --wait
+rm -rf "$migration"
+echo "Changement de serveur vérifié."
 if ./sauvegarde.py restaurer "$support" 2>/dev/null; then
     echo "Une restauration a remplacé un registre existant." >&2; exit 1
 fi

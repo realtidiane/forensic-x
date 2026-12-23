@@ -12,6 +12,7 @@ import os
 import stat
 import subprocess
 import sys
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -22,6 +23,19 @@ BASES = {
     "comptes": ("base-comptes", "comptes"),
     "noyau": ("base-noyau", "noyau"),
 }
+OUTILS = (
+    "volatility",
+    "hayabusa",
+    "plaso",
+    "zeek",
+    "suricata",
+    "sleuthkit",
+    "web",
+    "programme",
+    "extraction",
+)
+# Tout ce qui peut écrire dans une base ou dans un résultat.
+ECRIVAINS = ("registre", "comptes", "noyau", *(f"moteur-{outil}" for outil in OUTILS))
 BLOC = 4 * 1024 * 1024
 
 
@@ -119,6 +133,58 @@ def manifestes(support: Path) -> list[Path]:
     return sorted(support.glob("etats/*/manifeste.json"))
 
 
+def inventorier(bases: Iterable[str], analyses: Path) -> dict:
+    """Nombre de lignes et empreinte de chaque table et de chaque dossier de résultats.
+
+    À prendre services arrêtés. L'ordre des lignes ne compte pas : une restauration peut le changer.
+    """
+    tables = {}
+    for base in bases:
+        service, compte = BASES[base]
+        noms = sql(
+            service, compte, base,
+            "SELECT format('%I.%I', schemaname, tablename) FROM pg_tables"
+            " WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1",
+        ).splitlines()  # fmt: skip
+        for nom in noms:
+            tables[f"{base} {nom}"] = sql(
+                service, compte, base,
+                "SELECT count(*) || ' ' || coalesce(sum(hashtextextended(t::text, 0)), 0)"  # noqa: S608
+                f" FROM {nom} t",
+            )  # fmt: skip
+    resultats = {}
+    for manifeste in sorted(analyses.glob("*/resultats/*/manifeste.json")):
+        dossier, calcul = manifeste.parent, hashlib.sha256()
+        for f in sorted(p for p in dossier.rglob("*") if stat.S_ISREG(p.lstat().st_mode)):
+            calcul.update(f"{f.relative_to(dossier)}\0{empreinte(f)}\n".encode("utf-8", "replace"))
+        resultats[str(dossier.relative_to(analyses))] = calcul.hexdigest()
+    return {"tables": tables, "resultats": resultats}
+
+
+def comparer(attendu: dict, obtenu: dict) -> list[str]:
+    """Ce qui a changé entre l'ancien serveur et celui-ci. Vide si tout est identique."""
+    return [
+        f"{genre} {nom} : {attendu[genre].get(nom, 'absent')} avant,"
+        f" {obtenu[genre].get(nom, 'absent')} ici"
+        for genre in ("tables", "resultats")
+        for nom in sorted(attendu[genre].keys() | obtenu[genre].keys())
+        if attendu[genre].get(nom) != obtenu[genre].get(nom)
+    ]
+
+
+def arreter_pour_migrer() -> None:
+    """Plus rien ne doit s'écrire ici : l'ancien et le nouveau serveur divergeraient."""
+    # La passerelle d'abord : aucune demande ne peut arriver entre la question et l'arrêt.
+    docker("compose", "stop", "passerelle")
+    en_cours = (
+        "SELECT count(*) FROM noyau.analyse WHERE finie_le IS NULL OR fin_inscrite_le IS NULL"
+    )
+    if sql("base-noyau", "noyau", "noyau", en_cours) != "0":
+        docker("compose", "up", "-d", "--wait", "passerelle")
+        sys.exit("Une analyse est en cours ou en attente. Laissez-la finir, puis recommencez.")
+    docker("compose", "stop", *ECRIVAINS)
+
+
 def creer(a: argparse.Namespace) -> int:
     e = reglages()
     support = a.support.resolve()
@@ -130,7 +196,12 @@ def creer(a: argparse.Namespace) -> int:
     for nom in ("etats", "originaux", "scelles"):
         (support / nom).mkdir(mode=0o700, exist_ok=True)
 
-    anomalies = controler()
+    anomalies = controler(*(["--complet"] if a.migration else []))
+    if a.migration:
+        if anomalies:
+            sys.exit("Le contrôle a trouvé des anomalies : à régler avant de migrer.")
+        arreter_pour_migrer()
+        a.complet = True
     nom = f"{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
     partiel = support / "etats" / f"{nom}.partiel"
     partiel.mkdir(mode=0o700)
@@ -163,6 +234,8 @@ def creer(a: argparse.Namespace) -> int:
         "bases": {b: empreinte(partiel / f"{b}.dump") for b in BASES},
         "originaux": originaux,
     }
+    if a.migration:
+        manifeste["inventaire"] = inventorier(BASES, Path(e["FORENSICX_ANALYSES"]))
     with (partiel / "manifeste.json").open("x") as f:
         json.dump(manifeste, f, indent=2)
         f.flush()
@@ -172,6 +245,11 @@ def creer(a: argparse.Namespace) -> int:
     synchroniser(support / "etats")
     print(f"Sauvegarde {nom} : {len(originaux)} originaux, dont {ajoutes} nouveaux.")
     print(f"Les clés n'y sont pas. Vérifiez que vous gardez ailleurs une copie de {PRIVE}.")
+    if a.migration:
+        print(
+            "Ce serveur reste arrêté : ne le relancez que si vous renoncez à migrer"
+            " (docker compose up -d). Gardez-le intact jusqu'à la fin du contrôle sur le nouveau."
+        )
     if anomalies:
         print("Le contrôle a trouvé des anomalies avant la sauvegarde.", file=sys.stderr)
     return anomalies
@@ -219,19 +297,7 @@ def restaurer(a: argparse.Namespace) -> int:
 
     copier_resultats(support / "analyses", Path(e["FORENSICX_ANALYSES"]))
 
-    outils = (
-        "volatility",
-        "hayabusa",
-        "plaso",
-        "zeek",
-        "suricata",
-        "sleuthkit",
-        "web",
-        "programme",
-        "extraction",
-    )
-    moteurs = tuple(f"moteur-{outil}" for outil in outils)
-    docker("compose", "stop", "registre", "comptes", "noyau", *moteurs)
+    docker("compose", "stop", *ECRIVAINS)
     # Une sauvegarde de la phase 1 n'a pas de base du noyau : elle reste vide.
     for base in manifeste["bases"]:
         service, compte = BASES[base]
@@ -242,6 +308,15 @@ def restaurer(a: argparse.Namespace) -> int:
                 [*commande_docker(), "compose", "exec", "-T", service, "pg_restore",
                  "-U", compte, "-d", base, "--exit-on-error", "--single-transaction"],
                 cwd=ICI, stdin=f, check=True)  # fmt: skip
+    if attendu := manifeste.get("inventaire"):
+        ecarts = comparer(attendu, inventorier(manifeste["bases"], Path(e["FORENSICX_ANALYSES"])))
+        if ecarts:
+            print(*ecarts[:50], sep="\n", file=sys.stderr)
+            sys.exit(f"Migration incomplète, écarts : {len(ecarts)}. Gardez l'ancien serveur.")
+        print(
+            f"Rien n'a été perdu : {len(attendu['tables'])} tables et"
+            f" {len(attendu['resultats'])} résultats d'analyse identiques à l'ancien serveur."
+        )
     docker("compose", "up", "-d", "--build", "--wait")
     print(f"Sauvegarde {nom} restaurée. Relecture de tous les originaux :", flush=True)
     return controler("--complet")
@@ -253,6 +328,10 @@ def main() -> int:
     c = s.add_parser("creer", help="ajouter un état ; les originaux déjà copiés sont gardés")
     c.add_argument("support", type=Path)
     c.add_argument("--complet", action="store_true", help="relire aussi les originaux déjà copiés")
+    c.add_argument(
+        "--migration", action="store_true",
+        help="pour changer de serveur : arrête celui-ci et prouve que rien ne manque",
+    )  # fmt: skip
     c.set_defaults(action=creer)
     c = s.add_parser("restaurer", help="remplir une installation neuve")
     c.add_argument("support", type=Path)

@@ -98,6 +98,26 @@ La restauration refuse de remplacer un registre qui contient déjà quelque chos
 relire tous les originaux. Si un scellé plus récent que l'état restauré existe, le contrôle le
 signale : c'est voulu, des entrées manquent.
 
+## Changer de serveur
+
+Pour passer de la machine virtuelle à un serveur Linux physique. Prévoyez un support chiffré au moins
+aussi grand que le coffre et les résultats, et une plage sans utilisateurs.
+
+1. Sur l'ancien serveur : `./sauvegarde.py creer --migration /media/odus/MIGRATION`. La commande
+   relit tous les originaux, refuse de continuer si une analyse tourne ou si le contrôle trouve une
+   anomalie, arrête la plateforme, copie tout et relève l'empreinte de chaque table et de chaque
+   résultat. L'ancien serveur reste arrêté : rien ne peut s'y ajouter après la copie.
+2. Copiez à part le dossier `prive/`, par un autre support : avec les deux, on lit les preuves.
+3. Sur le nouveau : installez Docker, le même code (`git log -1` doit être identique) et remettez
+   `prive/` comme pour une restauration. Puis `./gerer.py preparer --donnees DOSSIER`.
+4. `./sauvegarde.py restaurer /media/odus/MIGRATION`. La commande compare chaque table et chaque
+   résultat à l'ancien serveur, puis relit tous les originaux. Elle doit afficher « Rien n'a été
+   perdu ». Au moindre écart, elle s'arrête et le nomme.
+5. Connectez-vous, ouvrez une affaire, lancez une analyse. N'effacez l'ancien serveur qu'ensuite.
+
+Ne suivent pas : les copies de travail, à recréer depuis chaque preuve, et les tables de symboles
+ajoutées à la main, à remettre avec `./gerer.py ajouter-symboles` ou en copiant le dossier `symboles`.
+
 ## Réseaux
 
 | Réseau | Services | Internet |
