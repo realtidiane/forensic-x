@@ -2,6 +2,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { Analyses, nommerEtat, nommerOutil, nommerVersion, useAnalyses } from "./Analyses";
 import { Chronologie } from "./Chronologie";
 import { Liens } from "./Liens";
+import { Citations, Rapport } from "./Rapport";
 import {
   Champ,
   type DemandeMotif,
@@ -15,12 +16,14 @@ import {
   type Affaire,
   type Analyse,
   appeler,
+  type ConstatDate,
   type Copie,
   type Decision,
   type Entree,
   envoyer,
   type Lien,
   type Moi,
+  type Phrase,
   type Personne,
   type Preuve,
   telecharger,
@@ -66,7 +69,7 @@ const analysesPossibles = {
 };
 type Outil = keyof typeof analysesPossibles;
 
-type Onglet = "preuves" | "analyses" | "liens" | "chronologie" | "journal" | "acces";
+type Onglet = "preuves" | "analyses" | "liens" | "chronologie" | "rapport" | "journal" | "acces";
 type Agir = (action: () => Promise<unknown>, succes: string) => Promise<void>;
 
 interface Proprietes {
@@ -83,6 +86,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
   const [depot, setDepot] = useState(false);
   const [demande, setDemande] = useState<DemandeMotif>();
   const [enExport, setExport] = useState(false);
+  const [cites, setCites] = useState<ConstatDate[]>([]);
   const suivi = useAnalyses(id);
 
   const charger = useCallback(async () => {
@@ -198,7 +202,34 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
         })(),
     });
 
+  const retirer = (phrase: Phrase) =>
+    setDemande({
+      question: "Retirer cette phrase du rapport ?",
+      consequence: `« ${phrase.texte} » La phrase et son retrait restent au journal.`,
+      bouton: "Retirer la phrase",
+      suite: (motif) =>
+        void agir(
+          () => appeler("POST", `/rapport/phrases/${phrase.id}/retrait`, { affaire_id: id, motif }),
+          "Phrase retirée du rapport.",
+        ),
+    });
+
+  const validerRapport = () =>
+    setDemande({
+      question: "Valider le rapport ?",
+      consequence:
+        "Le rapport est figé et numéroté, et son empreinte est inscrite au journal. Pour le corriger ensuite, il faudra en valider un nouveau.",
+      bouton: "Valider le rapport",
+      suite: (motif) =>
+        void agir(
+          () => appeler("POST", "/rapport/validation", { affaire_id: id, motif }),
+          "Rapport validé. Son empreinte est inscrite au journal.",
+        ),
+    });
+
+  const analyste = peut("analyste");
   return (
+    <Citations.Provider value={analyste ? { constats: cites, changer: setCites } : undefined}>
     <article>
       {demande && <DialogueMotif demande={demande} fermer={() => setDemande(undefined)} />}
       <header className="titre">
@@ -231,6 +262,7 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
             ["analyses", "Analyses"],
             ["liens", "Liens"],
             ["chronologie", "Chronologie"],
+            ["rapport", "Rapport"],
             ["journal", "Journal"],
             ["acces", "Accès"],
           ] as const
@@ -324,9 +356,51 @@ export function DossierAffaire({ id, moi, apres }: Proprietes) {
         />
       )}
       {onglet === "chronologie" && <Chronologie affaire={id} preuves={affaire.preuves} />}
+      {onglet === "rapport" && (
+        <Rapport
+          affaire={id}
+          preuves={affaire.preuves}
+          version={affaire}
+          ajouter={
+            analyste
+              ? (texte, nature) =>
+                  agir(async () => {
+                    await appeler("POST", "/rapport/phrases", {
+                      affaire_id: id,
+                      nature,
+                      texte,
+                      constats: cites.map(({ analyse_id, numero }) => ({ analyse_id, numero })),
+                    });
+                    setCites([]);
+                  }, "Phrase ajoutée au rapport et inscrite au journal.")
+              : undefined
+          }
+          retirer={analyste ? retirer : undefined}
+          valider={peut("responsable") ? validerRapport : undefined}
+          lireBrouillon={() =>
+            void agir(() => telecharger(`/rapport/brouillon?affaire=${id}`), "Brouillon téléchargé.")
+          }
+          lireValide={(r) =>
+            void agir(
+              () => telecharger(`/rapport/valides/${r.id}`),
+              `Rapport n° ${r.numero} téléchargé. Son empreinte est celle du journal.`,
+            )
+          }
+        />
+      )}
       {onglet === "journal" && <Journal affaire={affaire} />}
       {onglet === "acces" && <Acces affaire={affaire} moi={moi} modifiable={peut("responsable")} agir={agir} />}
+      {cites.length > 0 && onglet !== "rapport" && (
+        <div className="panier" role="status">
+          {cites.length} {cites.length > 1 ? "constats choisis" : "constat choisi"} pour le rapport.
+          <button onClick={() => setOnglet("rapport")}>Écrire la phrase</button>
+          <button className="discret" onClick={() => setCites([])}>
+            Abandonner ce choix
+          </button>
+        </div>
+      )}
     </article>
+    </Citations.Provider>
   );
 }
 
@@ -674,7 +748,9 @@ function Journal({ affaire }: { affaire: Affaire }) {
               {e.action === "preuve_deposee" && !!e.details.origine_id && (
                 <p>Extraite de {noms.get(String(e.details.origine_id))}</p>
               )}
-              {e.action === "affaire_exportee" && <Empreinte sha256={String(e.details.sha256)} />}
+              {["affaire_exportee", "rapport_valide"].includes(e.action) && (
+                <Empreinte sha256={String(e.details.sha256)} />
+              )}
               {e.action === "analyse_finie" && !!e.details.sha256_manifeste && (
                 <Empreinte sha256={String(e.details.sha256_manifeste)} />
               )}

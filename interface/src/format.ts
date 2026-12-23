@@ -55,6 +55,9 @@ const actions: Record<string, string> = {
   analyse_finie: "Analyse finie",
   lien_confirme: "Lien confirmé",
   lien_rejete: "Lien rejeté",
+  phrase_ajoutee: "Phrase ajoutée au rapport",
+  phrase_retiree: "Phrase retirée du rapport",
+  rapport_valide: "Rapport validé",
   incident_empreinte: "Incident : empreinte différente",
   incident_integrite: "Incident : original altéré",
 };

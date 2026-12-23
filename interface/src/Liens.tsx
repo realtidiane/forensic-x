@@ -3,6 +3,7 @@ import { instant, nommerOutil, Pages } from "./Analyses";
 import { decrire } from "./Chronologie";
 import { Erreur } from "./composants";
 import { formaterDate } from "./format";
+import { Citer } from "./Rapport";
 import { appeler, type ConstatDate, type Decision, type GenreLien, type Lien, type Preuve } from "./service";
 
 const genres: Record<GenreLien, { nom: string; regle: string }> = {
@@ -303,12 +304,13 @@ function ConstatsDuLien({ affaire, lien, noms }: { affaire: string; lien: Lien; 
             {constats.map((c) => (
               <tr key={`${c.analyse_id}-${c.numero}`}>
                 <td>{instant(c.date)}</td>
-                <td>{decrire(c)}</td>
-                <td>
+                <td className="texte">{decrire(c)}</td>
+                <td className="texte">
                   {noms.get(c.preuve_id)}
                   <small>
                     {nommerOutil(c.outil)}, constat {c.numero}
                   </small>
+                  <Citer constat={c} />
                 </td>
               </tr>
             ))}

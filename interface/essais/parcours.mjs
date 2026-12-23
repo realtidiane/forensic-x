@@ -442,6 +442,35 @@ try {
       await motif(fatou, "Rejeter le lien", "Un autre poste porte ce nom");
       await lien.getByText("Lien rejeté").waitFor();
       etape("liens confirmés et rejetés");
+
+      // Une phrase cite deux constats du lien ; Awa, responsable, valide le rapport.
+      await lien.getByRole("button", { name: "Voir les constats" }).click();
+      const citer = lien.getByRole("button", { name: /^Citer le constat/ });
+      await citer.nth(0).click();
+      await citer.nth(1).click();
+      await fatou.getByText("2 constats choisis pour le rapport.").waitFor();
+      await photo(fatou, "citer", false);
+      await fatou.getByRole("button", { name: "Écrire la phrase" }).click();
+      await fatou.getByLabel("Phrase", { exact: true }).fill("PC01 a joint 203.0.113.77.");
+      await photo(fatou, "phrase", false);
+      await fatou.getByRole("button", { name: "Ajouter au rapport" }).click();
+      const phrase = fatou.getByRole("listitem").filter({ hasText: "PC01 a joint 203.0.113.77." });
+      await phrase.getByText("Absent des constats cités : 203.0.113.77.").waitFor();
+      await phrase.getByRole("button", { name: "Voir les preuves (2)" }).click();
+      await photo(fatou, "rapport", false);
+      assert.equal(await fatou.getByRole("button", { name: "Valider le rapport" }).count(), 0);
+      await awa.getByRole("tab", { name: "Rapport" }).click();
+      await awa.getByRole("button", { name: "Valider le rapport" }).click();
+      await motif(awa, "Valider le rapport", "Relu avec Fatou");
+      const attente = awa.waitForEvent("download");
+      await awa.getByRole("button", { name: "Télécharger le rapport n° 1" }).click();
+      const page = await awa.context().newPage();
+      await page.setContent(readFileSync(await (await attente).path(), "utf8"));
+      await page.getByText("PC01 a joint 203.0.113.77.").waitFor();
+      await photo(page, "rapport-valide");
+      await page.close();
+      await photo(awa, "rapport-responsable");
+      etape("rapport validé");
     }
 
     // Une horloge déclarée en avance d'une heure : le disque la transmet à ses journaux.
