@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: {
       "/api/liens": "http://127.0.0.1:8001",
       "/api/rapport": "http://127.0.0.1:8001",
+      "/api/pistes": "http://127.0.0.1:8001",
       "/api/analyses": "http://127.0.0.1:8001",
       "/api/chronologie": "http://127.0.0.1:8001",
       "/api/question": "http://127.0.0.1:8001",

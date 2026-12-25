@@ -512,6 +512,10 @@ try {
       await lien.getByText("Lien rejeté").waitFor();
       etape("liens confirmés et rejetés");
 
+      // Ce texte ne vient qu'avec une réponse du noyau, même sans piste.
+      await ecran(fatou, "Pistes");
+      await fatou.getByText("Cinq règles seulement").waitFor();
+
       // Une phrase cite deux constats du lien ; Awa, responsable, valide le rapport.
       await lien.getByRole("button", { name: "Voir les constats" }).click();
       const citer = lien.getByRole("button", { name: /^Citer le constat/ });

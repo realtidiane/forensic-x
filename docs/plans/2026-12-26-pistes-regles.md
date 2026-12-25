@@ -48,3 +48,35 @@ Chaque piste est lue et classée comme pour l'IA : utile, banale ou trompeuse.
 
 Une règle qui manque ses critères est retirée, pas réglée sur le cas qui la met en défaut. Si elle est
 corrigée quand même, ce document le dit et le cas ne compte plus comme neuf.
+
+## Résultat : cinq règles gardées, deux retirées
+
+Règles figées en `923d1e6`, puis mesurées avec `outils/pistes/mesurer.py`. Toutes les pistes ont été lues.
+
+| | Sept règles | Cinq règles gardées |
+| --- | --- | --- |
+| Pistes | 17 | 11 |
+| Utiles | 12 (71 %) | 10 (91 %) |
+| Banales | 4 | 1 |
+| Trompeuses | 1 (6 %) | 0 |
+| Journée ordinaire, au pire | 3 pistes | 1 piste |
+| Affaire publique, au pire | 3 pistes, 0,3 s | 3 pistes, 0,1 s |
+
+- **Retirées : « programme installé pour durer » et « compte devenu administrateur ».** La moitié de leurs
+  pistes venait des journées ordinaires : une application installée dans le profil, un agent de supervision,
+  un nouvel administrateur. Avec elles, le serveur ordinaire avait trois pistes pour une admise.
+- **La piste trompeuse était un mot.** « Ce script a été créé », alors que Windows avait noté un déplacement.
+  Le texte dit maintenant « est apparu à cet endroit ». Corrigé après avoir vu le cas : la seconde colonne est
+  donc un peu optimiste.
+- **Cas publics : quatre pistes, toutes de l'attaque.** Les trois scripts pirates du serveur d'Ali Hadi, et la
+  seconde machine qui a joint le serveur du pirate dans le cas 001. Aucune piste dans les trois autres
+  affaires, où il n'y a pas d'attaque connue.
+
+Ce que cela ne prouve pas :
+
+- L'export des cas publics ne contient aucun journal d'événements de Windows. « Journal vidé », « archive
+  effacée » et « support après une archive » n'ont donc servi que sur des affaires inventées, écrites par la
+  même personne que les règles.
+- Une attaque sans script déposé, archive ni adresse commune ne donne aucune piste. L'écran le dit.
+- Onze pistes, c'est peu : un seul avis change dix points.
+- Une piste ne se rejette pas encore : elle reste affichée tant que ses constats existent.

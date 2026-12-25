@@ -95,7 +95,7 @@ def lire_adresse(valeur: object) -> IPv4Address | IPv6Address | None:
     return adresse
 
 
-def inhabituel(dossier: str) -> bool:
+def _inhabituel(dossier: str) -> bool:
     return bool(INHABITUEL.search(dossier) and not HABITUEL.search(dossier))
 
 
@@ -147,7 +147,7 @@ class Releve:
         """`dossier` finit par une barre oblique inverse."""
         nom = str(nom or "").strip()
         if NOM.fullmatch(nom):
-            self.ajouter("programme", nom.lower(), *([DOSSIER] if inhabituel(dossier) else []))
+            self.ajouter("programme", nom.lower(), *([DOSSIER] if _inhabituel(dossier) else []))
 
     def chemin(self, valeur: object) -> None:
         """Un chemin de Windows, seul ou au milieu d'une commande."""
@@ -351,7 +351,7 @@ def _fichier(r: Releve, type_: str, d: dict) -> None:
     for nom in noms:
         r.nom_de_fichier(nom, dossier)
     r.empreinte(d.get("sha256"))
-    if inhabituel(dossier):
+    if _inhabituel(dossier):
         r.appuyer(DOSSIER, "empreinte")
     if d.get("efface"):
         r.appuyer(EFFACE)

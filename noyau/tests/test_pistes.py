@@ -9,7 +9,6 @@ from conftest import AFFAIRE, PREUVE
 DISQUE, JOURNAUX, RESEAU, WEB = uuid4(), uuid4(), uuid4(), uuid4()
 JOUR = "2026-11-18T"
 PROFIL = "/Users/awa/Documents"
-SID = "S-1-5-21-1-2-3-1105"
 
 
 @pytest.fixture
@@ -91,35 +90,6 @@ def test_archives_ordinaires(pistes):
     )  # fmt: skip
 
 
-def test_compte_devenu_administrateur(pistes):
-    cree = f"svc_sauve\nPC1\n{SID}\nS-1-5-18"
-    ajoute = f"-\n{SID}\nAdministrateurs\nBuiltin\nS-1-5-32-544"
-    vues = pistes(
-        (
-            JOURNAUX, "plaso", evenement("2026-01-02T00:00:00Z", 6005),
-            evenement(JOUR + "03:41:17Z", 4720, cree), evenement(JOUR + "03:41:39Z", 4732, ajoute),
-        )
-    )  # fmt: skip
-    assert set(vues) == {"compte_administrateur"}
-    assert "« svc_sauve »" in vues["compte_administrateur"]["verifier"]
-
-
-@pytest.mark.parametrize("debut, groupe, sid", [
-    (JOUR + "03:00:00Z", "S-1-5-32-544", SID),
-    ("2026-01-02T00:00:00Z", "S-1-5-32-545", SID),
-    ("2026-01-02T00:00:00Z", "S-1-5-32-544", SID + "0"),
-])  # fmt: skip
-def test_compte_ordinaire(pistes, debut, groupe, sid):
-    """L'installation de Windows, un groupe ordinaire, puis un autre compte."""
-    assert not pistes(
-        (
-            JOURNAUX, "plaso", evenement(debut, 6005),
-            evenement(JOUR + "03:41:17Z", 4720, f"awa\nPC1\n{SID}"),
-            evenement(JOUR + "03:41:39Z", 4732, f"-\n{sid}\nGroupe\nBuiltin\n{groupe}"),
-        )
-    )  # fmt: skip
-
-
 def test_journal_vide(pistes):
     vues = pistes(
         (
@@ -130,31 +100,6 @@ def test_journal_vide(pistes):
         )
     )  # fmt: skip
     assert "2 fois" in vues["journal_vide"]["raison"]
-
-
-def tache(heure, commande):
-    return "tache_planifiee", JOUR + heure, "creation", {"nom": "\\Entretien", "commande": commande}
-
-
-def test_programme_installe(pistes):
-    vues = pistes(
-        (DISQUE, "sleuthkit", change("13:03:41Z", "creation", "ms.exe", "/ProgramData/Outils"),
-         tache("13:03:44Z", r"C:\ProgramData\Outils\ms.exe -s"))
-    )  # fmt: skip
-    assert r"C:\ProgramData\Outils\ms.exe" in vues["programme_installe"]["verifier"]
-
-
-def test_programmes_ordinaires(pistes):
-    google = "/Program Files/Google/Update"
-    assert not pistes(
-        (
-            DISQUE, "sleuthkit",
-            change("13:00:00Z", "creation", "GoogleUpdate.exe", google),
-            tache("13:00:01Z", r"C:\Program Files\Google\Update\GoogleUpdate.exe /ua"),
-            change("13:00:00Z", "creation", "vieux.exe", "/ProgramData/Outils"),
-            tache("14:00:00Z", r"C:\ProgramData\Outils\vieux.exe"),
-        )
-    )  # fmt: skip
 
 
 def requete(heure, adresse, indices, statut=200):
