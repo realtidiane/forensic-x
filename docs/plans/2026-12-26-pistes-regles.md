@@ -56,9 +56,9 @@ Règles figées en `923d1e6`, puis mesurées avec `outils/pistes/mesurer.py`. To
 | | Sept règles | Cinq règles gardées |
 | --- | --- | --- |
 | Pistes | 17 | 11 |
-| Utiles | 12 (71 %) | 10 (91 %) |
+| Utiles | 12 (71 %) | 9 (82 %) |
 | Banales | 4 | 1 |
-| Trompeuses | 1 (6 %) | 0 |
+| Trompeuses | 1 (6 %) | 1 (9 %) |
 | Journée ordinaire, au pire | 3 pistes | 1 piste |
 | Affaire publique, au pire | 3 pistes, 0,3 s | 3 pistes, 0,1 s |
 
@@ -66,8 +66,8 @@ Règles figées en `923d1e6`, puis mesurées avec `outils/pistes/mesurer.py`. To
   pistes venait des journées ordinaires : une application installée dans le profil, un agent de supervision,
   un nouvel administrateur. Avec elles, le serveur ordinaire avait trois pistes pour une admise.
 - **La piste trompeuse était un mot.** « Ce script a été créé », alors que Windows avait noté un déplacement.
-  Le texte dit maintenant « est apparu à cet endroit ». Corrigé après avoir vu le cas : la seconde colonne est
-  donc un peu optimiste.
+  Le texte dit maintenant « est apparu à cet endroit ». Corrigé après avoir vu le cas : elle
+  reste donc comptée comme trompeuse.
 - **Cas publics : quatre pistes, toutes de l'attaque.** Les trois scripts pirates du serveur d'Ali Hadi, et la
   seconde machine qui a joint le serveur du pirate dans le cas 001. Aucune piste dans les trois autres
   affaires, où il n'y a pas d'attaque connue.
