@@ -18,7 +18,7 @@ import { Citations, Rapport } from "./Rapport";
 import { Recherche } from "./Recherche";
 import { type Onglet, Synthese } from "./Synthese";
 import {
-  type Activite, type Affaire, type Analyse, appeler, type ConstatDate, type Decision, type Lien, type Moi,
+  type Activite, type Affaire, type Analyse, appeler, type ConstatDate, type Decision, type Lien, type Moi, type Nature,
   type Phrase, telecharger,
 } from "./service";
 
@@ -247,6 +247,29 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
         ),
     });
 
+  const deciderAssistant = (autorise: boolean) =>
+    setDemande({
+      question: autorise ? "Autoriser l'IA pour cette affaire d'essai ?" : "Retirer l'IA de cette affaire ?",
+      consequence: autorise
+        ? "Un analyste pourra envoyer sur Internet des constats choisis, après avoir vu le texte exact. Les fichiers des preuves ne partent jamais. Vérifiez que l'affaire ne contient que des données publiques ou fictives."
+        : "Plus rien ne partira. Ce qui a déjà été envoyé ne peut pas être repris.",
+      bouton: autorise ? "Autoriser l'IA" : "Retirer l'autorisation",
+      suite: (motif) =>
+        void agir(
+          () => appeler("POST", `/affaires/${id}/assistant`, { motif, autorise }),
+          autorise ? "L'IA est autorisée pour cette affaire." : "L'IA n'est plus autorisée pour cette affaire.",
+        ),
+    });
+
+  const inscrirePhrase = (nature: Nature, texte: string, constats: ConstatDate[], envoi_id?: string) =>
+    appeler("POST", "/rapport/phrases", {
+      affaire_id: id,
+      nature,
+      texte,
+      constats: constats.map(({ analyse_id, numero }) => ({ analyse_id, numero })),
+      envoi_id,
+    });
+
   const analyste = peut("analyste");
   const exportable = membre && (moi.roles.includes("analyste") || moi.roles.includes("responsable"));
   const actives = suivi.analyses.filter((a) => !a.finie_le).length;
@@ -295,6 +318,9 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
         )}
       <article className="vue" key={onglet}>
         {demande && <DialogueMotif demande={demande} fermer={() => setDemande(undefined)} />}
+        {affaire.essai && (
+          <p className="essai">Affaire d'essai : données publiques ou fictives seulement, jamais une vraie preuve.</p>
+        )}
         <div aria-live="polite">
           <Erreur message={erreur} />
           {succes && <p className="succes">{succes}</p>}
@@ -387,16 +413,21 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
               analyste
                 ? (texte, nature) =>
                     agir(async () => {
-                      await appeler("POST", "/rapport/phrases", {
-                        affaire_id: id,
-                        nature,
-                        texte,
-                        constats: cites.map(({ analyse_id, numero }) => ({ analyse_id, numero })),
-                      });
+                      await inscrirePhrase(nature, texte, cites);
                       setCites([]);
                     }, "Phrase ajoutée au rapport et inscrite au journal.")
                 : undefined
             }
+            ajouterProposee={
+              analyste
+                ? (texte, constats, envoi) =>
+                    agir(
+                      () => inscrirePhrase("fait", texte, constats, envoi),
+                      "Phrase ajoutée au rapport et inscrite au journal.",
+                    )
+                : undefined
+            }
+            deciderAssistant={peut("responsable") ? deciderAssistant : undefined}
             retirer={analyste ? retirer : undefined}
             valider={peut("responsable") ? validerRapport : undefined}
             lireBrouillon={() =>

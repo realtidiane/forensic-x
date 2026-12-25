@@ -60,6 +60,12 @@ class Registre:
             "POST", f"/api/affaires/{affaire_id}/phrases", {"Authorization": autorisation}, phrase
         )
 
+    def inscrire_envoi(self, affaire_id: UUID, envoi: dict, autorisation: str) -> None:
+        self._appeler(
+            "POST", f"/api/affaires/{affaire_id}/assistant/envois",
+            {"Authorization": autorisation}, envoi,
+        )  # fmt: skip
+
     def retirer_phrase(
         self, affaire_id: UUID, phrase_id: UUID, motif: str, autorisation: str
     ) -> None:

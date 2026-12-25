@@ -55,6 +55,8 @@ export interface Copie {
 }
 
 export interface Affaire extends Omit<ResumeAffaire, "preuves"> {
+  /** Ouverte comme essai : données publiques ou fictives. Ne change jamais. */
+  essai: boolean;
   preuves: Preuve[];
   copies: Copie[];
   membres: Personne[];
@@ -250,6 +252,8 @@ export interface Phrase {
   change: boolean;
   /** Valeurs de la phrase qu'aucun constat cité ne contient. */
   absentes: string[];
+  /** Partie d'une proposition de l'IA, puis relue. */
+  proposee_par_ia: boolean;
 }
 
 export interface RapportValide {

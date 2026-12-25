@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useContext, useEffect, useId, useState } from "react";
 import { instant, nommerOutil } from "./Analyses";
+import { type AjouterProposee, Assistant } from "./Assistant";
 import { decrire } from "./Chronologie";
 import { Attente, Empreinte, Erreur, Titre, valeurs } from "./composants";
 import { formaterDate } from "./format";
@@ -7,7 +8,7 @@ import { appeler, type ConstatDate, type Nature, type Phrase, type Preuve, type 
 
 /** Le serveur refuse au-delà. */
 const CITATIONS_MAX = 20;
-const TEXTE_MAX = 2000;
+export const TEXTE_MAX = 2000;
 
 /** Les constats choisis dans tous les onglets pour la prochaine phrase. */
 interface Choix {
@@ -57,6 +58,10 @@ export function Rapport(props: {
   version: unknown;
   /** Rend vrai si la phrase est inscrite. */
   ajouter?: (texte: string, nature: Nature) => Promise<boolean>;
+  /** Une phrase partie d'une proposition de l'IA, avec les constats qu'elle cite. */
+  ajouterProposee?: AjouterProposee;
+  /** Autorise ou retire l'IA pour l'affaire. */
+  deciderAssistant?: (autorise: boolean) => void;
   retirer?: (phrase: Phrase) => void;
   valider?: () => void;
   lireBrouillon: () => void;
@@ -86,6 +91,16 @@ export function Rapport(props: {
       <Erreur message={erreur} />
       {!vue && !erreur && <Attente />}
       {props.ajouter && <NouvellePhrase affaire={affaire} ajouter={props.ajouter} noms={noms} />}
+      {vue && (
+        <Assistant
+          affaire={affaire}
+          noms={noms}
+          phrases={vue.phrases}
+          version={version}
+          ajouter={props.ajouterProposee}
+          decider={props.deciderAssistant}
+        />
+      )}
       {vue && vue.phrases.length === 0 && (
         <p className="vide">Le rapport ne contient encore aucune phrase.</p>
       )}
@@ -238,6 +253,7 @@ function FichePhrase(props: {
       <p className="phrase">{p.texte}</p>
       <small>
         {p.acteur.split(" (")[0]}, le {formaterDate(p.date_utc)}
+        {p.proposee_par_ia && ". À partir d'une proposition de l'IA, relue"}
       </small>
       {p.change && (
         <span className="signal">
@@ -265,7 +281,7 @@ function FichePhrase(props: {
   );
 }
 
-function Cites(props: {
+export function Cites(props: {
   constats: ConstatDate[];
   noms: Map<string, string>;
   children?: (constat: ConstatDate) => ReactNode;

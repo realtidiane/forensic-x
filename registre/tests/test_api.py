@@ -464,3 +464,58 @@ def test_horloge_declaree(client, comptes, dossier):
     ]
     comptes["resp"]("DELETE", f"/affaires/{dossier}/membres/id-anal", 204)
     comptes["anal"]("POST", chemin, 404, corps)
+
+
+def ouvrir_affaire(comptes, code=201, **corps):
+    return comptes["resp"]("POST", "/affaires", code, {"intitule": "Essai"} | corps)
+
+
+def test_affaire_d_essai(comptes, dossier):
+    ouvrir_affaire(comptes, 400, reference="2026-014", essai=True)
+    # Une affaire ordinaire ne peut pas passer pour un essai, ni l'inverse.
+    for reference in ("ESSAI-1", "essai-1"):
+        assert "réservé" in ouvrir_affaire(comptes, 400, reference=reference)["detail"]
+    essai = ouvrir_affaire(comptes, reference="ESSAI-1", essai=True)["id"]
+    assert comptes["resp"]("GET", f"/affaires/{essai}", 200)["essai"] is True
+    # L'IA se choisit à l'ouverture, avec sa trace. Refusée, elle n'ouvre pas l'affaire à moitié.
+    historique = comptes["resp"]("GET", f"/affaires/{essai}/historique", 200)
+    assert "assistant_autorise" not in {e["action"] for e in historique}
+    ouvrir_affaire(comptes, 400, reference="2026-015", ia=True)
+    assert len(comptes["resp"]("GET", "/affaires", 200)) == 2
+    avec = ouvrir_affaire(comptes, reference="ESSAI-2", essai=True, ia=True)["id"]
+    historique = comptes["resp"]("GET", f"/affaires/{avec}/historique", 200)
+    assert "assistant_autorise" in {e["action"] for e in historique}
+    assert comptes["resp"]("GET", f"/affaires/{dossier}", 200)["essai"] is False
+    refus = comptes["resp"]("POST", f"/affaires/{dossier}/assistant", 400, {
+        "motif": "Vraie affaire", "autorise": True,
+    })  # fmt: skip
+    assert "essais" in refus["detail"]
+
+
+def test_assistant(client, comptes):
+    dossier = ouvrir_affaire(comptes, reference="ESSAI-1", essai=True)["id"]
+    for nom in ("gard", "anal"):
+        comptes["resp"]("POST", f"/affaires/{dossier}/membres", 204, {"sujet": f"id-{nom}"})
+    chemin = f"/affaires/{dossier}/assistant"
+    decision = {"motif": "Affaire d'essai", "autorise": True}
+    envoi = {"envoi_id": "5c0f2a3e-0b7a-4a57-8f0c-0d8f6a3e1b22", "sha256": "a" * 64,
+             "modele": "gemini-3.8-flash", "constats": 2}  # fmt: skip
+    # Sans autorisation, rien ne s'inscrit, donc rien ne part.
+    comptes["anal"]("POST", f"{chemin}/envois", 400, envoi)
+    comptes["resp"]("POST", chemin, 400, decision | {"autorise": False})
+    comptes["anal"]("POST", chemin, 403, decision)
+    comptes["resp"]("POST", chemin, 422, {"autorise": True})
+    comptes["resp"]("POST", chemin, 204, decision)
+    comptes["resp"]("POST", chemin, 400, decision)
+    comptes["gard"]("POST", f"{chemin}/envois", 403, envoi)
+    comptes["anal"]("POST", f"{chemin}/envois", 422, envoi | {"sha256": "x"})
+    comptes["anal"]("POST", f"{chemin}/envois", 204, envoi)
+    comptes["resp"]("POST", chemin, 204, {"motif": "Fini", "autorise": False})
+    comptes["anal"]("POST", f"{chemin}/envois", 400, envoi)
+    historique = comptes["anal"]("GET", f"/affaires/{dossier}/historique", 200)
+    entrees = [e for e in historique if e["action"].startswith("assistant_")]
+    assert sorted(e["action"] for e in entrees) == [
+        "assistant_autorise", "assistant_envoi", "assistant_retire",
+    ]  # fmt: skip
+    (trace,) = [e for e in entrees if e["action"] == "assistant_envoi"]
+    assert trace["details"] == envoi

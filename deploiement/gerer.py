@@ -2,6 +2,7 @@
 """Installation et comptes de FORENSIC-X. À lancer sur le serveur, sans sudo."""
 
 import argparse
+import getpass
 import json
 import lzma
 import os
@@ -28,6 +29,9 @@ runpy.run_module("volatility3.framework.symbols.windows.pdbconv", run_name="__ma
 ADMINISTRATEUR = "administrateur"
 ROLES = ("gardien", "analyste", "responsable", "auditeur", ADMINISTRATEUR)
 CLIENT_ADMINISTRATION = "forensicx-administration"
+CLE_GEMINI = PRIVE / "gemini.cle"
+# Les modèles que connaît noyau/src/forensicx_noyau/fournisseurs.py. Le premier est choisi d'office.
+MODELES_IA = ("gemini-3.8-flash", "gemini-3.5-flash-lite")
 # Ce que le service d'administration peut faire dans Keycloak, et rien d'autre.
 DROITS_ADMINISTRATION = (
     "manage-users", "view-users", "view-clients", "view-events", "view-realm",
@@ -126,6 +130,52 @@ def mettre_a_jour(_: argparse.Namespace) -> None:
         (ICI / ".env").write_text(texte.rstrip("\n") + "\n" + ajouts)
     print("Réglages à jour. Copiez de nouveau prive/ hors du PC, puis lancez :\n"
           "sudo docker compose up -d --build --wait")  # fmt: skip
+
+
+def regler_ia(reglages: dict[str, str]) -> None:
+    """Remplace tous les réglages de l'assistant ; sans réglage, il est absent."""
+    texte, _ = lire_reglages()
+    gardees = [x for x in texte.splitlines()
+               if not x.startswith(("COMPOSE_PROFILES=", "FORENSICX_IA_"))]  # fmt: skip
+    gardees += [f"{k}={v}" for k, v in reglages.items()]
+    (ICI / ".env").write_text("\n".join(gardees) + "\n")
+
+
+def montant(saisie: str) -> float:
+    valeur = float(saisie.replace(",", "."))
+    if not 0 < valeur <= 1000:
+        raise argparse.ArgumentTypeError("entre 0 et 1000 dollars")
+    return valeur
+
+
+def activer_ia(a: argparse.Namespace) -> None:
+    lire_reglages()
+    if not CLE_GEMINI.exists():
+        # Jamais en argument : elle resterait dans l'historique des commandes.
+        cle = getpass.getpass("Clé de l'API Gemini (elle ne s'affiche pas) : ").strip()
+        if not re.fullmatch(r"[\x21-\x7e]{20,200}", cle):
+            sys.exit("Cette clé n'a pas la forme attendue.")
+        with open(os.open(CLE_GEMINI, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+            f.write(cle)
+    regler_ia({
+        "COMPOSE_PROFILES": "ia", "FORENSICX_IA_MODELE": a.modele,
+        "FORENSICX_IA_PLAFOND": f"{a.plafond:.2f}",
+    })  # fmt: skip
+    print(f"Assistant prêt : {a.modele}, au plus {a.plafond:.2f} $ par mois au prix payant.\n"
+          "Il ne sert que dans les affaires ouvertes comme essais. Avec une clé gratuite, Google"
+          " peut lire et réutiliser ce qui est envoyé : données publiques ou fictives seulement.\n"
+          "Lancez : sudo docker compose up -d --build --wait\n"
+          "Le responsable doit ensuite l'autoriser dans chaque affaire.")  # fmt: skip
+
+
+def desactiver_ia(_: argparse.Namespace) -> None:
+    lire_reglages()
+    docker("compose", "--profile", "ia", "rm", "--stop", "--force", "passeur")
+    regler_ia({})
+    CLE_GEMINI.unlink(missing_ok=True)
+    print("Plus rien ne peut partir vers Gemini, et la clé est effacée d'ici. Supprimez-la aussi"
+          " chez Google.\nPour retirer l'assistant des écrans :"
+          "\nsudo docker compose up -d --wait")  # fmt: skip
 
 
 def preparer(a: argparse.Namespace) -> None:
@@ -279,6 +329,13 @@ def main() -> None:
     c.add_argument("nom", help="par exemple ntkrnlmp.pdb")
     c.add_argument("table", help="identifiant donné par l'analyse")
     c.set_defaults(action=ajouter_symboles)
+    c = s.add_parser("activer-ia", help="permettre le résumé par Gemini, affaire par affaire")
+    c.add_argument("--plafond", type=montant, default=1.0, help="dollars par mois, au plus")
+    c.add_argument("--modele", choices=MODELES_IA, default=MODELES_IA[0])
+    c.set_defaults(action=activer_ia)
+    s.add_parser("desactiver-ia", help="couper l'accès à Gemini et effacer la clé").set_defaults(
+        action=desactiver_ia
+    )
     c = s.add_parser("creer-compte")
     c.add_argument("identifiant")
     c.add_argument("prenom")

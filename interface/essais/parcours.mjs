@@ -136,6 +136,11 @@ try {
 
   await awa.getByRole("link", { name: "Ouvrir une affaire" }).click();
   await awa.getByLabel("Référence").fill(reference);
+  // La référence promet un essai : sans la case cochée, le registre refuse.
+  await awa.getByLabel("Intitulé").fill("Poste suspect de la comptabilité (fictif)");
+  await awa.getByRole("button", { name: "Ouvrir l'affaire" }).click();
+  await awa.getByText("est réservé aux affaires d'essai").waitFor();
+  await awa.getByLabel("C'est un essai").check();
   await awa.getByLabel("Intitulé").fill("Poste suspect de la comptabilité (fictif)");
   await awa.getByRole("button", { name: "Ouvrir l'affaire" }).click();
   await ecran(awa, "Accès");
@@ -531,6 +536,33 @@ try {
       await phrase.getByRole("button", { name: "Voir les preuves (2)" }).click();
       await photo(fatou, "rapport", false);
       assert.equal(await fatou.getByRole("button", { name: "Valider le rapport" }).count(), 0);
+
+      // Gemini (une fausse API) : rien avant l'accord d'Awa ni avant que Fatou ait vu le texte.
+      const gemini = (page) => page.getByRole("region", { name: "Résumé par Gemini" });
+      await gemini(fatou).getByText("tant que le responsable ne l'a pas autorisé").waitFor();
+      assert.equal(await gemini(fatou).getByRole("button").count(), 0);
+      await ecran(awa, "Rapport");
+      await gemini(awa).getByRole("button", { name: "Autoriser Gemini" }).click();
+      await motif(awa, "Autoriser l'IA", "Affaire d'essai");
+      await awa.getByText("L'IA est autorisée pour cette affaire.").waitFor();
+      await ecran(fatou, "Journal");
+      await ecran(fatou, "Rapport");
+      await gemini(fatou).getByRole("button", { name: "Voir le texte à envoyer" }).click();
+      const envoi = gemini(fatou).getByLabel("Texte à envoyer");
+      await envoi.getByText("C2 : Dans « preuve").waitFor();
+      await photo(fatou, "gemini-apercu", false);
+      await gemini(fatou).getByRole("button", { name: "Envoyer à Gemini" }).click();
+      await gemini(fatou).getByText("1 phrase écartée").waitFor();
+      await gemini(fatou).getByText("198.51.100.66. Corrigez ou ignorez").waitFor();
+      await photo(fatou, "gemini-phrases", false);
+      const propositions = gemini(fatou).getByRole("listitem").filter({ has: fatou.getByLabel("Phrase proposée") });
+      await propositions.nth(1).getByRole("button", { name: "Ignorer" }).click();
+      await propositions.nth(0).getByLabel("Phrase proposée").fill("Un premier constat a été relevé.");
+      await propositions.nth(0).getByRole("button", { name: "Ajouter cette phrase" }).click();
+      await fatou.getByText("À partir d'une proposition de l'IA, relue").waitFor();
+      await ecran(fatou, "Journal");
+      await fatou.locator(".chaine:not(.courte)").getByText("Constats envoyés à une IA").waitFor();
+      etape("résumé par Gemini relu");
       await ecran(awa, "Rapport");
       await awa.getByRole("button", { name: "Valider le rapport" }).click();
       await motif(awa, "Valider le rapport", "Relu avec Fatou");
@@ -539,6 +571,8 @@ try {
       const page = await awa.context().newPage();
       await page.setContent(readFileSync(await (await attente).path(), "utf8"));
       await page.getByText("PC01 a joint 203.0.113.77.").waitFor();
+      await page.getByText("AFFAIRE D'ESSAI").waitFor();
+      await page.getByText("1 phrase(s) de ce rapport partent de ses propositions").waitFor();
       await photo(page, "rapport-valide");
       await page.close();
       await photo(awa, "rapport-responsable");

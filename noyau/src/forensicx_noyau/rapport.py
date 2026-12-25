@@ -110,6 +110,7 @@ def lire_phrases(journal: list[dict]) -> list[dict]:
             phrases[d["phrase_id"]] = {
                 "id": d["phrase_id"], "nature": d["nature"], "texte": e["motif"],
                 "constats": _citations(d["constats"]), "sha256": d["sha256"],
+                "proposee_par_ia": bool(d.get("envoi_id")),
                 "acteur": e["acteur"], "date_utc": e["date_utc"],
             }  # fmt: skip
         elif e["action"] == "phrase_retiree":
@@ -258,6 +259,8 @@ def _tableau(titres: list[str], lignes: list[list[str]]) -> str:
 def _phrase(p: dict, reperes: dict) -> str:
     refs = ", ".join(f'<a href="#c{reperes[cle(c)]}">C{reperes[cle(c)]}</a>' for c in p["constats"])
     notes = f"Écrite par {_personne(p['acteur'])} le {instant(p['date_utc'])}."
+    if p.get("proposee_par_ia"):
+        notes += " Rédigée à partir d'un texte proposé par une IA, relu par cette personne."
     if p["change"]:
         notes += " <strong>Un constat cité a disparu ou changé : phrase à revoir.</strong>"
     if p["absentes"]:
@@ -347,9 +350,24 @@ def _lien(x: dict, noms: dict) -> list[str]:
     ]  # fmt: skip
 
 
+def compter_envois(journal: list[dict]) -> int:
+    return sum(e["action"] == "assistant_envoi" for e in journal)
+
+
+def _part_de_l_ia(phrases: list[dict], envois: int) -> str:
+    if not envois:
+        return "<p>Aucune IA n'a servi à écrire ce rapport.</p>"
+    reprises = sum(p["proposee_par_ia"] for p in phrases)
+    return (
+        f"<p>Des constats ont été envoyés à une IA extérieure ({envois} fois, au journal)."
+        f" {reprises} phrase(s) de ce rapport partent de ses propositions, relues et inscrites par"
+        " une personne.</p>"
+    )
+
+
 def rediger(
     affaire: dict, phrases: list[dict], analyses: list[dict], liens: list[dict], *,
-    date: datetime, validation: dict | None = None,
+    date: datetime, envois_ia: int, validation: dict | None = None,
 ) -> str:  # fmt: skip
     """Le rapport entier. Sans `validation`, il est marqué comme brouillon."""
     reperes: dict[tuple[str, int], int] = {}
@@ -371,12 +389,18 @@ def rediger(
             " diffuser.</p>"
         )
     reference = texte(affaire["reference"])
+    if affaire.get("essai"):
+        etat = (
+            '<p class="etat brouillon">AFFAIRE D\'ESSAI, sur des données publiques ou fictives.'
+            " Ce rapport ne vaut pas pour une enquête.</p>"
+        ) + etat
     parties = [
         f"<h1>{texte(affaire['intitule'])}</h1><p>Affaire {reference}, ouverte le"
         f" {instant(affaire.get('creee_le'))} par {_personne(affaire.get('responsable', ''))}.</p>",
         etat,
         "<p>Chaque phrase renvoie à un ou plusieurs constats (C1, C2…). Chaque constat est repris"
         " à la fin avec l'outil qui l'a produit, la copie lue et l'empreinte de l'original.</p>",
+        _part_de_l_ia(phrases, envois_ia),
     ]
     for nature, titre in NATURES.items():
         lignes = [_phrase(p, reperes) for p in phrases if p["nature"] == nature]

@@ -63,6 +63,10 @@ class ReceptionEnAttente:
 class NouvelleAffaire(BaseModel):
     reference: Texte
     intitule: Texte
+    # Données publiques ou fictives seulement. Ne se change plus ensuite.
+    essai: bool = False
+    # Permettre d'envoyer des constats à une IA extérieure. Le responsable peut changer d'avis.
+    ia: bool = False
 
 
 class Motif(BaseModel):
@@ -122,6 +126,18 @@ class NouvellePhrase(BaseModel):
     texte: Texte
     constats: Annotated[list[ConstatCite], Field(min_length=1, max_length=20)]
     sha256: Sha256
+    envoi_id: UUID | None = None
+
+
+class DecisionAssistant(Motif):
+    autorise: bool
+
+
+class EnvoiAssistant(BaseModel):
+    envoi_id: UUID
+    sha256: Sha256
+    modele: Annotated[Texte, StringConstraints(max_length=100)]
+    constats: Annotated[int, Field(ge=1, le=1000)]
 
 
 class FinAnalyse(BaseModel):
@@ -275,9 +291,13 @@ def ouvrir_affaire(corps: NouvelleAffaire, ctx: Ctx, conn: Conn, r: Reg, p: Resp
     with conn.transaction():
         identifiant = r.ouvrir_affaire(
             reference=corps.reference, intitule=corps.intitule, responsable=p.identifiant,
-            acteur=p.acteur,
+            acteur=p.acteur, essai=corps.essai,
         )  # fmt: skip
         membres.ajouter(conn, identifiant, p.sujet, acteur=p.acteur)
+        if corps.ia:
+            r.decider_assistant(
+                identifiant, acteur=p.acteur, motif="Choisi à l'ouverture", autorise=True
+            )
     return {"id": identifiant, "avertissement": _sceller(ctx, conn)}
 
 
@@ -359,6 +379,24 @@ def retirer_phrase(
 ) -> None:
     exiger_membre(conn, affaire_id, p)
     r.retirer_phrase(affaire_id, phrase_id, acteur=p.acteur, motif=corps.motif)
+
+
+@api.post("/affaires/{affaire_id}/assistant", status_code=204)
+def decider_assistant(
+    affaire_id: UUID, corps: DecisionAssistant, conn: Conn, r: Reg, p: Responsable
+) -> None:
+    """Autorise, ou non, l'envoi de constats de cette affaire à une IA extérieure."""
+    exiger_membre(conn, affaire_id, p)
+    r.decider_assistant(affaire_id, acteur=p.acteur, motif=corps.motif, autorise=corps.autorise)
+
+
+@api.post("/affaires/{affaire_id}/assistant/envois", status_code=204)
+def inscrire_envoi(
+    affaire_id: UUID, corps: EnvoiAssistant, conn: Conn, r: Reg, p: Analyste
+) -> None:
+    """Appelée par le noyau avant l'envoi : sans cette inscription, rien ne part."""
+    exiger_membre(conn, affaire_id, p)
+    r.inscrire_envoi(affaire_id, acteur=p.acteur, **corps.model_dump(mode="json"))
 
 
 @api.post("/affaires/{affaire_id}/rapports", status_code=201)

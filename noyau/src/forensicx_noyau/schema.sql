@@ -90,3 +90,18 @@ CREATE TABLE IF NOT EXISTS noyau.rapport (
     contenu bytea NOT NULL,
     UNIQUE (affaire_id, numero)
 );
+
+-- Ce qui est parti vers une IA extérieure, tel quel, et ce qui en est revenu. Le journal du registre en porte
+-- l'empreinte. Coût en millionièmes de dollar, au plus haut tant que la réponse n'est pas connue.
+CREATE TABLE IF NOT EXISTS noyau.envoi_ia (
+    id uuid PRIMARY KEY,
+    affaire_id uuid NOT NULL,
+    envoye_le timestamptz NOT NULL DEFAULT now(),
+    modele text NOT NULL,
+    demande bytea NOT NULL,
+    sha256 text NOT NULL,
+    reponse bytea NOT NULL DEFAULT '',
+    message text NOT NULL DEFAULT '',
+    cout bigint NOT NULL
+);
+CREATE INDEX IF NOT EXISTS envoi_ia_date ON noyau.envoi_ia (envoye_le);

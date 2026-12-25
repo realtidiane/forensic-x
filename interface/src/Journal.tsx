@@ -11,6 +11,7 @@ const genres: Record<string, string[]> = {
   Analyses: ["analyse_", "annulation_"],
   "Liens et rapport": ["lien_", "phrase_", "rapport_"],
   "Affaire et accès": ["affaire_", "membre_"],
+  IA: ["assistant_"],
   Incidents: ["incident_"],
 };
 
@@ -112,7 +113,7 @@ export function Journal({ affaire }: { affaire: Affaire }) {
               {e.action === "preuve_deposee" && !!e.details.origine_id && (
                 <p>Extraite de {noms.get(String(e.details.origine_id))}</p>
               )}
-              {["affaire_exportee", "rapport_valide"].includes(e.action) && (
+              {["affaire_exportee", "rapport_valide", "assistant_envoi"].includes(e.action) && (
                 <Empreinte sha256={String(e.details.sha256)} />
               )}
               {e.action === "analyse_finie" && !!e.details.sha256_manifeste && (

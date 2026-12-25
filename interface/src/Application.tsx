@@ -248,13 +248,15 @@ export function Application({ moi }: { moi: Moi }) {
 /** L'affaire est ouverte même si le scellé échoue : on reste sur la page pour le dire. */
 function NouvelleAffaire({ apres }: { apres: () => Promise<void> }) {
   const [erreur, setErreur] = useState<string>();
+  const [essai, setEssai] = useState(false);
   async function ouvrir(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const saisie = valeurs(e.currentTarget);
     try {
       const { id, avertissement } = await appeler<{ id: string; avertissement: string | null }>(
         "POST",
         "/affaires",
-        valeurs(e.currentTarget),
+        { ...saisie, essai, ia: essai && saisie.ia === "oui" },
       );
       await apres();
       if (avertissement) setErreur(avertissement);
@@ -268,6 +270,32 @@ function NouvelleAffaire({ apres }: { apres: () => Promise<void> }) {
       <Titre nom="Ouvrir une affaire" />
       <Champ nom="reference" libelle="Référence" aide="Unique, par exemple 2026-014." />
       <Champ nom="intitule" libelle="Intitulé" />
+      <div className="champ">
+        <label>
+          <input
+            type="checkbox"
+            checked={essai}
+            aria-describedby="essai-aide"
+            onChange={(e) => setEssai(e.target.checked)}
+          />{" "}
+          C'est un essai
+        </label>
+        <small id="essai-aide">
+          Pour des données publiques ou fictives, jamais une vraie preuve. La référence commence alors par
+          « ESSAI- », et ce choix ne se change plus.
+        </small>
+      </div>
+      {essai && (
+        <div className="champ">
+          <label>
+            <input type="checkbox" name="ia" value="oui" aria-describedby="ia-aide" /> Utiliser une IA
+          </label>
+          <small id="ia-aide">
+            Pour résumer des constats choisis, si une IA est installée. Sans elle, tout le reste marche
+            pareil. Vous pourrez changer d'avis dans l'écran Rapport.
+          </small>
+        </div>
+      )}
       <Erreur message={erreur} />
       <button>Ouvrir l'affaire</button>
     </form>

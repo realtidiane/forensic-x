@@ -28,6 +28,14 @@ class FauxRegistre:
         self.avance, self.extraits = 0, []
         self.autres_preuves, self.avis = [], []
         self.phrases, self.rapports, self.code_rapport = [], [], 201
+        self.essai = False
+        self.decisions, self.envois, self.code_envoi = [], [], 204
+
+    def autoriser(self, oui: bool):
+        self.decisions.append({
+            "sequence": 500 + len(self.decisions), "motif": "essai", "details": {},
+            "action": "assistant_autorise" if oui else "assistant_retire",
+        })  # fmt: skip
 
     def __call__(self, requete: httpx2.Request) -> httpx2.Response:
         if self.panne:
@@ -57,7 +65,7 @@ class FauxRegistre:
                  "acteur": "Fatou (fatou)", "date_utc": "2026-12-22T10:00:00Z",
                  "details": {k: a[k] for k in ("genre", "valeur", "sha256")}}
                 for n, a in enumerate(self.avis, 2)
-            ] + self.phrases + [
+            ] + self.phrases + self.decisions + [
                 {"sequence": 900 + n, "action": "rapport_valide", "motif": r["motif"],
                  "details": {"sha256": r["sha256"]}}
                 for n, r in enumerate(self.rapports)
@@ -65,6 +73,7 @@ class FauxRegistre:
         if requete.method == "GET":
             return httpx2.Response(200, json={
                 "id": str(AFFAIRE), "reference": "2026/12 été", "intitule": "Essai",
+                "essai": self.essai,
                 "preuves": [{"id": str(PREUVE), "nom": "../m.raw", "avance_s": self.avance},
                             *self.autres_preuves],
             })  # fmt: skip
@@ -96,6 +105,14 @@ class FauxRegistre:
                 self.code_rapport,
                 json={"avertissement": None, "detail": "Rôle requis : responsable."},
             )
+        if requete.url.path.endswith("/assistant/envois"):
+            if self.code_envoi == 204:
+                self.envois.append(json.loads(requete.content))
+                self.decisions.append({
+                    "sequence": 500 + len(self.decisions), "action": "assistant_envoi",
+                    "motif": "x", "details": self.envois[-1],
+                })  # fmt: skip
+            return httpx2.Response(self.code_envoi, json={"detail": "Rôle requis : analyste."})
         if requete.url.path.endswith("/annulation"):
             self.annulations.append(json.loads(requete.content)["motif"])
             return httpx2.Response(204)

@@ -106,14 +106,41 @@ services:
       FORENSICX_SECRET_NOYAU: /run/secrets/noyau
       FORENSICX_ANALYSES: /donnees/analyses
       FORENSICX_SECRET_ADMINISTRATION: /run/secrets/administration
+      # Vides tant que « gerer.py activer-ia » n'a pas été lancé.
+      FORENSICX_IA_MODELE: ${FORENSICX_IA_MODELE:-}
+      FORENSICX_IA_PLAFOND: ${FORENSICX_IA_PLAFOND:-}
+      FORENSICX_PASSEUR: http://passeur:8000
     secrets: [base_noyau, noyau, administration]
     volumes:
       - ${FORENSICX_ANALYSES:?lancez ./gerer.py mettre-a-jour}:/donnees/analyses
-    networks: [analyses, facade]
+    networks: [analyses, facade, assistant]
     mem_limit: 512m
     depends_on:
       base-noyau: { condition: service_healthy }
       registre: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/sante', timeout=3)"]
+      interval: 5s
+      retries: 20
+
+  # Absent par défaut. Seul service qui envoie quelque chose sur Internet : il a la clé de Gemini,
+  # mais n'atteint ni une base, ni le registre, ni une preuve.
+  passeur:
+    <<: *durci
+    profiles: [ia]
+    build: ../noyau
+    user: "${FORENSICX_UID}:${FORENSICX_GID}"
+    read_only: true
+    tmpfs: [/tmp]
+    command: [uvicorn, --factory, "forensicx_noyau.passeur:application", --host, 0.0.0.0, --port, "8000"]
+    environment:
+      FORENSICX_IA_MODELE: ${FORENSICX_IA_MODELE:-}
+      FORENSICX_IA_CLE: /run/secrets/gemini
+      # Seulement pour les essais, avec une fausse API.
+      FORENSICX_IA_ADRESSE: ${FORENSICX_IA_ADRESSE:-}
+    secrets: [gemini]
+    networks: [assistant, sortie]
+    mem_limit: 256m
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/sante', timeout=3)"]
       interval: 5s
@@ -309,7 +336,9 @@ networks:
   analyses: { internal: true }
   identites: { internal: true }
   facade: { internal: true }
+  assistant: { internal: true }
   exterieur: {}
+  sortie: {}
 
 volumes:
   base-registre:
@@ -326,3 +355,4 @@ secrets:
   noyau: { file: ./prive/mots-de-passe/noyau }
   administration: { file: ./prive/mots-de-passe/administration }
   administration_comptes: { file: ./prive/mots-de-passe/administration_comptes }
+  gemini: { file: ./prive/gemini.cle }

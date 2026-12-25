@@ -96,6 +96,20 @@ français y remplit les filtres : des règles fixes y lisent le type de résulta
 L'analyste relit et corrige ces filtres. Aucun modèle d'intelligence artificielle n'est utilisé ; mesures
 dans `docs/plans/2026-12-23-ia-questions.md`.
 
+## Résumé par une IA, pour les essais
+
+Absent par défaut. Seules les affaires ouvertes comme essais peuvent s'en servir, avec des données publiques ou
+fictives : avec une clé gratuite, Google peut lire et réutiliser ce qu'il reçoit.
+
+```bash
+./gerer.py activer-ia                    # demande la clé, sauf si prive/gemini.cle existe
+sudo docker compose up -d --build --wait
+./gerer.py desactiver-ia                 # coupe l'accès et efface la clé d'ici
+```
+
+`--modele` change de modèle, `--plafond` limite l'usage du mois en dollars, compté au prix payant (1 par défaut).
+Le responsable choisit ensuite l'IA en ouvrant l'affaire, ou dans l'écran Rapport.
+
 ## Mise à jour
 
 ```bash
@@ -185,6 +199,8 @@ La relecture extérieure du registre et du coffre reste nécessaire avant tout u
 | aucun | moteurs d'analyse : ils échangent par dossiers | non |
 | `identites` | Keycloak et sa base | non |
 | `facade` | passerelle, registre, noyau, administration, Keycloak | non |
+| `assistant` | noyau et passeur | non |
+| `sortie` | passeur seul, absent sans `activer-ia` | oui |
 | `exterieur` | passerelle seule, ouverte sur 127.0.0.1 par défaut | oui |
 
 ## Essai complet

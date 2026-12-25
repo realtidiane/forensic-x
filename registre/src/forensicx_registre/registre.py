@@ -70,16 +70,31 @@ def lire_empreinte(saisie: str) -> str:
     return empreinte
 
 
+PREFIXE_ESSAI = "ESSAI-"
+
+
 class Registre:
     def __init__(self, conn: psycopg.Connection, coffre: Coffre):
         self._conn = conn
         self._coffre = coffre
 
     def ouvrir_affaire(
-        self, *, reference: str, intitule: str, responsable: str, acteur: str
-    ) -> UUID:
+        self, *, reference: str, intitule: str, responsable: str, acteur: str,
+        essai: bool = False,
+    ) -> UUID:  # fmt: skip
+        """`essai` ne se choisit qu'ici : une affaire réelle ne devient jamais un essai."""
         if not (reference.strip() and intitule.strip() and responsable.strip()):
             raise ErreurRegistre("Référence, intitulé et responsable sont obligatoires.")
+        # La référence se lit partout, des listes aux rapports : elle dit toujours la vérité.
+        if essai and not reference.startswith(PREFIXE_ESSAI):
+            raise ErreurRegistre(
+                f"La référence d'une affaire d'essai commence par « {PREFIXE_ESSAI} »."
+            )
+        if not essai and reference.upper().startswith(PREFIXE_ESSAI):
+            raise ErreurRegistre(
+                f"« {PREFIXE_ESSAI} » est réservé aux affaires d'essai. Changez la référence, ou"
+                " déclarez un essai."
+            )
         identifiant = uuid4()
         try:
             with self._conn.transaction():
@@ -97,7 +112,8 @@ class Registre:
                 journal.ajouter(
                     self._conn, acteur=acteur, action="affaire_ouverte", motif=intitule,
                     affaire_id=identifiant,
-                    details={"reference": reference, "responsable": responsable},
+                    details={"reference": reference, "responsable": responsable}
+                    | ({"essai": True} if essai else {}),
                 )  # fmt: skip
         except psycopg.errors.UniqueViolation:
             raise ErreurRegistre(f"L'affaire {reference} existe déjà.") from None
@@ -146,7 +162,7 @@ class Registre:
 
     def ajouter_phrase(
         self, affaire_id: UUID, phrase_id: UUID, *, acteur: str, texte: str, nature: str,
-        constats: list[dict], sha256: str,
+        constats: list[dict], sha256: str, envoi_id: str | None = None,
     ) -> None:  # fmt: skip
         """Une phrase du rapport, avec les constats qu'elle cite et leur empreinte.
 
@@ -165,6 +181,56 @@ class Registre:
                     # Le journal n'accepte pas de liste : « analyse/numéro », séparés par un blanc.
                     "constats": " ".join(f"{c['analyse_id']}/{c['numero']}" for c in constats),
                     "sha256": sha256,
+                } | ({"envoi_id": envoi_id} if envoi_id else {}),
+            )  # fmt: skip
+
+    def _est_essai(self, affaire_id: UUID) -> bool:
+        """Dit par l'ouverture, au journal, donc sans retour possible."""
+        return bool(self._conn.execute(
+            "SELECT 1 FROM registre.entree_journal WHERE affaire_id = %s"
+            " AND action = 'affaire_ouverte' AND details->>'essai' = 'true'",
+            (affaire_id,),
+        ).fetchone())  # fmt: skip
+
+    def _assistant_autorise(self, affaire_id: UUID) -> bool:
+        derniere = self._conn.execute(
+            "SELECT action FROM registre.entree_journal WHERE affaire_id = %s"
+            " AND action IN ('assistant_autorise', 'assistant_retire')"
+            " ORDER BY sequence DESC LIMIT 1",
+            (affaire_id,),
+        ).fetchone()
+        return derniere is not None and derniere[0] == "assistant_autorise"
+
+    def decider_assistant(
+        self, affaire_id: UUID, *, acteur: str, motif: str, autorise: bool
+    ) -> None:
+        with self._conn.transaction():
+            journal.verrouiller(self._conn)
+            self._affaire_ouverte(affaire_id)
+            if autorise and not self._est_essai(affaire_id):
+                raise ErreurRegistre("L'IA est réservée aux affaires ouvertes comme essais.")
+            if self._assistant_autorise(affaire_id) == autorise:
+                raise ErreurRegistre("L'assistant est déjà dans cet état pour cette affaire.")
+            journal.ajouter(
+                self._conn, acteur=acteur, motif=motif, affaire_id=affaire_id,
+                action="assistant_autorise" if autorise else "assistant_retire",
+            )  # fmt: skip
+
+    def inscrire_envoi(
+        self, affaire_id: UUID, *, acteur: str, envoi_id: str, sha256: str, modele: str,
+        constats: int,
+    ) -> None:  # fmt: skip
+        """Une personne envoie des constats à une IA extérieure. L'empreinte est celle du texte."""
+        with self._conn.transaction():
+            journal.verrouiller(self._conn)
+            self._affaire_ouverte(affaire_id)
+            if not (self._est_essai(affaire_id) and self._assistant_autorise(affaire_id)):
+                raise ErreurRegistre("L'assistant n'est pas autorisé pour cette affaire.")
+            journal.ajouter(
+                self._conn, acteur=acteur, action="assistant_envoi", affaire_id=affaire_id,
+                motif=f"Résumé demandé à {modele}",
+                details={
+                    "envoi_id": envoi_id, "sha256": sha256, "modele": modele, "constats": constats,
                 },
             )  # fmt: skip
 
@@ -595,7 +661,9 @@ class Registre:
         suites = self._suite_du_depot(affaire_id)
         absente = {"origine_id": None, "avance_s": 0}
         preuves = [p | suites.get(p["id"], absente) for p in preuves]
-        return affaire | {"preuves": preuves, "copies": copies}
+        return affaire | {
+            "essai": self._est_essai(affaire_id), "preuves": preuves, "copies": copies,
+        }  # fmt: skip
 
     def affaire_de_preuve(self, preuve_id: UUID) -> UUID | None:
         ligne = self._conn.execute(

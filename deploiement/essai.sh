@@ -24,6 +24,10 @@ if [ -n "${IMAGE_PUBLIQUE:-}" ]; then
         FORENSICX_ESSAI_DISQUE="$IMAGE_PUBLIQUE/7-ntfs-undel.dd" \
         FORENSICX_ESSAI_POSTE="$IMAGE_PUBLIQUE/poste-windows.dd"
 fi
+# L'assistant Gemini, avec une fausse API : aucun essai n'appelle Google ni ne dépense.
+printf 'cle-factice-des-essais' >prive/gemini.cle && chmod 600 prive/gemini.cle
+./gerer.py activer-ia --plafond 2
+printf 'COMPOSE_FILE=compose.yaml:essai-ia.yaml\nFORENSICX_IA_ADRESSE=http://fausse-api:9000\n' >>.env
 $docker compose up -d --build --wait --quiet-pull
 
 provisoires="{"
@@ -92,6 +96,28 @@ if $docker compose exec -T registre python3 -c \
     "import socket; socket.create_connection(('1.1.1.1', 443), 4)" 2>/dev/null; then
     echo "Le registre peut joindre Internet." >&2; exit 1
 fi
+# Le passeur sort, mais n'atteint ni le registre, ni une base ; il est le seul à voir la clé.
+for cible in registre:8000 comptes:8080 base-noyau:5432 base-registre:5432; do
+    if $docker compose exec -T passeur python3 -c \
+        "import socket; socket.create_connection(('${cible%:*}', ${cible#*:}), 4)" 2>/dev/null; then
+        echo "Le passeur atteint $cible." >&2; exit 1
+    fi
+done
+if $docker compose exec -T noyau python3 -c \
+    "import socket; socket.create_connection(('fausse-api', 9000), 4)" 2>/dev/null; then
+    echo "Le noyau atteint l'extérieur sans passer par le passeur." >&2; exit 1
+fi
+for service in $($docker compose ps --services | grep -v '^passeur$'); do
+    if $docker compose exec -T "$service" sh -c 'test -e /run/secrets/gemini' 2>/dev/null; then
+        echo "$service voit la clé de Gemini." >&2; exit 1
+    fi
+done
+if $docker compose logs 2>&1 | grep -qF cle-factice-des-essais; then
+    echo "La clé de Gemini est dans un journal technique." >&2; exit 1
+fi
+./gerer.py desactiver-ia
+[ ! -e prive/gemini.cle ] && [ -z "$($docker compose --profile ia ps -q passeur)" ] ||
+    { echo "Le passeur ou la clé restent après l'arrêt de l'assistant." >&2; exit 1; }
 for moteur in volatility hayabusa plaso zeek suricata sleuthkit web programme extraction; do
     if [ "$($docker compose exec -T moteur-$moteur ls /sys/class/net)" != lo ]; then
         echo "Le moteur $moteur a un accès réseau." >&2; exit 1

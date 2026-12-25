@@ -1,0 +1,10 @@
+# Seulement pour essai.sh : une fausse API à la place de celle de Google.
+services:
+  fausse-api:
+    build: ../noyau
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    command: [python3, /fausse_api.py]
+    volumes: ["./fausse_api.py:/fausse_api.py:ro"]
+    networks: [sortie]

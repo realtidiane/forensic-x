@@ -25,7 +25,9 @@ from psycopg_pool import ConnectionPool
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.background import BackgroundTask
 
-from . import administration, export, liens, operations, rapport, redaction
+from . import administration, assistant, export, liens, operations, rapport, redaction
+from .assistant import Assistant
+from .fournisseurs import MODELES
 from .question import traduire
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
@@ -102,6 +104,8 @@ class Contexte:
     registre: Registre
     analyses: Path
     secret_administration: str
+    # Absent, sauf si « gerer.py activer-ia » l'a demandé.
+    assistant: Assistant | None = None
 
 
 class NouvelleAnalyse(BaseModel):
@@ -692,6 +696,8 @@ def proposer_phrase(corps: Citations, acces: Jeton, ctx: Ctx, conn: Conn) -> dic
 class NouvellePhrase(Citations):
     nature: Literal["fait", "interpretation"]
     texte: Motif
+    # La proposition de l'IA dont la phrase est partie, même corrigée ensuite.
+    envoi_id: UUID | None = None
 
 
 @api.post("/rapport/phrases", status_code=201)
@@ -699,12 +705,110 @@ def ajouter_phrase(corps: NouvellePhrase, acces: Jeton, ctx: Ctx, conn: Conn) ->
     fiche = ctx.registre.verifier_acces(corps.affaire_id, acces)
     lus = _citer(conn, fiche, corps.constats)
     identifiant = uuid4()
+    if (
+        corps.envoi_id
+        and not conn.execute(
+            "SELECT 1 FROM noyau.envoi_ia WHERE id = %s AND affaire_id = %s",
+            (corps.envoi_id, corps.affaire_id),
+        ).fetchone()
+    ):
+        raise HTTPException(404, "Cette proposition n'existe pas dans l'affaire.")
     ctx.registre.ajouter_phrase(corps.affaire_id, {
         "phrase_id": str(identifiant), "nature": corps.nature, "texte": corps.texte,
         "constats": [{"analyse_id": str(c["analyse_id"]), "numero": c["numero"]} for c in lus],
         "sha256": rapport.empreinte(lus),
+        "envoi_id": corps.envoi_id and str(corps.envoi_id),
     }, acces)  # fmt: skip
     return {"id": identifiant}
+
+
+@api.get("/assistant")
+def etat_de_l_assistant(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
+    fiche, journal = ctx.registre.lire_affaire(affaire, acces)
+    a = ctx.assistant
+    if a is None:
+        return {"installe": False}
+    return {
+        "installe": True, "modele": a.modele.nom, "fournisseur": a.modele.fournisseur.nom,
+        "editeur": a.modele.fournisseur.editeur, "essai": fiche.get("essai") is True,
+        "autorise": assistant.autorise(fiche, journal),
+        "depense": assistant.depense(conn), "plafond": a.plafond,
+        "constats_max": assistant.CONSTATS_MAX,
+    }  # fmt: skip
+
+
+class Selection(BaseModel):
+    affaire_id: UUID
+    constats: Annotated[list[ConstatCite], Field(min_length=1, max_length=assistant.CONSTATS_MAX)]
+
+
+def _preparer_resume(
+    corps: Selection, acces: str, ctx: Contexte
+) -> tuple[Assistant, dict, bytes, str, dict]:
+    fiche, journal = ctx.registre.lire_affaire(corps.affaire_id, acces)
+    if ctx.assistant is None:
+        raise HTTPException(404, "L'assistant n'est pas installé.")
+    if fiche.get("essai") is not True:
+        raise HTTPException(403, "L'IA est réservée aux affaires ouvertes comme essais.")
+    if not assistant.autorise(fiche, journal):
+        raise HTTPException(403, "Le responsable n'a pas autorisé l'IA pour cette affaire.")
+    with ctx.pool.connection() as conn:
+        lus = _citer(conn, fiche, corps.constats)
+    demande, texte, numeros = assistant.preparer(ctx.assistant.modele, lus)
+    if not numeros:
+        raise HTTPException(400, "Ces constats ne se mettent pas en phrases.")
+    return ctx.assistant, fiche, demande, texte, numeros
+
+
+@api.post("/assistant/apercu")
+def montrer_l_envoi(corps: Selection, acces: Jeton, ctx: Ctx) -> dict:
+    """Ce qui partirait, mot pour mot. Rien ne part."""
+    a, _, demande, texte, _ = _preparer_resume(corps, acces, ctx)
+    return {
+        "texte": texte,
+        "sha256": assistant.empreinte(demande, a.modele),
+        "modele": a.modele.nom,
+    }
+
+
+class Envoi(Selection):
+    # Ce que la personne a vu : un autre texte ne part pas.
+    sha256: Annotated[str, StringConstraints(pattern="^[0-9a-f]{64}$")]
+
+
+@api.post("/assistant/resume")
+def resumer(corps: Envoi, acces: Jeton, ctx: Ctx) -> dict:
+    a, fiche, demande, _, numeros = _preparer_resume(corps, acces, ctx)
+    if assistant.empreinte(demande, a.modele) != corps.sha256:
+        raise HTTPException(409, "Un constat vient de changer. Relisez le texte avant l'envoi.")
+    envoi = uuid4()
+    # Aucune connexion à la base n'est retenue pendant l'attente.
+    with ctx.pool.connection() as conn:
+        if not assistant.reserver(conn, a, envoi, corps.affaire_id, demande):
+            raise HTTPException(
+                409, "Le plafond de dépense du mois est atteint : rien n'est parti."
+            )
+    try:
+        ctx.registre.inscrire_envoi(corps.affaire_id, {
+            "envoi_id": str(envoi), "sha256": corps.sha256, "modele": a.modele.nom,
+            "constats": len(numeros),
+        }, acces)  # fmt: skip
+    except Refus:
+        with ctx.pool.connection() as conn:
+            assistant.conclure(conn, envoi, "Refusé par le registre : rien n'est parti.", 0)
+        raise
+    reponse, montant = b"", None
+    try:
+        reponse = assistant.envoyer(a, demande)
+        montant = assistant.cout_reel(a.modele, reponse)
+        resume = assistant.relire(a.modele, reponse, numeros, fiche["preuves"])
+    except assistant.Echec as e:
+        with ctx.pool.connection() as conn:
+            assistant.conclure(conn, envoi, str(e), montant if e.paye else 0, reponse)
+        raise HTTPException(502, str(e)) from e
+    with ctx.pool.connection() as conn:
+        assistant.conclure(conn, envoi, "", montant, reponse)
+    return {"envoi_id": envoi} | resume
 
 
 class Retrait(BaseModel):
@@ -730,6 +834,7 @@ def lire_brouillon(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> Respons
     page = rapport.rediger(
         fiche, rapport.etablir(conn, fiche, journal), rapport.lister_analyses(conn, affaire),
         liens.rapprocher(conn, fiche, journal), date=datetime.now(UTC),
+        envois_ia=rapport.compter_envois(journal),
     )  # fmt: skip
     return _page_html(page.encode(), f"{export.nom_sur(fiche['reference'])}-brouillon")
 
@@ -759,6 +864,7 @@ def valider_rapport(corps: Retrait, acces: Jeton, ctx: Ctx, conn: Conn) -> dict:
         date = datetime.now(UTC)
         contenu = rapport.rediger(
             fiche, phrases, analyses, liens.rapprocher(conn, fiche, journal), date=date,
+            envois_ia=rapport.compter_envois(journal),
             validation={"numero": numero, "nom": personne["nom"], "motif": corps.motif},
         ).encode()  # fmt: skip
         sha256, identifiant = hashlib.sha256(contenu).hexdigest(), uuid4()
@@ -864,6 +970,15 @@ def contexte_environnement() -> Contexte:
         ),
         analyses=Path(e["FORENSICX_ANALYSES"]),
         secret_administration=Path(e["FORENSICX_SECRET_ADMINISTRATION"]).read_text().strip(),
+        assistant=Assistant(
+            httpx2.Client(
+                base_url=e["FORENSICX_PASSEUR"], timeout=assistant.DELAI, trust_env=False
+            ),
+            MODELES[e["FORENSICX_IA_MODELE"]],
+            round(float(e["FORENSICX_IA_PLAFOND"]) * 1_000_000),
+        )
+        if e.get("FORENSICX_IA_MODELE")
+        else None,
     )
 
 
