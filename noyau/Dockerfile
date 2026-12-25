@@ -11,8 +11,9 @@ COPY src src
 RUN /opt/outils/bin/uv sync --locked --no-dev --no-editable
 
 FROM ubuntu:26.04
+# ca-certificates : le passeur vérifie à qui il parle.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 \
+    && apt-get install -y --no-install-recommends ca-certificates python3 \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=construction /opt/noyau /opt/noyau
 ENV PATH=/opt/noyau/bin:/usr/bin:/bin PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1

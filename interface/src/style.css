@@ -397,6 +397,7 @@ button.citer[aria-pressed="true"] { color: var(--sur-action); background: var(--
 .phrases > li { padding: 1rem 0; border-top: 1px solid var(--trait); }
 .phrase { max-width: 70ch; font-size: var(--t-4); line-height: 1.55; overflow-wrap: anywhere; }
 .essai { margin: 0 0 1rem; padding: 0.55rem 0.8rem; border: 1px dashed var(--trait-fort); border-radius: var(--rayon); }
+.assistant > * + * { margin-top: 0.75rem; }
 .envoi { max-height: 24rem; overflow: auto; padding: 0.75rem 1rem; border: 1px solid var(--trait); white-space: pre-wrap; overflow-wrap: anywhere; }
 .phrases .boutons { margin-top: 0.6rem; }
 .cites { margin: 0.6rem 0; }

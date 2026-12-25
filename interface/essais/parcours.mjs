@@ -563,6 +563,8 @@ try {
       await ecran(fatou, "Journal");
       await fatou.locator(".chaine:not(.courte)").getByText("Constats envoyés à une IA").waitFor();
       etape("résumé par Gemini relu");
+      // Awa y était déjà : revenir à l'écran relit les phrases de Fatou.
+      await ecran(awa, "Journal");
       await ecran(awa, "Rapport");
       await awa.getByRole("button", { name: "Valider le rapport" }).click();
       await motif(awa, "Valider le rapport", "Relu avec Fatou");

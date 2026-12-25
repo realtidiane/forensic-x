@@ -96,6 +96,10 @@ if $docker compose exec -T registre python3 -c \
     "import socket; socket.create_connection(('1.1.1.1', 443), 4)" 2>/dev/null; then
     echo "Le registre peut joindre Internet." >&2; exit 1
 fi
+# La fausse API parle sans TLS : elle ne montrerait pas qu'il manque de quoi vérifier Google.
+$docker compose exec -T passeur python3 -c \
+    "import os, ssl; assert os.listdir(ssl.get_default_verify_paths().capath)" ||
+    { echo "Le passeur n'a aucun certificat racine." >&2; exit 1; }
 # Le passeur sort, mais n'atteint ni le registre, ni une base ; il est le seul à voir la clé.
 for cible in registre:8000 comptes:8080 base-noyau:5432 base-registre:5432; do
     if $docker compose exec -T passeur python3 -c \

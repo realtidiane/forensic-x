@@ -103,7 +103,7 @@ export function Assistant(props: {
     });
 
   return (
-    <section className="etape" aria-label={`Résumé par ${ia}`}>
+    <section className="etape assistant" aria-label={`Résumé par ${ia}`}>
       <h2>Résumé par {ia}</h2>
       {!etat.autorise ? (
         <p>
