@@ -24,14 +24,21 @@ ESSAIS = 3
 def essayer(client: httpx2.Client, modele: Modele, constats: list[str]) -> dict:
     demande = composer(modele, [f"C{i} : {c}" for i, c in enumerate(constats, 1)])
     debut = time.monotonic()
-    r = client.post(modele.fournisseur.chemin(modele.nom), content=demande)
+    maximum = cout(modele, len(demande), JETONS_MAX)
+    try:
+        r = client.post(modele.fournisseur.chemin(modele.nom), content=demande)
+    except httpx2.TransportError as e:
+        return {
+            "secondes": round(time.monotonic() - debut, 1), "code": 504, "cout": maximum,
+            "erreur": type(e).__name__, "phrases": [],
+        }  # fmt: skip
     resultat = {"secondes": round(time.monotonic() - debut, 1), "code": r.status_code}
     if not r.is_success:
         return resultat | {"cout": 0, "erreur": r.reason_phrase, "phrases": []}
     paye = cout_reel(modele, r.content)
     resultat |= {
         "modele": r.json().get("modelVersion"),
-        "cout": cout(modele, len(demande), JETONS_MAX) if paye is None else paye,
+        "cout": maximum if paye is None else paye,
     }
     try:
         phrases = extraire(modele, r.content)
@@ -49,7 +56,7 @@ def insister(client: httpx2.Client, modele: Modele, constats: list[str]) -> dict
     """L'offre gratuite limite les demandes par minute, et répond parfois qu'elle est chargée."""
     for attente in (60, 120):
         resultat = essayer(client, modele, constats)
-        if resultat["code"] not in (429, 500, 503):
+        if resultat["code"] not in (429, 500, 503, 504):
             return resultat
         print(f"Code {resultat['code']} : nouvel essai dans {attente} s.", flush=True)
         time.sleep(attente)
