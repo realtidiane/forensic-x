@@ -35,6 +35,12 @@ commun.
 - Quand la lecture change, augmenter `VERSION` dans `elements.py` : les analyses déjà faites sont
   relues seules. Quand une règle change, augmenter `VERSION_REGLES` dans `liens.py`.
 
+## Pistes à vérifier
+
+`pistes.py` propose quelques vérifications par des règles fixes, calculées à chaque lecture : rien n'est
+enregistré ni inscrit au journal, et rien n'entre dans le rapport. Une règle nouvelle se mesure d'abord, avec
+`outils/pistes/`, sur des affaires qui n'ont pas servi à la régler.
+
 ## Rapport
 
 `rapport.py` assemble le rapport d'une affaire. Il fonctionne sans IA.

@@ -11,7 +11,7 @@ import {
 } from "./service";
 
 export type Onglet =
-  | "synthese" | "preuves" | "analyses" | Source | "recherche" | "chronologie" | "liens" | "rapport" | "journal" | "acces";
+  | "synthese" | "preuves" | "analyses" | Source | "recherche" | "chronologie" | "liens" | "pistes" | "rapport" | "journal" | "acces";
 
 const pluriel = (n: number, un: string, plusieurs: string) => `${n.toLocaleString("fr")} ${n > 1 ? plusieurs : un}`;
 

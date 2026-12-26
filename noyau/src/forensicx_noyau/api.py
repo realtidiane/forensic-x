@@ -25,7 +25,7 @@ from psycopg_pool import ConnectionPool
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 from starlette.background import BackgroundTask
 
-from . import administration, export, liens, operations, rapport, redaction
+from . import administration, export, liens, operations, pistes, rapport, redaction
 from .question import traduire
 from .registre import Refus, Registre
 from .resultats import ResultatInvalide, TypeConstat, lire_manifeste, ouvrir
@@ -646,6 +646,18 @@ def donner_avis(corps: NouvelAvis, acces: Jeton, ctx: Ctx, conn: Conn) -> None:
     ctx.registre.inscrire_avis(
         corps.affaire_id, corps.model_dump(mode="json", exclude={"affaire_id"}), acces
     )
+
+
+@api.get("/pistes")
+def lister_pistes(affaire: UUID, acces: Jeton, ctx: Ctx, conn: Conn) -> list[dict]:
+    """Des vérifications proposées par des règles fixes, avec leurs constats. Rien n'est inscrit."""
+    fiche, journal = ctx.registre.lire_affaire(affaire, acces)
+    trouvees = pistes.proposer(conn, fiche, liens.rapprocher(conn, fiche, journal))
+    lus = rapport.lire_constats(conn, fiche, [c for p in trouvees for c in p["constats"]])
+    return [
+        p | {"constats": [lus[cle] for c in p["constats"] if (cle := rapport.cle(c)) in lus]}
+        for p in trouvees
+    ]
 
 
 class ConstatCite(BaseModel):

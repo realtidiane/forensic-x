@@ -205,6 +205,14 @@ export interface ConstatDate extends Constat {
   date_origine: string | null;
 }
 
+/** Une vérification proposée par une règle fixe. Elle n'entre pas dans le rapport. */
+export interface Piste {
+  code: string;
+  verifier: string;
+  raison: string;
+  constats: ConstatDate[];
+}
+
 export type GenreLien = "adresse" | "domaine" | "programme" | "empreinte" | "compte" | "machine";
 export type Decision = "confirme" | "rejete";
 
