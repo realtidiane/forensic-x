@@ -54,8 +54,8 @@ composants écrits pour elle :
 La page de chaque moteur dit aussi ce qu'il ne voit pas.
 
 **Pas d'intelligence artificielle dans cette version.** Plusieurs modèles ont été mesurés et écartés :
-trop lents ou trop souvent faux. La recherche en français et le texte proposé pour le rapport
-suivent des règles fixes, que l'analyste relit et corrige.
+trop lents ou trop souvent faux. La recherche en français, les pistes à vérifier et le texte
+proposé pour le rapport suivent des règles fixes, que l'analyste relit.
 
 ## Visite guidée
 
@@ -76,6 +76,13 @@ Un lien n'a pas de note. Il montre ce qui l'appuie et ce qui le fragilise, puis 
 le rejette, avec un motif gardé au journal.
 
 ![Liens entre une capture réseau et une mémoire : une adresse et un programme confirmés](docs/captures/liens.webp)
+
+### Savoir quoi vérifier ensuite
+
+L'écran Pistes propose des vérifications, avec la raison et les constats à l'appui. Une piste est une
+question : elle n'entre pas dans le rapport.
+
+![Pistes : trois scripts déposés sur un serveur web, puis appelés](docs/captures/pistes.webp)
 
 ### Chercher avec ses mots
 
@@ -209,6 +216,7 @@ Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md
 
 - **Un résultat est un indice.** Une alerte ou un lien peut être faux, et une absence de résultat ne
   prouve rien. Les règles de liens ont été réglées sur un seul cas public d'attaque.
+- **Pistes** : cinq règles seulement. Trois n'ont été essayées que sur des affaires inventées.
 - **Mémoire** : Windows seulement. Une capture brute coupée ne se détecte pas.
 - **Disque** : les volumes BitLocker, LUKS, LVM et APFS, et les disques virtuels VMDK et VHD, ne sont pas
   lus.
@@ -222,12 +230,12 @@ Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md
 | Dossier | Contenu |
 | --- | --- |
 | [`registre/`](registre/README.md) | Preuves, coffre chiffré, journal chaîné, scellés, API |
-| [`noyau/`](noyau/README.md) | Analyses, constats, liens, recherche et rapport |
+| [`noyau/`](noyau/README.md) | Analyses, constats, liens, pistes, recherche et rapport |
 | [`administration/`](administration/README.md) | Comptes, sessions et état du système |
 | `interface/` | Interface web, en React et TypeScript |
 | `moteurs/` | Un dossier par moteur, tous au [même format d'échange](docs/format-analyses.md) |
 | [`deploiement/`](deploiement/README.md) | Installation, sauvegarde et essai complet |
-| `outils/` | Contrôle du dépôt, vérifications sans GitHub, bancs de mesure des IA |
+| `outils/` | Contrôle du dépôt, vérifications sans GitHub, bancs de mesure |
 | [`docs/`](docs/decisions.md) | Décisions, plans de chaque phase et mesures |
 
 Avant le premier envoi, activez le contrôle qui refuse preuves, clés et gros fichiers :
