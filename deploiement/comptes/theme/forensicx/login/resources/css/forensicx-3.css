@@ -161,37 +161,56 @@ a:focus-visible {
   background: var(--survol);
 }
 
-/* Sur un grand écran, l'enseigne occupe la moitié gauche. Le tracé est l'empreinte SHA-256 du nom
- * de la plateforme, dessinée comme celle des preuves : un octet, un trait. */
-@media (min-width: 62rem) {
+/* L'enseigne : en bandeau sur une fenêtre étroite, à gauche dès qu'il y a la place. Le tracé est
+ * l'empreinte SHA-256 du nom de la plateforme, dessinée comme celle des preuves : un octet, un trait. */
+.pf-v5-c-login {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: stretch;
+  min-height: 100vh;
+  padding: 0;
+}
+.pf-v5-c-login::before {
+  content: "Chaque preuve garde son empreinte.";
+  content: "Chaque preuve garde son empreinte." / "";
+  display: flex;
+  align-items: end;
+  min-height: 10.5rem;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--trait);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  background:
+    url("../img/empreinte.svg") 1.5rem 1.5rem / calc(100% - 3rem) 5rem no-repeat,
+    linear-gradient(rgb(29 43 61 / 0.45) 1px, transparent 1px) 0 -1px / 100% 4rem,
+    linear-gradient(90deg, rgb(29 43 61 / 0.45) 1px, transparent 1px) -1px 0 / 4rem 100%,
+    var(--creux);
+}
+.pf-v5-c-login__container {
+  align-self: center;
+  justify-self: center;
+  width: min(29rem, 100%);
+}
+@media (min-width: 48rem) {
   .pf-v5-c-login {
-    display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    align-items: stretch;
-    min-height: 100vh;
-    padding: 0;
+    grid-template: 1fr / minmax(0, 1.15fr) minmax(25rem, 1fr);
   }
   .pf-v5-c-login::before {
-    content: "Chaque preuve garde son empreinte.";
-    content: "Chaque preuve garde son empreinte." / "";
-    display: flex;
-    align-items: end;
-    padding: 3.5rem max(3.5rem, 12vw) 3.5rem 3.5rem;
+    padding: clamp(2rem, 4vw, 3.5rem);
     border-right: 1px solid var(--trait);
-    font-size: clamp(2rem, 3.6vw, 3.25rem);
-    font-weight: 600;
-    line-height: 1.1;
+    border-bottom: 0;
+    font-size: clamp(1.75rem, 3.6vw, 3.25rem);
     letter-spacing: -0.04em;
-    text-wrap: balance;
-    background:
-      url("../img/empreinte.svg") 3.5rem 42% / calc(100% - 7rem) clamp(8rem, 28vh, 16rem) no-repeat,
-      linear-gradient(rgb(29 43 61 / 0.45) 1px, transparent 1px) 0 -1px / 100% 4rem,
-      linear-gradient(90deg, rgb(29 43 61 / 0.45) 1px, transparent 1px) -1px 0 / 4rem 100%,
-      var(--creux);
+    background-position: clamp(2rem, 4vw, 3.5rem) 42%, 0 -1px, -1px 0, 0 0;
+    background-size: calc(100% - 2 * clamp(2rem, 4vw, 3.5rem)) clamp(8rem, 28vh, 16rem), 100% 4rem, 4rem 100%, auto;
   }
-  .pf-v5-c-login__container {
-    align-self: center;
-    justify-self: center;
-    width: min(27rem, 100%);
+}
+/* Une fenêtre basse garde sa hauteur pour les champs. */
+@media (max-width: 47.99rem) and (max-height: 40rem) {
+  .pf-v5-c-login::before {
+    display: none;
   }
 }
