@@ -242,7 +242,7 @@ await cas("S chronologie, fin avant début", async () => {
   await page.reload();
   await detailler(page);
   await ecran(page, "Chronologie").click();
-  await page.getByLabel("Du").fill("12/09/2020");
+  await page.getByLabel("Du", { exact: true }).fill("12/09/2020");
   await page.getByLabel("au", { exact: true }).fill("11/09/2020");
   await attendre(1200);
   return (await page.getByRole("main").innerText()).split("\n").slice(-6).join(" / ");

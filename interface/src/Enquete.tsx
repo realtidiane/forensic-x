@@ -1,6 +1,6 @@
 import { ListChecks, Search, Waypoints, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useState } from "react";
-import { dernieres, instant, Pages } from "./Analyses";
+import { dernieres, instant, Pages, texte } from "./Analyses";
 import { CarteDesLiens } from "./CarteDesLiens";
 import { Attente, Erreur, Gravite, Icone } from "./composants";
 import { corriger, DetailLien, DetailPiste, DetailRegle, nommerRegle, type Regle } from "./Details";
@@ -11,7 +11,7 @@ import { ParDate } from "./ParDate";
 import { ParPreuve } from "./ParPreuve";
 import { Recherche } from "./Recherche";
 import {
-  type Affaire, type Analyse, appeler, type Decision, type Lien, type Piste, type ResumeAlertes,
+  type Affaire, type Analyse, appeler, type ConstatDate, type Decision, type Lien, type Piste, type ResumeAlertes,
 } from "./service";
 import { compter } from "./taches";
 
@@ -72,6 +72,46 @@ export const enMoments = (regles: Regle[]): Moment[] =>
       ? [{ cle: cleDeRegle(r), date: r.premiere, nom: lexique[r.regle]?.court ?? r.regle, gravite: r.gravite }]
       : [],
   );
+
+/** Au-delà, on ne lit pas tout : la liste dit alors qu'elle est approchée. */
+const PAGES_LUES = 5;
+
+/** Combien de fois chaque règle a parlé dans le moment gardé, et quand d'abord. */
+function useAlertesDuMoment(affaire: string, periode: Periode | undefined, version: unknown) {
+  const [vues, setVues] = useState<{ periode: Periode; regles?: Map<string, { nombre: number; premiere: string }> }>();
+  useEffect(() => {
+    if (!periode) return;
+    let actuel = true;
+    const lire = async (page: number) => {
+      const demande = new URLSearchParams({
+        affaire, type: "alerte", page: String(page),
+        debut: new Date(periode[0]).toISOString(), fin: new Date(periode[1]).toISOString(),
+      });
+      return appeler<{ total: number; par_page: number; constats: ConstatDate[] }>("GET", `/recherche?${demande}`);
+    };
+    void (async () => {
+      const tete = await lire(0);
+      const pages = Math.ceil(tete.total / tete.par_page);
+      if (pages > PAGES_LUES) return undefined;
+      const suite = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => lire(i + 1)));
+      const regles = new Map<string, { nombre: number; premiere: string }>();
+      for (const c of [tete, ...suite].flatMap((r) => r.constats)) {
+        const cle = `a ${c.analyse_id} ${texte(c.donnees.gravite)} ${texte(c.donnees.regle)}`;
+        const deja = regles.get(cle);
+        const date = c.date ?? "";
+        regles.set(cle, { nombre: (deja?.nombre ?? 0) + 1, premiere: deja && deja.premiere < date ? deja.premiere : date });
+      }
+      return regles;
+    })().then(
+      (regles) => actuel && setVues({ periode, regles }),
+      () => actuel && setVues({ periode }),
+    );
+    return () => {
+      actuel = false;
+    };
+  }, [affaire, periode, version]);
+  return periode && vues?.periode === periode ? vues : undefined;
+}
 
 interface ReponseLiens {
   a_relever: number;
@@ -250,12 +290,14 @@ function AVerifier(props: {
 }) {
   const { affaire, regles, pistes, liens, periode, choisi } = props;
   const [tout, setTout] = useState(false);
+  const duMoment = useAlertesDuMoment(affaire.id, periode, props.finies);
+  const exactes = duMoment?.regles;
   const elements = useMemo<Element[]>(() => {
     const dedans = (de?: string | null, a?: string | null) =>
       !periode || (!!de && Date.parse(de) < periode[1] && Date.parse(a ?? de) >= periode[0]);
     return [
       ...(regles ?? [])
-        .filter((r) => dedans(r.premiere, r.derniere))
+        .filter((r) => (exactes ? exactes.has(cleDeRegle(r)) : dedans(r.premiere, r.derniere)))
         .map((regle) => ({ cle: cleDeRegle(regle), genre: "alerte" as const, regle })),
       ...(pistes ?? [])
         .filter((p) => p.constats.some((c) => dedans(c.date)))
@@ -264,9 +306,9 @@ function AVerifier(props: {
         .filter((l) => l.sources.some((s) => dedans(s.premiere, s.derniere)))
         .map((lien) => ({ cle: `l ${lien.genre} ${lien.valeur}`, genre: "lien" as const, lien })),
     ];
-  }, [regles, pistes, liens, periode]);
+  }, [regles, pistes, liens, periode, exactes]);
   const erreurs = props.erreurs.filter(Boolean);
-  const attend = !(regles && pistes && liens) && !erreurs.length;
+  const attend = (!(regles && pistes && liens) && !erreurs.length) || (!!periode && !duMoment);
   if (attend) return <Attente />;
   const courant = elements.find((e) => e.cle === choisi) ?? elements[0];
   const deGenre = <G extends Element["genre"]>(genre: G) =>
@@ -346,7 +388,7 @@ function AVerifier(props: {
                 <Groupe
                   nom="Alertes graves"
                   n={alertes.length}
-                  aide={periode ? "Les nombres comptent toute l'affaire." : "Un outil a reconnu un signe d'attaque."}
+                  aide={exactes ? "Dans le moment gardé." : periode ? "Règles proches de ce moment. Les nombres comptent toute l'affaire." : "Un outil a reconnu un signe d'attaque."}
                 />
                 <ul>
                   {montrees.map((e) =>
@@ -356,8 +398,8 @@ function AVerifier(props: {
                       nommerRegle(e.regle.regle),
                       <span className="mono">{lexique[e.regle.regle] ? e.regle.regle : e.regle.preuve.nom}</span>,
                       <>
-                        <b>{e.regle.nombre.toLocaleString("fr")}</b>
-                        <time>{instant(e.regle.premiere).slice(0, 10)}</time>
+                        <b>{(exactes?.get(e.cle)?.nombre ?? e.regle.nombre).toLocaleString("fr")}</b>
+                        <time>{instant(exactes?.get(e.cle)?.premiere ?? e.regle.premiere).slice(0, 10)}</time>
                       </>,
                     ),
                   )}

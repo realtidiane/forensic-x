@@ -1018,7 +1018,6 @@ dialog .boutons { justify-content: flex-end; flex-direction: row-reverse; margin
 .deux-volets .v-liste { background: var(--papier); }
 .annonce { border-radius: 12px; padding: 0.85rem 0.75rem 0.85rem 1rem; animation: arriver 220ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 @keyframes arriver { from { opacity: 0; translate: 1.25rem 0; } }
-.annonces { top: calc(var(--haut) + 0.75rem); bottom: auto; }
 .tiroir { position: sticky; top: calc(var(--haut) + 0.75rem); align-self: start; animation: arriver 200ms cubic-bezier(0.2, 0.7, 0.2, 1); }
 .tiroir .etape { margin: 0; border-radius: var(--rayon-panneau); box-shadow: var(--ombre); border-color: var(--trait-fort); }
 .avec-tiroir .maitre-detail { grid-template-columns: minmax(0, 0.85fr) minmax(23rem, 1fr); }
@@ -1053,7 +1052,7 @@ button.renvoi:is(:hover, [aria-pressed="true"]) { color: var(--sur-action); back
 
 
 @media (max-width: 1400px) { .tete-affaire { grid-template-columns: auto minmax(0, 1fr); } .chemin a, .chemin a:first-child { padding-inline: 0.85rem; } .chemin a + a::before { display: none; } }
-@media (max-width: 1320px) { .deux-volets.avec-scelle { grid-template-columns: 16rem minmax(0, 1fr); } .avec-scelle .etiquette { position: static; grid-column: 2; } }
+@media (max-width: 1320px) { .deux-volets.avec-scelle { grid-template-columns: 16rem minmax(0, 1fr); } .avec-scelle .etiquette { position: static; grid-column: 2; max-width: 26rem; } }
 @media (max-width: 1240px) {
   .tete-bord, .grille, .redaction, .enquete.avec-tiroir { grid-template-columns: minmax(0, 1fr); }
   .indices { grid-template-columns: repeat(4, 1fr); }
@@ -1132,3 +1131,8 @@ button.suite-liste { width: 100%; min-height: 2.5rem; border-top: 1px solid var(
 .v-contenu > .boutons, .v-contenu > .aide { padding: 0.6rem var(--e-4); }
 .parcours button { padding-left: 0; border-radius: 0; }
 .feuille > header .mono { white-space: nowrap; }
+/* Menu réduit : la flèche des vues détaillées reste, pour pouvoir les ouvrir. */
+.reduit .rubriques .detaillees > summary { justify-content: center; height: 2rem; margin: 0; font-size: 0; color: var(--encre-douce); background: none; }
+.reduit .rubriques .detaillees > summary::after { width: 0.45rem; height: 0.45rem; margin: 0; }
+/* Au-dessus des constats choisis. Jamais en haut à droite : une annonce y couvrirait Journal et Accès. */
+body:has(.panier) .annonces { bottom: 5.5rem; }

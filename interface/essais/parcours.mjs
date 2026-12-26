@@ -116,7 +116,7 @@ async function ecran(page, nom) {
   await entete.first().waitFor();
   if (await entete.getByRole("link", lien).count()) return entete.getByRole("link", lien).click();
   // Sur téléphone, le menu s'ouvre d'abord.
-  const menu = page.getByRole("button", { name: "Menu" });
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
   if (await menu.isVisible()) await menu.click();
   const affaire = page.getByRole("navigation", { name: "Affaire ouverte" });
   if (!(await affaire.getByRole("link", lien).count())) await affaire.getByText("Vues détaillées").click();
@@ -216,7 +216,7 @@ try {
     await fatou.getByRole("button", { name: "Système (1)" }).click();
     await fatou.getByText("NtMajorVersion").waitFor();
   } else {
-    await fatou.getByText("Volatility n'a pas reconnu cette capture").waitFor({ timeout: 120_000 });
+    await fatou.getByRole("article").getByText("Volatility n'a pas reconnu cette capture").waitFor({ timeout: 120_000 });
     etape("analyse refusée avec une explication");
   }
   await ecran(fatou, "Preuves");
@@ -321,7 +321,7 @@ try {
     await photo(fatou, "comprendre-preuve", false);
     etape("résultats lus depuis Comprendre");
     await ecran(fatou, "Chronologie");
-    await fatou.getByLabel("Du").fill("11/09/2020 12:10");
+    await fatou.getByLabel("Du", { exact: true }).fill("11/09/2020 12:10");
     await fatou.getByLabel("au", { exact: true }).fill("11/09/2020 12:10");
     // Alerte d'Hayabusa et événement daté par Plaso, dans le même tableau.
     const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
@@ -396,7 +396,7 @@ try {
     await fatou.getByText("SQL").first().waitFor();
     await photo(fatou, "reseau-alertes", false);
     await ecran(fatou, "Chronologie");
-    await fatou.getByLabel("Du").fill("28/10/2024 19:50");
+    await fatou.getByLabel("Du", { exact: true }).fill("28/10/2024 19:50");
     await fatou.getByLabel("au", { exact: true }).fill("28/10/2024 19:51");
     const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
     await tableau.getByText("UNION+SELECT").first().waitFor();
@@ -431,7 +431,7 @@ try {
     await fatou.getByRole("button", { name: "Partitions (1)" }).click();
     await fatou.getByText("NTFS_DEL").waitFor();
     await ecran(fatou, "Chronologie");
-    await fatou.getByLabel("Du").fill("29/02/2004 20:00");
+    await fatou.getByLabel("Du", { exact: true }).fill("29/02/2004 20:00");
     await fatou.getByLabel("au", { exact: true }).fill("29/02/2004");
     const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
     await tableau.getByText("Fichier créé").first().waitFor();
@@ -587,7 +587,7 @@ try {
     await photo(fatou, "horloge-preuves");
     await ecran(fatou, "Chronologie");
     const tableau = fatou.getByRole("region", { name: "Tableau chronologique" });
-    await fatou.getByLabel("Du").fill("13/02/2019 14:00");
+    await fatou.getByLabel("Du", { exact: true }).fill("13/02/2019 14:00");
     await fatou.getByLabel("au", { exact: true }).fill("14/02/2019");
     await tableau.getByText("Heure d'origine :").first().waitFor();
     await photo(fatou, "horloge-chronologie", false);

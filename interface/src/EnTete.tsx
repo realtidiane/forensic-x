@@ -34,7 +34,7 @@ export function EnTete(props: {
         ? compter(graves, "alerte grave", "alertes graves")
         : props.suivie?.constats
           ? compter(props.suivie.constats, "constat")
-          : "rien à lire encore",
+          : lues ? "des résultats à lire" : "rien à lire encore",
       phrases > 0 && !liens?.attente,
     ],
     rapport: [

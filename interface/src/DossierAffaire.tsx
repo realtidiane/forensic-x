@@ -320,8 +320,17 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
               <span className="mono">{affaire.reference}</span>
               <strong>{affaire.intitule}</strong>
             </a>
-            <details className="detaillees" open={ouvertes} onToggle={(e) => setOuvertes(e.currentTarget.open)}>
-              <summary data-nom="Vues détaillées">Vues détaillées</summary>
+            <details className="detaillees" open={ouvertes}>
+              {/* L'état commande seul l'ouverture : une actualisation au même instant ne la perd pas. */}
+              <summary
+                data-nom="Vues détaillées"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setOuvertes(!ouvertes);
+                }}
+              >
+                Vues détaillées
+              </summary>
               {travail.map(rubrique)}
               <h2>Résultats par source</h2>
               {parSource.map(rubrique)}

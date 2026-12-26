@@ -19,7 +19,7 @@
   <a href="#développement">Développement</a>
 </p>
 
-![Synthèse d'une affaire : compteurs, bande de temps, tâches restantes et derniers gestes](docs/captures/synthese.webp)
+![Écran Comprendre : frise du temps, alertes expliquées en français et prochaine action](docs/captures/comprendre.webp)
 
 FORENSIC-X réunit des outils d'analyse reconnus (Volatility 3, Hayabusa, Plaso, Zeek, Suricata, The
 Sleuth Kit, capa, YARA-X et FLOSS) derrière une seule interface en français. Autour d'eux, trois
@@ -59,62 +59,59 @@ proposé pour le rapport suivent des règles fixes, que l'analyste relit.
 
 ## Visite guidée
 
-Ces captures montrent l'interface actuelle avec les résultats de deux cas d'entraînement publics. Les
-personnes sont fictives. Les preuves déposées sont des fichiers de remplacement : leurs tailles et leurs
-empreintes ne sont pas celles des originaux publics.
+Ces captures montrent l'interface actuelle avec des journaux Windows d'entraînement publics et des
+disques d'essai. L'affaire et les personnes sont fictives.
 
-### Voir ce qui s'est passé, et quand
+Une affaire se mène en trois étapes, toujours visibles en haut : **Preuves**, **Comprendre**,
+**Rapport**. À côté, la plateforme dit la prochaine action. Les écrans plus techniques restent dans
+« Vues détaillées ».
 
-La chronologie réunit les constats datés de toutes les preuves. « Incident confirmé » ne garde que ceux
-des liens que l'analyste a confirmés : ici, 18 constats sur 76 220.
+### 1. Preuves : déposer, copier, analyser
 
-![Chronologie limitée à l'incident confirmé, avec les alertes graves en rouge](docs/captures/chronologie.webp)
+L'original est scellé et ne change plus. Une seule demande crée la copie, la vérifie et lance les
+analyses conseillées ; chaque acte est inscrit au journal. Le dessin est l'empreinte SHA-256 du fichier.
 
-### Relier les preuves entre elles
+![Une preuve : dépôt, copie vérifiée, analyses, et son scellé](docs/captures/preuves.webp)
 
-Un lien n'a pas de note. Il montre ce qui l'appuie et ce qui le fragilise, puis l'analyste le confirme ou
-le rejette, avec un motif gardé au journal.
+### 2. Comprendre : ce qui s'est passé, et quand
 
-![Liens entre une capture réseau et une mémoire : une adresse et un programme confirmés](docs/captures/liens.webp)
+Un cadre tracé sur la frise ne garde qu'un moment. Les alertes les plus courantes ont une explication
+simple ; les autres gardent leur nom technique, et l'écran le dit.
 
-### Savoir quoi vérifier ensuite
+![Les constats d'un mois, dans l'ordre, toutes preuves réunies](docs/captures/chronologie.webp)
 
-L'écran Pistes propose des vérifications, avec la raison et les constats à l'appui. Une piste est une
-question : elle n'entre pas dans le rapport.
+Un lien entre deux preuves n'a pas de note. Il montre ce qui l'appuie et ce qui le fragilise, puis
+l'analyste le confirme ou le rejette, avec un motif gardé au journal.
 
-![Pistes : trois scripts déposés sur un serveur web, puis appelés](docs/captures/pistes.webp)
-
-### Chercher avec ses mots
+![Liens entre des journaux et un disque](docs/captures/liens.webp)
 
 Une question en français remplit des filtres visibles, à relire avant de s'y fier.
 
-![Recherche : la question est traduite en type, texte et dates, avec cinq résultats](docs/captures/recherche.webp)
+![Recherche : la question est traduite en type, texte et dates](docs/captures/recherche.webp)
 
-### Garder la trace de chaque geste
+### 3. Rapport : écrire ce qui est prouvé
 
-Dépôt, copie, analyse, avis, phrase du rapport : chaque entrée du journal porte l'empreinte de la
-précédente. En retirer ou en changer une se voit au contrôle.
+Chaque phrase garde le chemin jusqu'à ses preuves. Une valeur absente des constats cités est signalée.
+Un responsable valide.
 
-![Journal d'une affaire, du dépôt de la preuve aux phrases du rapport](docs/captures/journal.webp)
+![Rapport d'une affaire](docs/captures/rapport.webp)
 
 <details>
-<summary><strong>Autres écrans</strong> : tableau de bord, alertes réseau, visiteurs d'un serveur web, rapport</summary>
+<summary><strong>Autres écrans</strong> : tableau de bord, pistes, journal</summary>
 
-**Tableau de bord** : affaires, analyses des trois derniers jours et état des moteurs.
+**Tableau de bord** : l'affaire à reprendre, l'état des autres et le travail des moteurs.
 
 ![Tableau de bord](docs/captures/tableau-de-bord.webp)
 
-**Alertes réseau** : regroupées par règle, les plus graves d'abord.
+**Pistes** : des vérifications proposées par des règles fixes. Une piste est une question : elle n'entre
+pas dans le rapport.
 
-![Alertes de Suricata regroupées par règle](docs/captures/alertes.webp)
+![Pistes : des journaux Windows vidés](docs/captures/pistes.webp)
 
-**Visiteurs d'un serveur web** : ceux qui portent un indice d'attaque sont en tête.
+**Journal** : chaque entrée porte l'empreinte de la précédente. En retirer ou en changer une se voit au
+contrôle.
 
-![Visiteurs d'un serveur web, avec les indices relevés](docs/captures/visiteurs-web.webp)
-
-**Rapport** : chaque phrase garde le chemin jusqu'à ses preuves. Un responsable le valide.
-
-![Rapport d'une affaire](docs/captures/rapport.webp)
+![Journal d'une affaire](docs/captures/journal.webp)
 
 </details>
 
@@ -261,4 +258,4 @@ licence. **Avant de la fournir à un tiers**, faites relire en particulier Volat
 Hayabusa (RPL 1.5) et les règles YARA, dont certaines n'ont pas de licence déclarée. L'adaptateur de
 Volatility 3 est aussi copié à part, dans le dépôt privé `forensic-x-volatility`.
 
-Cas publics visibles dans les captures : « Case 001 » de DFIR Madness et « Web Server Case » d'Ali Hadi.
+Journaux publics visibles dans les captures : `hayabusa-sample-evtx`, du projet Hayabusa.
