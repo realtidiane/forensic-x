@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { glisser } from "./mouvement";
 
 type Theme = "nuit" | "jour";
 const CLE = "forensicx-theme";
@@ -17,7 +18,7 @@ export function useTheme(): [Theme, () => void] {
       const suivant = theme === "nuit" ? "jour" : "nuit";
       choisi = suivant;
       try { localStorage.setItem(CLE, suivant); } catch { /* le choix vaut pour cette visite */ }
-      setTheme(appliquerTheme(suivant));
+      glisser(() => setTheme(appliquerTheme(suivant)), "theme");
     },
   ];
 }

@@ -2,6 +2,7 @@ import { LayoutDashboard, MonitorSmartphone, ScrollText, UserPlus, Users } from 
 import { useEffect, useState } from "react";
 import { Cadre } from "../Cadre";
 import { Icone } from "../composants";
+import { glisser } from "../mouvement";
 import type { Moi } from "../service";
 import { Comptes, FicheCompte, NouveauCompte, Sessions } from "./Comptes";
 import { PageJournal } from "./Journal";
@@ -22,7 +23,7 @@ export function Administration({ moi }: { moi: Moi }) {
   const [ancre, setAncre] = useState(lireAncre);
   useEffect(() => {
     const suivre = () => {
-      setAncre(lireAncre());
+      glisser(() => setAncre(lireAncre()));
       window.scrollTo(0, 0);
     };
     window.addEventListener("hashchange", suivre);

@@ -1,17 +1,23 @@
 import { Bug, Database, FileText, type LucideIcon, MemoryStick, Network, ScrollText } from "lucide-react";
+import { useMemo } from "react";
 import { Empreinte, Icone, rang } from "./composants";
+import { dessiner } from "./empreinte";
 import { formaterDate, formaterTaille } from "./format";
 import type { Preuve } from "./service";
 
-/** L'empreinte SHA-256 dessinée : un octet, un trait. Deux fichiers différents ne se ressemblent pas. */
+/** L'empreinte SHA-256 dessinée comme une empreinte digitale (voir empreinte.ts). Elle ne fait que montrer
+ * les octets : c'est la valeur écrite, jamais le dessin, qui fait foi. */
 export function Trace({ sha256, large }: { sha256: string; large?: boolean }) {
-  const octets = sha256.match(/../g)?.map((o) => parseInt(o, 16)) ?? [];
+  const { fond, marques, minuties } = useMemo(() => dessiner(sha256, large ? 1 : 0), [sha256, large]);
   return (
-    <svg className={large ? "dessin large" : "dessin"} viewBox="0 0 128 32" preserveAspectRatio="none" aria-hidden="true">
-      {octets.map((o, i) => {
-        const h = 3 + (o / 255) * 27;
-        return <rect key={i} style={rang(i)} x={i * 4 + 0.6} width={2.4} y={16 - h / 2} height={h} rx={1.2} />;
-      })}
+    <svg className={large ? "dessin large" : "dessin"} viewBox="0 0 200 200" aria-hidden="true">
+      <g className="pales">
+        {fond.map((d, i) => <path key={i} d={d} style={rang(large ? i / 2 : i)} />)}
+      </g>
+      <g className="marques">
+        {marques.map((d, i) => <path key={i} d={d} pathLength={1} style={rang(i)} />)}
+      </g>
+      {large && minuties.map((m) => <circle key={`${m.x} ${m.y}`} cx={m.x} cy={m.y} r={2.6} style={rang(m.rang)} />)}
     </svg>
   );
 }

@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { type FormEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type FormEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { nommerOutil } from "./Analyses";
 import { graduations } from "./Bande";
 import { Icone, rang as paraitre, valeurs } from "./composants";
@@ -7,6 +7,8 @@ import { ecrireInstant, lireInstant } from "./format";
 import { appeler, type Densite } from "./service";
 
 const N = 160;
+/** Sous la courbe, ses échos : ils la remplissent sans ajouter de donnée. */
+const ECHOS = [0.84, 0.68, 0.53, 0.39, 0.26, 0.14];
 /** Au-delà, les noms se recouvrent : la liste sous la frise les donne tous. */
 const REPERES_MAX = 6;
 const RANGS_MAX = 3;
@@ -35,13 +37,15 @@ export function Frise(props: {
   choisir?: (cle: string) => void;
   periode?: Periode;
   borner?: (p?: Periode) => void;
-  petite?: boolean;
+  /** Sur la console : plus haute, avec moins de repères écrits. */
+  ample?: boolean;
   /** Change quand une analyse finit : la frise est relue. */
   version?: unknown;
 }) {
-  const { affaire, petite, borner, periode, version } = props;
+  const { affaire, ample, borner, periode, version } = props;
   const aire = useId();
-  const [vue, setVue] = useState<Densite>();
+  /** `avant` : l'étendue montrée juste avant, d'où la nouvelle s'ouvre. */
+  const [{ vue, avant }, setLue] = useState<{ vue?: Densite; avant?: Periode }>({});
   const [large, setLarge] = useState(0);
   const [vise, setVise] = useState<number>();
   const [depart, setDepart] = useState<number>();
@@ -56,8 +60,14 @@ export function Frise(props: {
     }
     // Secondaire : sans la frise, tout se lit encore dans la liste.
     appeler<Densite>("GET", `/chronologie/densite?${demande}`).then(
-      (r) => actuel && setVue(r),
-      () => actuel && setVue((v) => v ?? { total: 0, hors: 0, debut: null, fin: null, sources: [] }),
+      (r) =>
+        actuel &&
+        setLue(({ vue: v, avant }) => ({
+          vue: r,
+          // Une simple relecture garde la même étendue : elle ne rejoue rien.
+          avant: !v?.debut || !v.fin || (v.debut === r.debut && v.fin === r.fin) ? avant : [Date.parse(v.debut), Date.parse(v.fin)],
+        })),
+      () => actuel && setLue((l) => (l.vue ? l : { vue: { total: 0, hors: 0, debut: null, fin: null, sources: [] } })),
     );
     return () => {
       actuel = false;
@@ -91,7 +101,7 @@ export function Frise(props: {
         </header>
       </section>
     ) : null;
-  if (!vue?.debut || !vue.fin) return <div className={petite ? "frise petite vide-frise" : "frise vide-frise"} />;
+  if (!vue?.debut || !vue.fin) return <div className="frise vide-frise" />;
   const debut = Date.parse(vue.debut);
   const fin = Date.parse(vue.fin);
   const x = (t: number) => ((t - debut) / Math.max(1, fin - debut)) * large;
@@ -120,19 +130,26 @@ export function Frise(props: {
     let rang = libres.findIndex((r) => r + 8 <= gauche);
     if (rang < 0) rang = libres.length;
     // Sans place, seul le point reste sur la frise.
-    if (rang >= RANGS_MAX) return { m, ici, gauche, rang: -1, l };
+    if (rang >= (ample ? 2 : RANGS_MAX)) return { m, ici, gauche, rang: -1, l };
     libres[rang] = gauche + l;
     return { m, ici, gauche, rang, l };
   });
-  const rangs = petite ? 0 : libres.length;
-  const haut = petite ? 12 : rangs * 30 + (alignes ? 26 : 12);
-  const H1 = petite ? 74 : 92;
-  const H2 = petite ? 22 : 34;
+  const haut = libres.length * 30 + (alignes ? 26 : 12);
+  const H1 = ample ? 118 : 104;
+  const H2 = 34;
   const sol = haut + H1;
   const max1 = Math.sqrt(Math.max(1, ...tous));
   const max2 = Math.sqrt(Math.max(1, ...graves));
-  const y = (n: number) => sol - (Math.sqrt(n) / max1) * H1;
-  const trait = tous.map((n, i) => `${i ? "L" : "M"}${((i + 0.5) * pas).toFixed(1)} ${y(n).toFixed(1)}`).join("");
+  const tracer = (part: number) =>
+    tous.map((n, i) => `${i ? "L" : "M"}${((i + 0.5) * pas).toFixed(1)} ${(sol - (Math.sqrt(n) / max1) * H1 * part).toFixed(1)}`).join("");
+  const trait = tracer(1);
+  // Changer de période ouvre la nouvelle depuis sa place dans l'ancienne : on voit où l'on entre.
+  const ouverture = avant && (avant[0] !== debut || avant[1] !== fin)
+    ? ({
+        "--k": Math.min(40, etendue / Math.max(1, avant[1] - avant[0])),
+        "--dx": `${((debut - avant[0]) / Math.max(1, avant[1] - avant[0])) * large}px`,
+      } as CSSProperties)
+    : undefined;
   const placer = (e: PointerEvent<HTMLDivElement>) =>
     Math.max(0, Math.min(N - 1, Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / pas)));
   const cadre: Periode | undefined =
@@ -143,28 +160,40 @@ export function Frise(props: {
       .slice(Math.min(depart ?? vise ?? 0, vise ?? 0), Math.max(depart ?? vise ?? 0, vise ?? 0) + 1)
       .reduce((a, b) => a + b, 0);
   const pic = tous.indexOf(Math.max(...tous));
+  const duMoment = vise === undefined || depart !== undefined ? [] : visibles.filter((m) => {
+    const t = Date.parse(m.date);
+    return t >= instant(vise) && t < instant(vise + 1);
+  });
   const totalGraves = graves.reduce((a, b) => a + b, 0);
   return (
-    <section className={petite ? "frise petite" : "frise"} aria-label="Frise de l'affaire">
-      {!petite && (
-        <header>
-          <h2>Chronologie des constats</h2>
-          <ul className="reperes">
-            <li>
-              <i className="tous" />
-              Constats datés <strong>{nombre(vue.total)}</strong>
-            </li>
-            <li>
-              <i className="graves" />
-              Alertes graves <strong>{nombre(totalGraves)}</strong>
-            </li>
-            <li>
-              Pic le <strong>{ecrireInstant(new Date(instant(pic))).slice(0, 16)}</strong>
-            </li>
-          </ul>
-          {jeton ?? <small>{borner && "Glissez sur la frise pour choisir une période"}</small>}
-        </header>
-      )}
+    <section className={ample ? "frise ample" : "frise"} aria-label="Frise de l'affaire">
+      <header>
+        <h2>Chronologie des constats</h2>
+        <ul className="reperes">
+          <li>
+            <i className="tous" />
+            Constats datés <strong>{nombre(vue.total)}</strong>
+          </li>
+          <li>
+            <i className="graves" />
+            Alertes graves <strong>{nombre(totalGraves)}</strong>
+          </li>
+          <li>
+            {borner && !periode ? (
+              <button
+                className="nu pic"
+                title="Agrandir autour du pic"
+                onClick={() => borner([instant(Math.max(0, pic - 4)), instant(Math.min(N, pic + 5))])}
+              >
+                Pic le <strong>{ecrireInstant(new Date(instant(pic))).slice(0, 16)}</strong>
+              </button>
+            ) : (
+              <>Pic le <strong>{ecrireInstant(new Date(instant(pic))).slice(0, 16)}</strong></>
+            )}
+          </li>
+        </ul>
+        {jeton ?? <small>{borner && "Glissez sur la frise pour choisir une période"}</small>}
+      </header>
       <div
         className="toile-frise"
         ref={toile}
@@ -190,38 +219,43 @@ export function Frise(props: {
           </defs>
           {(large ? graduations(debut, fin, large) : []).map(([t, nom]) => (
             <g key={t}>
-              <line className="grille-v" x1={x(t)} x2={x(t)} y1={petite ? 0 : haut} y2={sol + H2 + 8} />
+              <line className="grille-v" x1={x(t)} x2={x(t)} y1={haut} y2={sol + H2 + 8} />
               <text x={x(t)} y={sol + H2 + 24} textAnchor={x(t) < 20 ? "start" : x(t) > large - 20 ? "end" : "middle"}>
                 {nom}
               </text>
             </g>
           ))}
-          <g key={`t ${vue.debut} ${vue.fin}`} className="deroulee">
-            <path fill={`url(#${aire})`} d={`${trait}L${large} ${sol}L0 ${sol}Z`} />
-            <path className="contour" d={trait} />
+          <clipPath id={`${aire}c`}>
+            <rect x={-1} y={0} width={large + 2} height={sol + H2 + 6} />
+          </clipPath>
+          <g clipPath={`url(#${aire}c)`}>
+            <g key={`${vue.debut} ${vue.fin}`} className={ouverture ? "ouverte" : "deroulee"} style={ouverture}>
+              <path fill={`url(#${aire})`} d={`${trait}L${large} ${sol}L0 ${sol}Z`} />
+              {ECHOS.map((part) => <path key={part} className="echo" d={tracer(part)} />)}
+              <path className="contour" d={trait} />
+              {graves.map((n, i) => {
+                const h = n ? Math.max(3, (Math.sqrt(n) / max2) * H2) : 0;
+                return n > 0 && <rect key={i} className="graves" style={paraitre(i)} x={i * pas + 0.75} width={Math.max(2, pas - 1.5)} y={sol + 3} height={h} />;
+              })}
+            </g>
           </g>
           <line className="sol" x1={0} x2={large} y1={sol + 1} y2={sol + 1} />
-          {graves.map((n, i) => {
-            const h = n ? Math.max(3, (Math.sqrt(n) / max2) * H2) : 0;
-            return n > 0 && <rect key={`${vue.debut} ${i}`} className="graves" style={paraitre(i)} x={i * pas + 0.75} width={Math.max(2, pas - 1.5)} y={sol + 3} height={h} rx={1.5} />;
-          })}
           {places.map(({ m, ici, rang, gauche, l }) => (
             <g key={m.cle} className={`moment ${m.gravite} ${m.cle === props.choisi ? "choisi" : ""}`} style={paraitre(Math.round(ici / pas))}>
-              {!petite && rang >= 0 && <path d={alignes ? `M${gauche + l / 2} 26V36L${ici} ${haut - 6}V${sol}` : `M${ici} ${rang * 30 + 26}V${sol}`} />}
+              {rang >= 0 && <path d={alignes ? `M${gauche + l / 2} 26V36L${ici} ${haut - 6}V${sol}` : `M${ici} ${rang * 30 + 26}V${sol}`} />}
               <circle cx={ici} cy={sol + 1} r={m.cle === props.choisi ? 5.5 : 4} />
             </g>
           ))}
           {cadre && (
             <>
-              <rect className="voile" x={0} width={Math.max(0, x(cadre[0]))} y={petite ? 0 : haut - 6} height={sol + H2 + 10 - haut} />
-              <rect className="voile" x={x(cadre[1])} width={Math.max(0, large - x(cadre[1]))} y={petite ? 0 : haut - 6} height={sol + H2 + 10 - haut} />
+              <rect className="voile" x={0} width={Math.max(0, x(cadre[0]))} y={haut - 6} height={sol + H2 + 10 - haut} />
+              <rect className="voile" x={x(cadre[1])} width={Math.max(0, large - x(cadre[1]))} y={haut - 6} height={sol + H2 + 10 - haut} />
               <rect className="cadre-frise" x={x(cadre[0])} width={x(cadre[1]) - x(cadre[0])} y={haut - 6} height={sol + H2 + 10 - haut} rx={3} />
             </>
           )}
-          {vise !== undefined && depart === undefined && <line className="viseur" x1={(vise + 0.5) * pas} x2={(vise + 0.5) * pas} y1={petite ? 0 : haut} y2={sol + H2 + 4} />}
+          {vise !== undefined && depart === undefined && <line className="viseur" x1={(vise + 0.5) * pas} x2={(vise + 0.5) * pas} y1={haut} y2={sol + H2 + 4} />}
         </svg>
-        {!petite &&
-          places.map(({ m, ici, gauche, rang, l }) => rang >= 0 && (
+        {places.map(({ m, ici, gauche, rang, l }) => rang >= 0 && (
             <button key={m.cle} className={`drapeau ${m.gravite}`} style={{ left: gauche, top: rang * 30, width: l, ...paraitre(Math.round(ici / pas)) }} aria-pressed={m.cle === props.choisi} onClick={() => props.choisir?.(m.cle)}>
               <time>{dater(m.date, etendue)}</time>
               <span>{m.nom}</span>
@@ -248,19 +282,23 @@ export function Frise(props: {
                 </div>
               )}
             </dl>
+            {duMoment.length > 0 && (
+              <ul>
+                {duMoment.slice(0, 3).map((m) => <li key={m.cle} className={m.gravite}>{m.nom}</li>)}
+                {duMoment.length > 3 && <li>et {duMoment.length - 3} de plus</li>}
+              </ul>
+            )}
           </div>
         )}
       </div>
-      {!petite && (
-        <footer>
-          <small>
-            Heures en UTC. Hauteurs resserrées, pour que les faits rares se voient.
-            {vue.hors > 0 &&
-              ` ${nombre(vue.hors)} ${vue.hors > 1 ? "constats sont datés" : "constat est daté"} loin de cette période : la vue « Par date » les montre.`}
-          </small>
-          {borner && <DatesExactes periode={periode ?? [debut, fin]} borner={borner} />}
-        </footer>
-      )}
+      <footer>
+        <small>
+          Heures en UTC. Hauteurs resserrées, pour que les faits rares se voient.
+          {vue.hors > 0 &&
+            ` ${nombre(vue.hors)} ${vue.hors > 1 ? "constats sont datés" : "constat est daté"} loin de cette période : la vue « Par date » les montre.`}
+        </small>
+        {borner && <DatesExactes periode={periode ?? [debut, fin]} borner={borner} />}
+      </footer>
     </section>
   );
 }
