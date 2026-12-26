@@ -1,4 +1,4 @@
-import { LogOut, Menu, Moon, Search, Sun } from "lucide-react";
+import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Annonces, Icone } from "./composants";
 import { keycloak, type Moi } from "./service";
@@ -22,29 +22,54 @@ export function Cadre(props: {
   children: ReactNode;
 }) {
   const [deplie, setDeplie] = useState(false);
+  const [reduit, setReduit] = useState(() => { try { return localStorage.getItem("forensicx-menu") === "reduit"; } catch { return false; } });
+  const [etiquette, setEtiquette] = useState<{ haut: number; nom: string }>();
+  const nommer = (e: { target: EventTarget }) => {
+    const lien = (e.target as HTMLElement).closest<HTMLElement>("[data-nom]");
+    const boite = lien?.getBoundingClientRect();
+    setEtiquette(lien && boite ? { haut: boite.top + boite.height / 2, nom: lien.dataset.nom ?? "" } : undefined);
+  };
   useEffect(() => {
     const replier = () => setDeplie(false);
     window.addEventListener("hashchange", replier);
     return () => window.removeEventListener("hashchange", replier);
   }, []);
   return (
-    <div className="cadre">
+    <div className={reduit ? "cadre reduit" : "cadre"}>
       <header className={deplie ? "rail deplie" : "rail"}>
         <div className="tete">
           <a href="#" className="marque">
             <img src="/icone.svg" alt="" width="22" height="22" />
-            FORENSIC-X
+            <span className="nom">FORENSIC-X</span>
           </a>
           <button className="nu ouvrir-menu" aria-expanded={deplie} onClick={() => setDeplie(!deplie)}>
             <Icone de={Menu} />
             Menu
           </button>
         </div>
-        <div className="rubriques">{props.menu}</div>
+        <div className="rubriques" onPointerOver={nommer} onPointerLeave={() => setEtiquette(undefined)} onFocus={nommer} onBlur={() => setEtiquette(undefined)}>
+          {props.menu}
+        </div>
+        {reduit && etiquette && (
+          <span className="etiquette-menu" style={{ top: etiquette.haut }} aria-hidden="true">
+            {etiquette.nom}
+          </span>
+        )}
         <Compte moi={props.moi} />
       </header>
       <div className="colonne">
         <div className="entete">
+          <button
+            className="nu reduire"
+            aria-label={reduit ? "Élargir le menu" : "Réduire le menu"}
+            title={reduit ? "Élargir le menu" : "Réduire le menu"}
+            onClick={() => {
+              try { localStorage.setItem("forensicx-menu", reduit ? "large" : "reduit"); } catch { /* le choix vaut pour cette visite */ }
+              setReduit(!reduit);
+            }}
+          >
+            <Icone de={reduit ? PanelLeftOpen : PanelLeftClose} />
+          </button>
           <nav className="fil" aria-label="Fil d'Ariane">
             <ol>
               {props.fil.map((e, i) => (

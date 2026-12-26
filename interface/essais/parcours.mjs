@@ -108,18 +108,24 @@ async function motif(page, bouton, texte) {
   await page.getByRole("dialog").getByRole("button", { name: bouton }).click();
 }
 
-/** Un écran de l'affaire ouverte. Sur téléphone, le menu s'ouvre d'abord. */
+/** Un écran de l'affaire ouverte : une étape de l'en-tête, ou une vue détaillée du menu. */
 async function ecran(page, nom) {
+  // Le nom d'un lien se termine parfois par un nombre ou un état.
+  const lien = { name: new RegExp(`^${nom}( |$)`) };
+  const entete = page.getByRole("navigation", { name: /^(Étapes|Suivi) de l'affaire$/ });
+  await entete.first().waitFor();
+  if (await entete.getByRole("link", lien).count()) return entete.getByRole("link", lien).click();
+  // Sur téléphone, le menu s'ouvre d'abord.
   const menu = page.getByRole("button", { name: "Menu" });
   if (await menu.isVisible()) await menu.click();
-  // Le nom d'un lien se termine parfois par un nombre ou un état.
-  await page.getByRole("navigation", { name: "Affaire ouverte" })
-    .getByRole("link", { name: new RegExp(`^${nom}( |$)`) }).click();
+  const affaire = page.getByRole("navigation", { name: "Affaire ouverte" });
+  if (!(await affaire.getByRole("link", lien).count())) await affaire.getByText("Vues détaillées").click();
+  await affaire.getByRole("link", lien).click();
 }
 
 /** L'écran Preuves montre la fiche d'une seule preuve : la dernière déposée, ou celle choisie ici. */
 async function choisir(page, preuve) {
-  await page.getByRole("region", { name: "Preuves de l'affaire" }).getByRole("link", { name: preuve }).click();
+  await page.getByRole("navigation", { name: "Preuves de l'affaire" }).getByRole("link", { name: preuve }).click();
 }
 
 /** L'écran Preuves de l'affaire d'essai, depuis le menu si elle n'est pas déjà ouverte. */
@@ -299,7 +305,21 @@ try {
     const etat = fatou.getByRole("region", { name: "État des affaires" });
     await etat.getByRole("img", { name: /^Alertes :/ }).waitFor();
     await photo(fatou, "tableau-de-bord", false);
-    await etat.getByRole("link", { name: reference }).click();
+    await etat.getByRole("link", { name: reference }).first().click();
+
+    // Une affaire qui a des résultats s'ouvre sur Comprendre, l'alerte la plus grave déjà expliquée.
+    const vues = fatou.getByRole("navigation", { name: "Façons de lire les résultats" });
+    await vues.getByRole("link", { name: "À vérifier" }).waitFor();
+    await fatou.getByRole("region", { name: "Frise de l'affaire" }).getByRole("img").waitFor();
+    await fatou.getByText("Ce que ça veut dire").waitFor();
+    await photo(fatou, "comprendre", false);
+    await vues.getByRole("link", { name: "Par date" }).click();
+    await fatou.getByText("Constats dans l'ordre").waitFor();
+    await vues.getByRole("link", { name: "Par preuve" }).click();
+    await choisir(fatou, "journaux.zip");
+    await fatou.getByRole("region", { name: "Contenu de journaux.zip" }).getByText("Alertes").first().waitFor();
+    await photo(fatou, "comprendre-preuve", false);
+    etape("résultats lus depuis Comprendre");
     await ecran(fatou, "Chronologie");
     await fatou.getByLabel("Du").fill("11/09/2020 12:10");
     await fatou.getByLabel("au", { exact: true }).fill("11/09/2020 12:10");
@@ -322,7 +342,6 @@ try {
     await photo(fatou, "recherche", false);
     etape("question changée en recherche");
 
-    await ecran(fatou, "Synthèse");
     await fatou.getByRole("button", { name: "Exporter l'affaire" }).click();
     const attente = fatou.waitForEvent("download", { timeout: 180_000 });
     await motif(fatou, "Créer l'archive", "Remise au magistrat");
@@ -538,7 +557,7 @@ try {
       await fatou.getByRole("button", { name: "Ajouter au rapport" }).click();
       const phrase = fatou.getByRole("listitem").filter({ hasText: "PC01 a joint 203.0.113.77." });
       await phrase.getByText("Absent des constats cités : 203.0.113.77.").waitFor();
-      await phrase.getByRole("button", { name: "Voir les preuves (2)" }).click();
+      await phrase.getByRole("button", { name: "Source 2" }).click();
       await photo(fatou, "rapport", false);
       assert.equal(await fatou.getByRole("button", { name: "Valider le rapport" }).count(), 0);
       await ecran(awa, "Rapport");
@@ -624,11 +643,12 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
     await fatou.reload();
     await preuves(fatou);
     const suspect = fatou.getByRole("region", { name: "reglages.ps1" });
-    await suspect.getByRole("button", { name: "Créer une copie de travail" }).click();
-    await motif(fatou, "Créer la copie", "Script suspect");
-    await suspect.getByRole("button", { name: "Examiner le programme" }).click();
+    // Le chemin court : une seule demande pour la copie et l'analyse conseillée.
+    await suspect.getByRole("button", { name: "Copier et analyser" }).click();
+    assert(await fatou.getByRole("dialog").getByRole("checkbox", { name: /^Examiner le programme/ }).isChecked());
     await photo(fatou, "programme-demande", false);
-    await motif(fatou, "Lancer l'analyse", "Script suspect");
+    await motif(fatou, "Copier et lancer", "Script suspect");
+    await fatou.getByText("Copie de travail créée et vérifiée. Analyse demandée.").waitFor();
     await ecran(fatou, "Analyses");
     await fatou.getByRole("listitem").filter({ hasText: "reglages.ps1" })
       .getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });

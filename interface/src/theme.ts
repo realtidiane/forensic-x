@@ -4,7 +4,9 @@ type Theme = "nuit" | "jour";
 const CLE = "forensicx-theme";
 
 /** À lire avant le premier affichage : l'écran ne doit pas changer de couleur en s'ouvrant. */
-export const appliquerTheme = (theme = localStorage.getItem(CLE)): Theme =>
+let choisi: string | null = null;
+try { choisi = localStorage.getItem(CLE); } catch { /* sans mémoire, on part du sombre */ }
+export const appliquerTheme = (theme = choisi): Theme =>
   (document.documentElement.dataset.theme = theme === "jour" ? "jour" : "nuit") as Theme;
 
 export function useTheme(): [Theme, () => void] {
@@ -13,7 +15,8 @@ export function useTheme(): [Theme, () => void] {
     theme,
     () => {
       const suivant = theme === "nuit" ? "jour" : "nuit";
-      localStorage.setItem(CLE, suivant);
+      choisi = suivant;
+      try { localStorage.setItem(CLE, suivant); } catch { /* le choix vaut pour cette visite */ }
       setTheme(appliquerTheme(suivant));
     },
   ];

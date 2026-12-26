@@ -11,7 +11,7 @@ const TRANCHES = 160;
 const PAS = [1, 5, 15, 30, 60, 300, 900, 1800, 3600, 10_800, 21_600, 43_200, 86_400, 172_800, 604_800, 1_209_600];
 const deux = (n: number) => String(n).padStart(2, "0");
 
-function graduations(debut: number, fin: number, largeur: number): [number, string][] {
+export function graduations(debut: number, fin: number, largeur: number): [number, string][] {
   const places = Math.max(2, Math.floor(largeur / 110));
   const secondes = (fin - debut) / 1000;
   const pas = PAS.find((p) => secondes / p <= places);

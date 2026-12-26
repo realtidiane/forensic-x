@@ -7,7 +7,7 @@ import { formaterDate } from "./format";
 import { Citer } from "./Rapport";
 import { appeler, type ConstatDate, type Decision, type GenreLien, type Lien, type Preuve } from "./service";
 
-const genres: Record<GenreLien, { nom: string; regle: string }> = {
+export const genres: Record<GenreLien, { nom: string; regle: string }> = {
   adresse: { nom: "Adresse IP", regle: "La même adresse IP est dans plusieurs preuves." },
   domaine: { nom: "Domaine", regle: "Le même nom de domaine est dans plusieurs preuves." },
   programme: { nom: "Programme", regle: "Un fichier du même nom est dans plusieurs preuves." },
@@ -16,7 +16,7 @@ const genres: Record<GenreLien, { nom: string; regle: string }> = {
   machine: { nom: "Machine", regle: "Le même nom de machine est dans plusieurs preuves." },
 };
 
-const appuis: Record<string, string> = {
+export const appuis: Record<string, string> = {
   meme_connexion: "La même connexion, ports compris, est dans deux preuves",
   alerte: "Cité par une alerte critique ou élevée",
   internet: "Relié à une adresse d'Internet",
@@ -31,7 +31,7 @@ const appuis: Record<string, string> = {
   identifiee: "Nommé par la machine elle-même ou par ses échanges",
 };
 
-const contraires: Record<string, (jours: number) => string> = {
+export const contraires: Record<string, (jours: number) => string> = {
   sans_date: () => "Les dates ne permettent pas de comparer les preuves.",
   eloignees: (jours) =>
     `Les preuves sont éloignées dans le temps : au moins ${jours.toLocaleString("fr")} ${jours > 1 ? "jours" : "jour"}.`,

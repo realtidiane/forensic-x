@@ -1,6 +1,7 @@
+import { CircleAlert } from "lucide-react";
 import { useState } from "react";
 import { nommerOutil } from "./Analyses";
-import { EtatAnalyse } from "./composants";
+import { EtatAnalyse, Pastille } from "./composants";
 import { formaterAttente, formaterDate } from "./format";
 import type { Operations } from "./service";
 
@@ -64,7 +65,15 @@ export function FriseDesOperations(props: { vue: Operations; references: Map<str
     <div className="operations">
       {pistes.map((p) => (
         <div className="rangee" key={p.outil}>
-          <span>{nommerOutil(p.outil)}</span>
+          <span>
+            {vue.moteurs.find((m) => m.outil === p.outil)?.vie === "muet" ? (
+              <Pastille ton="incident" icone={CircleAlert}>{nommerOutil(p.outil)}, muet</Pastille>
+            ) : vue.moteurs.find((m) => m.outil === p.outil)?.vie === "occupe" ? (
+              <Pastille ton="vif">{nommerOutil(p.outil)}</Pastille>
+            ) : (
+              nommerOutil(p.outil)
+            )}
+          </span>
           <div className="piste" style={{ minHeight: p.rangs * RANG + 4 }}>
             {jours.map((j) => (
               <i key={j.getTime()} style={{ left: `${place(j.getTime())}%` }} />

@@ -53,6 +53,8 @@ export const nommerVersion = (code: string, version: unknown) =>
 export function useAnalyses(affaire: string) {
   const [analyses, setAnalyses] = useState<Analyse[]>([]);
   const [erreur, setErreur] = useState<string>();
+  /** La première lecture a répondu, même par une erreur. */
+  const [lues, setLues] = useState(false);
   const charger = useCallback(async () => {
     try {
       setAnalyses(await appeler<Analyse[]>("GET", `/analyses?affaire=${affaire}`));
@@ -60,6 +62,7 @@ export function useAnalyses(affaire: string) {
     } catch (e) {
       setErreur((e as Error).message);
     }
+    setLues(true);
   }, [affaire]);
   useEffect(() => void charger(), [charger]);
 
@@ -69,7 +72,7 @@ export function useAnalyses(affaire: string) {
     const minuterie = setInterval(() => void charger(), 3000);
     return () => clearInterval(minuterie);
   }, [actives, charger]);
-  return { analyses, erreur, charger };
+  return { analyses, erreur, lues, charger };
 }
 
 export type GenreJournaux = "windows" | "web" | "fichier";
