@@ -333,7 +333,7 @@ function FriseDeLAffaire({ affaire, analyses }: { affaire: Affaire; analyses: An
   if (!analyses.some((a) => a.constats))
     return <p className="aide sans-frise">La frise de l'affaire paraîtra ici dès qu'une analyse sera finie.</p>;
   return (
-    <a className="lien-frise" href={`#${affaire.id}/comprendre`} title="Lire la frise de l'affaire">
+    <a className="lien-frise" href={`#${affaire.id}/comprendre`} title="Ouvrir l'investigation">
       <Frise
         affaire={affaire.id}
         moments={enMoments(regles ?? [])}

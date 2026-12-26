@@ -71,11 +71,11 @@ export function tachesDeLAffaire(vue: {
     taches.push({
       titre: `Examiner ${compter(graves, "alerte grave", "alertes graves")}`,
       pourquoi: "Commencez par les critiques, et citez ce qui compte dans le rapport.",
-      bouton: "Lire les alertes", vers: "comprendre", icone: OctagonAlert,
+      bouton: "Examiner les alertes", vers: "comprendre", icone: OctagonAlert,
     });
   if (liens?.attente)
     taches.push({
-      titre: `Donner un avis sur ${compter(liens.attente, "lien proposé", "liens proposés")}`,
+      titre: `Examiner ${compter(liens.attente, "lien proposé", "liens proposés")}`,
       pourquoi: "Le même élément est dans plusieurs preuves.",
       bouton: "Examiner les liens", vers: "comprendre/liens", icone: Waypoints,
     });

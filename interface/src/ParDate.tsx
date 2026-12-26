@@ -72,7 +72,7 @@ export function ParDate(props: {
           <p className="vide">
             {debut === undefined
               ? "Rien à dater pour l'instant : les constats paraîtront ici quand une analyse sera finie."
-              : "Aucun constat dans ce moment. Élargissez la période sur la frise."}
+              : "Aucun constat dans cette période. Élargissez la période sur la frise."}
           </p>
         )}
         <ol className="deroule">

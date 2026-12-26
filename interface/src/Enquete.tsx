@@ -210,7 +210,7 @@ export function Enquete(props: {
           </nav>
           <button className="chercher" aria-expanded={question} onClick={() => setQuestion(!question)}>
             <Icone de={question ? X : Search} />
-            {question ? "Fermer la question" : "Poser une question sur l'affaire"}
+            {question ? "Fermer la recherche" : "Interroger l'affaire"}
           </button>
         </div>
         {question ? (
@@ -355,7 +355,7 @@ function AVerifier(props: {
         <div className="panneau vide">
           {periode ? (
             <>
-              <p>Rien à vérifier dans ce moment.</p>
+              <p>Rien à vérifier dans cette période.</p>
               <button className="discret" onClick={props.toutMontrer}>
                 Montrer toute la période
               </button>
@@ -388,7 +388,7 @@ function AVerifier(props: {
                 <Groupe
                   nom="Alertes graves"
                   n={alertes.length}
-                  aide={exactes ? "Dans le moment gardé." : periode ? "Règles proches de ce moment. Les nombres comptent toute l'affaire." : "Un outil a reconnu un signe d'attaque."}
+                  aide={exactes ? "Dans la période choisie." : periode ? "Règles proches de cette période. Les nombres comptent toute l'affaire." : "Un outil a reconnu un signe d'attaque."}
                 />
                 <ul>
                   {montrees.map((e) =>
@@ -416,7 +416,7 @@ function AVerifier(props: {
                 <Groupe
                   nom="Pistes"
                   n={deGenre("piste").length}
-                  aide="Des questions à vous poser, proposées par des règles fixes."
+                  aide="Des vérifications proposées par des règles fixes."
                 />
                 <ul>
                   {deGenre("piste").map((e) =>

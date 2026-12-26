@@ -307,19 +307,19 @@ try {
     await photo(fatou, "tableau-de-bord", false);
     await etat.getByRole("link", { name: reference }).first().click();
 
-    // Une affaire qui a des résultats s'ouvre sur Comprendre, l'alerte la plus grave déjà expliquée.
+    // Une affaire qui a des résultats s'ouvre sur Investigation, l'alerte la plus grave déjà expliquée.
     const vues = fatou.getByRole("navigation", { name: "Façons de lire les résultats" });
     await vues.getByRole("link", { name: "À vérifier" }).waitFor();
     await fatou.getByRole("region", { name: "Frise de l'affaire" }).getByRole("img").waitFor();
-    await fatou.getByText("Ce que ça veut dire").waitFor();
-    await photo(fatou, "comprendre", false);
+    await fatou.getByText("Signification").waitFor();
+    await photo(fatou, "investigation", false);
     await vues.getByRole("link", { name: "Par date" }).click();
     await fatou.getByText("Constats dans l'ordre").waitFor();
     await vues.getByRole("link", { name: "Par preuve" }).click();
     await choisir(fatou, "journaux.zip");
     await fatou.getByRole("region", { name: "Contenu de journaux.zip" }).getByText("Alertes").first().waitFor();
-    await photo(fatou, "comprendre-preuve", false);
-    etape("résultats lus depuis Comprendre");
+    await photo(fatou, "investigation-preuve", false);
+    etape("résultats lus depuis Investigation");
     await ecran(fatou, "Chronologie");
     await fatou.getByLabel("Du", { exact: true }).fill("11/09/2020 12:10");
     await fatou.getByLabel("au", { exact: true }).fill("11/09/2020 12:10");

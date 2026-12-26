@@ -1,6 +1,6 @@
 import {
   Archive, Bug, ChartGantt, Database, Download, FileText, FolderOpen, HardDrive, History, LayoutDashboard,
-  Lightbulb, ListChecks, type LucideIcon, MemoryStick,
+  ListChecks, type LucideIcon, MemoryStick, Microscope,
   Network, ScanSearch, ScrollText, Search, Users, Waypoints,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -34,7 +34,7 @@ interface Rubrique {
 }
 const etapes: Rubrique[] = [
   { code: "preuves", nom: "Preuves", icone: HardDrive },
-  { code: "comprendre", nom: "Comprendre", icone: Lightbulb },
+  { code: "comprendre", nom: "Investigation", icone: Microscope },
   { code: "rapport", nom: "Rapport", icone: FileText },
 ];
 const travail: Rubrique[] = [
@@ -334,7 +334,7 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
               {travail.map(rubrique)}
               <h2>Résultats par source</h2>
               {parSource.map(rubrique)}
-              <h2>Enquête</h2>
+              <h2>Recoupements</h2>
               {enquete.map(rubrique)}
             </details>
           </nav>,

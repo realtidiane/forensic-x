@@ -19,7 +19,7 @@
   <a href="#développement">Développement</a>
 </p>
 
-![Écran Comprendre : frise du temps, alertes expliquées en français et prochaine action](docs/captures/comprendre.webp)
+![Écran Investigation : frise du temps, alertes expliquées en français et prochaine action](docs/captures/investigation.webp)
 
 FORENSIC-X réunit des outils d'analyse reconnus (Volatility 3, Hayabusa, Plaso, Zeek, Suricata, The
 Sleuth Kit, capa, YARA-X et FLOSS) derrière une seule interface en français. Autour d'eux, trois
@@ -62,7 +62,7 @@ proposé pour le rapport suivent des règles fixes, que l'analyste relit.
 Ces captures montrent l'interface actuelle avec des journaux Windows d'entraînement publics et des
 disques d'essai. L'affaire et les personnes sont fictives.
 
-Une affaire se mène en trois étapes, toujours visibles en haut : **Preuves**, **Comprendre**,
+Une affaire se mène en trois étapes, toujours visibles en haut : **Preuves**, **Investigation**,
 **Rapport**. À côté, la plateforme dit la prochaine action. Les écrans plus techniques restent dans
 « Vues détaillées ».
 
@@ -73,9 +73,9 @@ analyses conseillées ; chaque acte est inscrit au journal. Le dessin est l'empr
 
 ![Une preuve : dépôt, copie vérifiée, analyses, et son scellé](docs/captures/preuves.webp)
 
-### 2. Comprendre : ce qui s'est passé, et quand
+### 2. Investigation : établir ce qui s'est passé, et quand
 
-Un cadre tracé sur la frise ne garde qu'un moment. Les alertes les plus courantes ont une explication
+Un cadre tracé sur la frise ne garde qu'une période. Les alertes les plus courantes ont une explication
 simple ; les autres gardent leur nom technique, et l'écran le dit.
 
 ![Les constats d'un mois, dans l'ordre, toutes preuves réunies](docs/captures/chronologie.webp)

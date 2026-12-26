@@ -34,13 +34,13 @@ function Explique({ regle }: { regle: string }) {
     <div className="explique">
       <h3>
         <Icone de={CircleHelp} />
-        Ce que ça veut dire
+        Signification
       </h3>
       {mot ? (
         <>
           <p>{mot.sens}</p>
           <p>
-            <strong>À faire maintenant.</strong> {mot.faire}
+            <strong>Vérification conseillée.</strong> {mot.faire}
           </p>
         </>
       ) : (

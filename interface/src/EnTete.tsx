@@ -4,7 +4,7 @@ import { compterGraves, Icone } from "./composants";
 import { type Activite, type Affaire, type Analyse } from "./service";
 import { compter, tachesDeLAffaire, useAvancement } from "./taches";
 
-const etapes = { preuves: "Preuves", comprendre: "Comprendre", rapport: "Rapport" };
+const etapes = { preuves: "Preuves", comprendre: "Investigation", rapport: "Rapport" };
 type Etape = keyof typeof etapes;
 
 /** Les trois étapes d'une affaire et sa prochaine action, en tête de chacun de ses écrans. */

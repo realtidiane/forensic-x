@@ -86,7 +86,7 @@ export function Frise(props: {
     return periode ? (
       <section className="frise" aria-label="Frise de l'affaire">
         <header>
-          <h2>Aucun constat daté dans ce moment</h2>
+          <h2>Aucun constat daté dans cette période</h2>
           {jeton}
         </header>
       </section>
@@ -148,7 +148,7 @@ export function Frise(props: {
     <section className={petite ? "frise petite" : "frise"} aria-label="Frise de l'affaire">
       {!petite && (
         <header>
-          <h2>Ce qui s'est passé, et quand</h2>
+          <h2>Chronologie des constats</h2>
           <ul className="reperes">
             <li>
               <i className="tous" />
@@ -162,7 +162,7 @@ export function Frise(props: {
               Pic le <strong>{ecrireInstant(new Date(instant(pic))).slice(0, 16)}</strong>
             </li>
           </ul>
-          {jeton ?? <small>{borner && "Glissez sur la frise pour ne garder qu'un moment"}</small>}
+          {jeton ?? <small>{borner && "Glissez sur la frise pour choisir une période"}</small>}
         </header>
       )}
       <div
@@ -287,7 +287,7 @@ function DatesExactes({ periode, borner }: { periode: Periode; borner: (p: Perio
         <label>
           au <input name="fin" className="date" defaultValue={ecrireInstant(new Date(periode[1]))} />
         </label>
-        <button className="discret">Garder ce moment</button>
+        <button className="discret">Appliquer la période</button>
         <span id={id} className={erreur ? "erreur" : "cache"} role={erreur && "alert"}>
           {erreur ?? "Dates en UTC : jj/mm/aaaa, puis l'heure si besoin."}
         </span>
