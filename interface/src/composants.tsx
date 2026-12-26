@@ -87,13 +87,32 @@ const SORTIE = 180;
 export function useFenetre(fermer: () => void, cle?: unknown) {
   const boite = useRef<HTMLDialogElement>(null);
   const sortie = useRef(0);
-  useEffect(() => {
+  const finir = useRef(fermer);
+  finir.current = fermer;
+  const annuler = () => {
     clearTimeout(sortie.current);
+    sortie.current = 0;
+  };
+  useEffect(() => {
+    annuler();
     if (!boite.current?.open) boite.current?.showModal();
-    return () => clearTimeout(sortie.current);
   }, [cle]);
+  // Changer d'écran pendant la sortie la termine : sinon la fenêtre se rouvrirait, vide, sur le nouvel écran.
+  useEffect(
+    () => () => {
+      if (!sortie.current) return;
+      annuler();
+      finir.current();
+    },
+    [],
+  );
   const onClose = () => {
-    if (!boite.current?.open) sortie.current = window.setTimeout(fermer, SORTIE);
+    if (boite.current?.open) return;
+    annuler();
+    sortie.current = window.setTimeout(() => {
+      sortie.current = 0;
+      finir.current();
+    }, SORTIE);
   };
   return { boite, onClose };
 }
