@@ -1,37 +1,256 @@
-# FORENSIC-X
+<p align="center">
+  <img src="interface/public/icone.svg" width="72" alt="">
+</p>
 
-Plateforme d'investigation numérique à usage interne. Code propriétaire.
+<h1 align="center">FORENSIC-X</h1>
 
-**Ce dépôt ne contient jamais de preuve, de clé, de mot de passe ni d'export d'affaire.**
+<p align="center">
+  Plateforme d'investigation numérique, de la réception d'une preuve au rapport.<br>
+  Elle fonctionne sur votre machine, sans envoyer de preuve à l'extérieur.
+</p>
 
-| Dossier | Contenu | État |
+<p align="center">
+  <a href="#ce-quelle-fait">Fonctions</a> ·
+  <a href="#visite-guidée">Visite guidée</a> ·
+  <a href="#installation">Installation</a> ·
+  <a href="#premiers-pas">Premiers pas</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#limites-connues">Limites</a> ·
+  <a href="#développement">Développement</a>
+</p>
+
+![Synthèse d'une affaire : compteurs, bande de temps, tâches restantes et derniers gestes](docs/captures/synthese.webp)
+
+FORENSIC-X réunit des outils d'analyse reconnus (Volatility 3, Hayabusa, Plaso, Zeek, Suricata, The
+Sleuth Kit, capa, YARA-X et FLOSS) derrière une seule interface en français. Autour d'eux, trois
+composants écrits pour elle :
+
+- un **registre des preuves**, qui chiffre les originaux et inscrit chaque geste dans un journal où une
+  modification se voit ;
+- un **moteur de liens**, qui rapproche des preuves différentes et explique pourquoi ;
+- un **rapport**, où chaque phrase cite les constats qui la prouvent.
+
+> [!IMPORTANT]
+> **Usage interne, code propriétaire.** La plateforme a été essayée sur des données de test et des cas
+> publics, pas sur une affaire réelle. Le registre et le coffre n'ont pas encore eu de relecture
+> extérieure : il en faut une avant tout usage en justice.
+
+> [!CAUTION]
+> Ce dépôt ne contient jamais de preuve, de clé, de mot de passe ni d'export d'affaire.
+
+## Ce qu'elle fait
+
+| Vous déposez | Outil | Vous obtenez |
 | --- | --- | --- |
-| `registre/` | Registre des preuves, coffre chiffré, journal chaîné, scellés, API | Phase 1, lots 1 et 2 |
-| `noyau/` | [Analyses, constats, liens et rapport](noyau/README.md) | Phases 2, 4 et 5 |
-| `administration/` | [Comptes, sessions et état du système](administration/README.md) | Après la phase 6 |
-| `interface/` | Interface web | Phase 1, lot 2 |
-| `deploiement/` | [Installation](deploiement/README.md), comptes et rôles, essai complet | Phase 1, lot 2 |
-| `moteurs/volatility/` | [Moteur mémoire](moteurs/volatility/README.md), indépendant du reste | Phase 2, lot 1 |
-| `moteurs/hayabusa/` | [Moteur des journaux Windows](moteurs/hayabusa/README.md), indépendant du reste | Phase 2, lot 3 |
-| `moteurs/plaso/` | [Moteur de chronologie](moteurs/plaso/README.md) | Phase 2, lot 4 |
-| `moteurs/zeek/` | [Moteur réseau](moteurs/zeek/README.md) | Phase 3, lot 1 |
-| `moteurs/suricata/` | [Moteur des alertes réseau](moteurs/suricata/README.md) | Phase 3, lot 2 |
-| `moteurs/programme/` | [Moteur des programmes suspects](moteurs/programme/README.md) | Phase 6 |
-| `moteurs/web/` | [Moteur des journaux de serveurs web](moteurs/web/README.md) | Après la phase 5 |
-| `moteurs/sleuthkit/` | [Moteur disque](moteurs/sleuthkit/README.md) | Phase 3, lot 3 |
-| `outils/` | Contrôle du dépôt avant envoi, vérifications sans GitHub, banc de mesure des IA locales | Phase 1, lot 1 |
-| `docs/plans/` | Plans de développement | |
+| Une capture de mémoire Windows | [Volatility 3](moteurs/volatility/README.md) | Processus, connexions, code injecté |
+| Une image de disque (brute ou E01) | [The Sleuth Kit](moteurs/sleuthkit/README.md) | Fichiers, effacés compris, registre de Windows, tâches planifiées, historique web, extraction d'un fichier |
+| Des journaux Windows (`.evtx`) | [Hayabusa](moteurs/hayabusa/README.md) | Alertes classées par gravité |
+| Des journaux Windows (`.evtx`) | [Plaso](moteurs/plaso/README.md) | Chaque événement daté, pour la chronologie |
+| Une capture réseau (`.pcap`, `.pcapng`) | [Zeek](moteurs/zeek/README.md) | Connexions, noms demandés, échanges web, certificats |
+| Une capture réseau (`.pcap`, `.pcapng`) | [Suricata](moteurs/suricata/README.md) | Alertes sur des attaques connues |
+| Des journaux Apache, nginx ou IIS | [Moteur web](moteurs/web/README.md), écrit pour la plateforme | Visiteurs, requêtes, indices d'attaque |
+| Un programme, un script ou un document suspect | [capa, YARA-X, FLOSS](moteurs/programme/README.md) | Capacités, règles reconnues, textes cachés, sans jamais le lancer |
 
-## Avant le premier envoi
+La page de chaque moteur dit aussi ce qu'il ne voit pas.
 
-    git config core.hooksPath .githooks
+**Pas d'intelligence artificielle dans cette version.** Plusieurs modèles ont été mesurés et écartés :
+trop lents ou trop souvent faux. La recherche en français et le texte proposé pour le rapport
+suivent des règles fixes, que l'analyste relit et corrige.
 
-Ce réglage lance `outils/controle_depot.py`, qui refuse les fichiers interdits.
+## Visite guidée
 
-## Vérifier
+Ces captures montrent l'interface actuelle avec les résultats de deux cas d'entraînement publics. Les
+personnes sont fictives. Les preuves déposées sont des fichiers de remplacement : leurs tailles et leurs
+empreintes ne sont pas celles des originaux publics.
 
-    outils/verification/verifier.sh               # tout, sans GitHub : plus d'une heure
-    outils/verification/verifier.sh changes       # ce que la branche peut casser, et l'installation complète
-    outils/verification/verifier.sh plaso noyau   # une partie
+### Voir ce qui s'est passé, et quand
+
+La chronologie réunit les constats datés de toutes les preuves. « Incident confirmé » ne garde que ceux
+des liens que l'analyste a confirmés : ici, 18 constats sur 76 220.
+
+![Chronologie limitée à l'incident confirmé, avec les alertes graves en rouge](docs/captures/chronologie.webp)
+
+### Relier les preuves entre elles
+
+Un lien n'a pas de note. Il montre ce qui l'appuie et ce qui le fragilise, puis l'analyste le confirme ou
+le rejette, avec un motif gardé au journal.
+
+![Liens entre une capture réseau et une mémoire : une adresse et un programme confirmés](docs/captures/liens.webp)
+
+### Chercher avec ses mots
+
+Une question en français remplit des filtres visibles, à relire avant de s'y fier.
+
+![Recherche : la question est traduite en type, texte et dates, avec cinq résultats](docs/captures/recherche.webp)
+
+### Garder la trace de chaque geste
+
+Dépôt, copie, analyse, avis, phrase du rapport : chaque entrée du journal porte l'empreinte de la
+précédente. En retirer ou en changer une se voit au contrôle.
+
+![Journal d'une affaire, du dépôt de la preuve aux phrases du rapport](docs/captures/journal.webp)
+
+<details>
+<summary><strong>Autres écrans</strong> : tableau de bord, alertes réseau, visiteurs d'un serveur web, rapport</summary>
+
+**Tableau de bord** : affaires, analyses des trois derniers jours et état des moteurs.
+
+![Tableau de bord](docs/captures/tableau-de-bord.webp)
+
+**Alertes réseau** : regroupées par règle, les plus graves d'abord.
+
+![Alertes de Suricata regroupées par règle](docs/captures/alertes.webp)
+
+**Visiteurs d'un serveur web** : ceux qui portent un indice d'attaque sont en tête.
+
+![Visiteurs d'un serveur web, avec les indices relevés](docs/captures/visiteurs-web.webp)
+
+**Rapport** : chaque phrase garde le chemin jusqu'à ses preuves. Un responsable le valide.
+
+![Rapport d'une affaire](docs/captures/rapport.webp)
+
+</details>
+
+## Installation
+
+Il faut Docker avec Compose, Python 3 et environ 6 Go libres pour les images, en plus de la place des
+preuves. Internet ne sert qu'à récupérer le code, à construire les images et à télécharger les tables de
+symboles de Windows.
+
+```bash
+git clone https://github.com/realtidiane/forensic-x.git
+cd forensic-x/deploiement
+./gerer.py preparer                       # clés, mots de passe, dossiers : une seule fois
+sudo docker compose up -d --build --wait
+./gerer.py creer-compte awa Awa Ndiaye awa@exemple.sn responsable
+```
+
+Ouvrez ensuite <https://localhost:8443>. Le navigateur signale un certificat inconnu : la passerelle l'a
+créé elle-même. À la première connexion, chacun choisit son mot de passe et enregistre un code à usage
+unique dans une application de son téléphone.
+
+> [!WARNING]
+> `deploiement/prive/` contient les clés et les mots de passe des services. Gardez-en une copie hors de
+> la machine : sans ce dossier, aucune preuve n'est lisible et aucune sauvegarde n'est utilisable.
+
+Pour analyser une mémoire, il faut aussi les
+[tables de symboles de Windows](deploiement/README.md#analyse-de-la-mémoire) (environ 800 Mo).
+
+### Où elle a été essayée
+
+| Système | Ce qui a été vérifié |
+| --- | --- |
+| Ubuntu 26.04 avec Docker Engine | Le système de référence : installation complète, tous les moteurs, sauvegarde, restauration et changement de serveur |
+| Windows avec Docker Desktop et l'Ubuntu de WSL 2 | Reprise des données d'Ubuntu, moteurs et parcours complet depuis l'interface. Le redémarrage du PC n'a pas été essayé |
+
+<details>
+<summary><strong>Précautions sous Windows</strong></summary>
+
+- Lancez les commandes dans le terminal Ubuntu de WSL, et gardez le code et les données dans le disque
+  d'Ubuntu (`~/…`), pas sous `/mnt/c`.
+- Limitez la taille du disque de WSL. La plateforme lit la place libre de ce disque virtuel, pas celle de
+  `C:` : elle peut donc accepter une preuve que `C:` n'a plus la place de recevoir.
+- Avec Docker Desktop, `sudo` devant `docker` est en général inutile.
+- L'analyse de la mémoire y est lente : environ 5 minutes pour une capture de 2 Go lors de l'essai.
+
+</details>
+
+## Premiers pas
+
+1. Le responsable **ouvre une affaire** et y donne accès à son équipe.
+2. Le gardien **dépose la preuve**. Elle est chiffrée, relue, et son empreinte SHA-256 est inscrite.
+3. L'analyste **crée une copie de travail** et lance l'analyse. L'original n'est jamais analysé.
+4. Il lit les résultats, **confirme ou rejette les liens**, puis cite des constats dans le rapport.
+5. Le responsable **valide le rapport**, une page qui s'ouvre sans réseau et s'imprime en PDF.
+
+| Rôle | Peut |
+| --- | --- |
+| Responsable | Ouvrir et clôturer une affaire, y donner accès, valider le rapport |
+| Gardien | Déposer et vérifier les preuves de ses affaires, contrôler le registre |
+| Analyste | Créer les copies de travail de ses affaires et les analyser |
+| Auditeur | Lire toutes les affaires et contrôler le registre |
+| Administrateur | Gérer les comptes et surveiller le système, sans accès aux affaires |
+
+La suite est dans le [guide d'installation et d'exploitation](deploiement/README.md) :
+[mise à jour](deploiement/README.md#mise-à-jour), [sauvegarde](deploiement/README.md#sauvegarde),
+[changement de serveur](deploiement/README.md#changer-de-serveur) et
+[passage aux vraies affaires](deploiement/README.md#passer-des-essais-aux-vraies-affaires).
+
+## Architecture
+
+```mermaid
+flowchart TB
+    N["Navigateur"] -->|"HTTPS, port 8443"| P["Passerelle et interface"]
+    P --> K["Keycloak<br/>comptes et second facteur"]
+    P --> R["Registre<br/>accès, journal, scellés"]
+    P --> Y["Noyau<br/>analyses, liens, rapport"]
+    P --> A["Administration<br/>comptes, état du système"]
+    A --> K
+    A --> R
+    A --> Y
+    Y -->|"droits et journal"| R
+    R --> C[("Coffre<br/>originaux chiffrés")]
+    R -->|"déchiffre une copie"| T[("Copies de travail")]
+    Y <-->|"demandes et résultats, par dossiers"| M["Moteurs d'analyse<br/>aucun réseau"]
+    T -->|"lecture seule"| M
+```
+
+- **Originaux chiffrés** en AES-256-GCM. Aucune adresse de l'API ne rend le contenu d'une preuve.
+- **Journal chaîné et scellé.** La tête du journal est signée. Gardez ces scellés sur un support
+  externe : un retour en arrière de la base se voit alors au démarrage.
+- **Moteurs sans réseau.** Chacun a son conteneur, sans connexion, même interne. Une preuve piégée qui en
+  prendrait le contrôle ne trouverait ni base, ni coffre. Leurs résultats sont lus comme hostiles.
+- **Accès jugés à un seul endroit**, le registre. Mot de passe et code à usage unique sont exigés.
+- **Fermée par défaut.** La plateforme n'écoute que sur la machine où elle est installée.
+
+Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md).
+
+## Limites connues
+
+- **Un résultat est un indice.** Une alerte ou un lien peut être faux, et une absence de résultat ne
+  prouve rien. Les règles de liens ont été réglées sur un seul cas public d'attaque.
+- **Mémoire** : Windows seulement. Une capture brute coupée ne se détecte pas.
+- **Disque** : les volumes BitLocker, LUKS, LVM et APFS, et les disques virtuels VMDK et VHD, ne sont pas
+  lus.
+- **Téléphones et cloud** : aucun moteur ne les prend en charge.
+- **Une seule analyse à la fois**, pour ménager la mémoire de la machine.
+- **Journal définitif** : une affaire d'essai ne s'efface pas. Il faut repartir d'une plateforme vide
+  avant de vraies affaires.
+
+## Développement
+
+| Dossier | Contenu |
+| --- | --- |
+| [`registre/`](registre/README.md) | Preuves, coffre chiffré, journal chaîné, scellés, API |
+| [`noyau/`](noyau/README.md) | Analyses, constats, liens, recherche et rapport |
+| [`administration/`](administration/README.md) | Comptes, sessions et état du système |
+| `interface/` | Interface web, en React et TypeScript |
+| `moteurs/` | Un dossier par moteur, tous au [même format d'échange](docs/format-analyses.md) |
+| [`deploiement/`](deploiement/README.md) | Installation, sauvegarde et essai complet |
+| `outils/` | Contrôle du dépôt, vérifications sans GitHub, bancs de mesure des IA |
+| [`docs/`](docs/decisions.md) | Décisions, plans de chaque phase et mesures |
+
+Avant le premier envoi, activez le contrôle qui refuse preuves, clés et gros fichiers :
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Pour vérifier un changement, avec Docker et 30 Go libres, sans toucher à une plateforme déjà installée :
+
+```bash
+outils/verification/verifier.sh changes       # ce que la branche peut casser, et l'installation complète
+outils/verification/verifier.sh plaso noyau   # une partie
+outils/verification/verifier.sh               # tout : plus d'une heure
+```
 
 Sur GitHub, les essais courts suivent chaque envoi. Les longs attendent l'étiquette `avant-fusion`.
+
+## Licences et crédits
+
+FORENSIC-X est un code propriétaire à usage interne. Les outils qu'elle lance gardent leur propre
+licence. **Avant de la fournir à un tiers**, faites relire en particulier Volatility 3 (VSL 1.0),
+Hayabusa (RPL 1.5) et les règles YARA, dont certaines n'ont pas de licence déclarée. L'adaptateur de
+Volatility 3 est aussi copié à part, dans le dépôt privé `forensic-x-volatility`.
+
+Cas publics visibles dans les captures : « Case 001 » de DFIR Madness et « Web Server Case » d'Ali Hadi.
