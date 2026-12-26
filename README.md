@@ -204,7 +204,7 @@ flowchart TB
   externe : un retour en arrière de la base se voit alors au démarrage.
 - **Moteurs sans réseau.** Chacun a son conteneur, sans connexion, même interne. Une preuve piégée qui en
   prendrait le contrôle ne trouverait ni base, ni coffre. Leurs résultats sont lus comme hostiles.
-- **Accès jugés à un seul endroit**, le registre. Mot de passe et code à usage unique sont exigés.
+- **Accès jugés à un seul endroit**, le registre. Mot de passe et code à usage unique sont exigés ; le code ne l'est plus pendant 30 jours sur un appareil de confiance, sauf pour l'administrateur.
 - **Fermée par défaut.** La plateforme n'écoute que sur la machine où elle est installée.
 
 Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md).

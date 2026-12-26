@@ -261,6 +261,15 @@ def fermer_sessions(sujet: Sujet, corps: AvecMotif, ctx: Ctx, a: Admin) -> dict:
     )  # fmt: skip
 
 
+@api.post("/comptes/{sujet}/retrait-appareils")
+def retirer_appareils(sujet: Sujet, corps: AvecMotif, ctx: Ctx, a: Admin) -> dict:
+    fiche = _cible(ctx, a, sujet)
+    return _agir(
+        ctx, a, "appareils_retires", corps.motif, fiche["identifiant"], sujet,
+        lambda: ctx.comptes.oublier_appareils(sujet),
+    )  # fmt: skip
+
+
 @api.get("/sessions")
 def sessions(ctx: Ctx, _: Admin) -> list[dict]:
     return ctx.comptes.sessions()

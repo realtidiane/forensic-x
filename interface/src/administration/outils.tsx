@@ -66,7 +66,8 @@ export type Action =
   | "reactivation"
   | "reinitialisation"
   | "deverrouillage"
-  | "fermeture-sessions";
+  | "fermeture-sessions"
+  | "retrait-appareils";
 
 const textes: Record<Action, (nom: string) => Omit<DemandeMotif, "suite"> & { fait: string }> = {
   desactivation: (nom) => ({
@@ -100,6 +101,13 @@ const textes: Record<Action, (nom: string) => Omit<DemandeMotif, "suite"> & { fa
     consequence: "La personne est déconnectée partout en cinq minutes au plus, et peut se reconnecter.",
     bouton: "Fermer les sessions",
     fait: `Les sessions de ${nom} sont fermées.`,
+  }),
+  "retrait-appareils": (nom) => ({
+    question: `Retirer les appareils de confiance de ${nom} ?`,
+    consequence:
+      "Pour un ordinateur perdu ou prêté. La personne est déconnectée, et le code de son téléphone sera demandé partout à la prochaine connexion.",
+    bouton: "Retirer les appareils",
+    fait: `${nom} n'a plus d'appareil de confiance.`,
   }),
 };
 

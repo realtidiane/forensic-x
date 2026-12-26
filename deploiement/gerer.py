@@ -223,6 +223,45 @@ def relier_administration(_: argparse.Namespace | None = None) -> None:
              "--cclientid", "realm-management", *droits)  # fmt: skip
 
 
+def regler_connexion(_: argparse.Namespace) -> None:
+    """Met la connexion d'une plateforme déjà installée au réglage de comptes/royaume.json."""
+    voulu = json.loads((ICI / "comptes" / "royaume.json").read_text())
+    parcours = {p["alias"]: p for p in voulu["authenticationFlows"]}
+    principal = voulu["browserFlow"]
+
+    def remplir(alias: str) -> None:
+        for etape in parcours[alias]["authenticationExecutions"]:
+            chemin = f"authentication/flows/{alias}/executions"
+            if etape.get("authenticatorFlow"):
+                sous = parcours[etape["flowAlias"]]
+                keycloak("create", f"{chemin}/flow", "-f", "-", corps={
+                    "alias": sous["alias"], "description": sous["description"],
+                    "provider": sous["providerId"], "type": sous["providerId"],
+                })  # fmt: skip
+            else:
+                keycloak("create", f"{chemin}/execution", "-f", "-",
+                         corps={"provider": etape["authenticator"]})  # fmt: skip
+            creee = [e for e in json.loads(keycloak("get", chemin)) if e["level"] == 0][-1]
+            creee["requirement"] = etape["requirement"]
+            keycloak("update", chemin, "-n", "-f", "-", corps=creee)
+            if etape.get("authenticatorFlow"):
+                remplir(etape["flowAlias"])
+
+    if json.loads(keycloak("get", "realms/forensicx"))["browserFlow"] != principal:
+        # Un essai interrompu a pu laisser un parcours incomplet, que personne n'utilise encore.
+        for existant in json.loads(keycloak("get", "authentication/flows")):
+            if existant["alias"] == principal:
+                keycloak("delete", f"authentication/flows/{existant['id']}")
+        keycloak("create", "authentication/flows", "-f", "-", corps={
+            k: parcours[principal][k]
+            for k in ("alias", "description", "providerId", "topLevel", "builtIn")
+        })  # fmt: skip
+        remplir(principal)
+        # En dernier : jusqu'ici, tout le monde se connecte encore par l'ancien parcours.
+        keycloak("update", "realms/forensicx", "-n", "-f", "-", corps={"browserFlow": principal})
+    print("Connexion réglée : chacun peut faire confiance à son appareil en tapant son code.")
+
+
 def creer_compte(a: argparse.Namespace) -> None:
     if ADMINISTRATEUR in a.roles:
         if len(set(a.roles)) > 1:
@@ -258,7 +297,7 @@ def reinitialiser_compte(a: argparse.Namespace) -> None:
     mot_de_passe = provisoire()
     keycloak("update", f"users/{identifiant}/reset-password", "-n", "-f", "-", corps=mot_de_passe)
     for c in json.loads(keycloak("get", f"users/{identifiant}/credentials")):
-        if c["type"] == "otp":
+        if c["type"] != "password":
             keycloak("delete", f"users/{identifiant}/credentials/{c['id']}")
     keycloak("create", f"users/{identifiant}/logout", "-f", "-", corps={"id": identifiant})
     print(f"{a.identifiant} : mot de passe provisoire {mot_de_passe['value']}")
@@ -289,6 +328,9 @@ def main() -> None:
     s.add_parser(
         "relier-administration", help="rendre au service d'administration son accès aux comptes"
     ).set_defaults(action=relier_administration)
+    s.add_parser(
+        "regler-connexion", help="après une mise à jour : appliquer le réglage de la connexion"
+    ).set_defaults(action=regler_connexion)
     s.add_parser("lister-comptes").set_defaults(action=lister_comptes)
     for nom, action, aide in (
         ("desactiver-compte", desactiver_compte, "fermer l'accès, sans effacer l'historique"),

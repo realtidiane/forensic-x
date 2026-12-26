@@ -38,9 +38,17 @@ export interface Connexion {
   adresse: string | null;
   date_utc: string;
 }
+/** Un navigateur où le code à usage unique n'est plus demandé. */
+export interface Appareil {
+  id: string;
+  nom: string;
+  ajoute_le: string;
+  expire_le: string;
+}
 export interface CompteDetail extends Compte {
   code_enregistre: boolean;
   mot_de_passe_change_le: string | null;
+  appareils: Appareil[];
   bloque: boolean;
   echecs: number;
   sessions: Session[];

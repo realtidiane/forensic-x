@@ -1,8 +1,10 @@
 """Client de l'API d'administration de Keycloak, avec un compte de service aux droits limités."""
 
+import json
 import logging
 import threading
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from urllib.parse import quote
 
@@ -13,6 +15,8 @@ from .plateforme import Refus
 CLIENT = "forensicx-administration"
 INTERFACE = "forensicx-interface"
 ROLES = ("administrateur", "analyste", "auditeur", "gardien", "responsable")
+# Écrit par deploiement/comptes/appareil, quand une personne fait confiance à son navigateur.
+APPAREIL = "forensicx-appareil"
 EVENEMENTS_MAX = 1000
 COMPTES_MAX = 1000
 journal_technique = logging.getLogger("forensicx.administration")
@@ -111,6 +115,7 @@ class Comptes:
             "mot_de_passe_change_le": next(
                 (_date(c.get("createdDate")) for c in moyens if c["type"] == "password"), None
             ),
+            "appareils": _appareils(moyens),
             "bloque": bool(blocage.get("disabled")),
             "echecs": blocage.get("numFailures", 0),
             "sessions": [_session(s) for s in self._lire(f"/users/{sujet}/sessions")],
@@ -180,14 +185,37 @@ class Comptes:
         # Fermer d'abord : l'ancien accès ne doit pas survivre à une panne au milieu.
         self.fermer_sessions(sujet)
         self._appeler("PUT", f"/users/{sujet}/reset-password", json=_provisoire(mot_de_passe))
-        for c in self._lire(f"/users/{sujet}/credentials"):
-            if c["type"] == "otp":
-                self._appeler("DELETE", f"/users/{sujet}/credentials/{c['id']}")
+        self._retirer_moyens(sujet, lambda c: c["type"] != "password")
         self.debloquer(sujet)
+
+    def oublier_appareils(self, sujet: str) -> None:
+        # Retirer d'abord : une session fermée avant pourrait se rouvrir sans code.
+        self._retirer_moyens(sujet, lambda c: c["type"] == APPAREIL)
+        self.fermer_sessions(sujet)
+
+    def _retirer_moyens(self, sujet: str, concerne: Callable[[dict], bool]) -> None:
+        for c in self._lire(f"/users/{sujet}/credentials"):
+            if concerne(c):
+                self._appeler("DELETE", f"/users/{sujet}/credentials/{c['id']}")
 
 
 def _provisoire(mot_de_passe: str) -> dict:
     return {"type": "password", "value": mot_de_passe, "temporary": True}
+
+
+def _appareils(moyens: list[dict]) -> list[dict]:
+    """Ceux qui dispensent encore du code : un changement de mot de passe ou de code les annule."""
+    acces = max((c["createdDate"] for c in moyens if c["type"] in ("password", "otp")), default=0)
+    suite = []
+    for c in moyens:
+        if c["type"] == APPAREIL and c["createdDate"] >= acces:
+            confiance = json.loads(c["credentialData"])
+            if confiance["expire"] > time.time() * 1000:
+                suite.append({
+                    "id": c["id"], "nom": confiance["nom"], "ajoute_le": _date(c["createdDate"]),
+                    "expire_le": _date(confiance["expire"]),
+                })  # fmt: skip
+    return suite
 
 
 def _session(s: dict) -> dict:

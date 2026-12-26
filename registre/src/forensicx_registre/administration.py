@@ -13,7 +13,7 @@ from . import journal
 
 Action = Literal[
     "compte_cree", "compte_modifie", "compte_desactive", "compte_reactive", "compte_reinitialise",
-    "compte_deverrouille", "sessions_fermees", "administration_echouee",
+    "compte_deverrouille", "sessions_fermees", "appareils_retires", "administration_echouee",
 ]  # fmt: skip
 ACTIONS = list(get_args(Action))
 PAR_PAGE = 100
