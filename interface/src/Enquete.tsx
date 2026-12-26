@@ -314,6 +314,10 @@ function AVerifier(props: {
   const deGenre = <G extends Element["genre"]>(genre: G) =>
     elements.filter((e): e is Extract<Element, { genre: G }> => e.genre === genre);
   const alertes = deGenre("alerte");
+  const fois = (e: (typeof alertes)[number]) => exactes?.get(e.cle)?.nombre ?? e.regle.nombre;
+  const enTout = alertes.reduce((somme, e) => somme + fois(e), 0);
+  /** La période a trop d'alertes pour les compter : ne pas annoncer un total faux. */
+  const approchees = !!periode && !exactes;
   // Celle qu'on lit reste dans la liste, même choisie sur la frise.
   const montrees = tout ? alertes : alertes.filter((e, i) => i < RANGS_VUS || e === courant);
   /** Les flèches passent d'une ligne à l'autre, comme dans une boîte de courrier. */
@@ -387,8 +391,8 @@ function AVerifier(props: {
               <>
                 <Groupe
                   nom="Alertes graves"
-                  n={alertes.length}
-                  aide={exactes ? "Dans la période choisie." : periode ? "Règles proches de cette période. Les nombres comptent toute l'affaire." : "Un outil a reconnu un signe d'attaque."}
+                  n={`${approchees ? "" : `${enTout.toLocaleString("fr")}, réunies en `}${compter(alertes.length, "type")}`}
+                  aide={approchees ? "Types proches de cette période. Les nombres comptent toute l'affaire." : exactes ? "Dans la période choisie." : "Un outil a reconnu un signe d'attaque."}
                 />
                 <ul>
                   {montrees.map((e) =>
@@ -398,7 +402,7 @@ function AVerifier(props: {
                       nommerRegle(e.regle.regle),
                       <span className="mono">{lexique[e.regle.regle] ? e.regle.regle : e.regle.preuve.nom}</span>,
                       <>
-                        <b>{(exactes?.get(e.cle)?.nombre ?? e.regle.nombre).toLocaleString("fr")}</b>
+                        <b>{fois(e).toLocaleString("fr")}</b>
                         <time>{instant(exactes?.get(e.cle)?.premiere ?? e.regle.premiere).slice(0, 10)}</time>
                       </>,
                     ),
@@ -406,7 +410,7 @@ function AVerifier(props: {
                 </ul>
                 {montrees.length < alertes.length && (
                   <button className="nu suite-liste" onClick={() => setTout(true)}>
-                    Afficher les {alertes.length - montrees.length} autres
+                    Afficher les {compter(alertes.length - montrees.length, "autre type", "autres types")}
                   </button>
                 )}
               </>
@@ -469,7 +473,7 @@ function AVerifier(props: {
   );
 }
 
-function Groupe({ nom, aide, n }: { nom: string; aide: string; n: number }) {
+function Groupe({ nom, aide, n }: { nom: string; aide: string; n: number | string }) {
   return (
     <h2 className="groupe">
       {nom} <b>{n.toLocaleString("fr")}</b>

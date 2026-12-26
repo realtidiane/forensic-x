@@ -100,7 +100,7 @@ async function connecter(nom) {
 }
 
 async function photo(page, nom, entiere = true) {
-  if (IMAGES) await page.screenshot({ path: `${IMAGES}/${nom}.png`, fullPage: entiere });
+  if (IMAGES) await page.screenshot({ path: `${IMAGES}/${nom}.png`, fullPage: entiere, animations: "disabled" });
 }
 
 async function motif(page, bouton, texte) {
@@ -312,6 +312,7 @@ try {
     await vues.getByRole("link", { name: "À vérifier" }).waitFor();
     await fatou.getByRole("region", { name: "Frise de l'affaire" }).getByRole("img").waitFor();
     await fatou.getByText("Signification").waitFor();
+    await fatou.getByText(/^[\d\s]+, réunies en \d+ types$/).waitFor();
     await photo(fatou, "investigation", false);
     await vues.getByRole("link", { name: "Par date" }).click();
     await fatou.getByText("Constats dans l'ordre").waitFor();
