@@ -1,9 +1,9 @@
-import { createContext, type ReactNode, useContext, useEffect, useId, useState } from "react";
+import { Check, Quote } from "lucide-react";
+import { createContext, type ReactNode, useContext, useId, useState } from "react";
 import { instant, nommerOutil } from "./Analyses";
 import { decrire } from "./Chronologie";
-import { Attente, Empreinte, Erreur, Titre, valeurs } from "./composants";
-import { formaterDate } from "./format";
-import { appeler, type ConstatDate, type Nature, type Phrase, type Preuve, type RapportValide } from "./service";
+import { Erreur, Icone, valeurs } from "./composants";
+import { appeler, type ConstatDate, type Nature } from "./service";
 
 /** Le serveur refuse au-delà. */
 const CITATIONS_MAX = 20;
@@ -19,15 +19,15 @@ export const Citations = createContext<Choix | undefined>(undefined);
 const meme = (a: ConstatDate, b: ConstatDate) => a.analyse_id === b.analyse_id && a.numero === b.numero;
 
 /** Absent pour qui ne peut pas écrire dans le rapport. */
-export function Citer({ constat }: { constat: ConstatDate }) {
+export function Citer({ constat, grand }: { constat: ConstatDate; /** Le geste principal du détail. */ grand?: boolean }) {
   const choix = useContext(Citations);
   if (!choix) return null;
   const choisi = choix.constats.some((c) => meme(c, constat));
   return (
     <button
-      className="citer"
+      className={!grand ? "citer" : choisi ? "discret" : undefined}
       aria-pressed={choisi}
-      aria-label={`Citer le constat ${constat.numero}`}
+      aria-label={grand ? undefined : `Citer le constat ${constat.numero}`}
       disabled={!choisi && choix.constats.length >= CITATIONS_MAX}
       onClick={() =>
         choix.changer(
@@ -35,107 +35,19 @@ export function Citer({ constat }: { constat: ConstatDate }) {
         )
       }
     >
+      {grand && <Icone de={choisi ? Check : Quote} />}
       {choisi ? "Cité" : "Citer"}
+      {grand && " dans le rapport"}
     </button>
   );
 }
 
-const natures: Record<Nature, { titre: string; choix: string }> = {
+export const natures: Record<Nature, { titre: string; choix: string }> = {
   fait: { titre: "Faits constatés", choix: "Un fait que les constats montrent" },
   interpretation: { titre: "Interprétation de l'analyste", choix: "Une interprétation" },
 };
 
-interface Reponse {
-  phrases: Phrase[];
-  valides: RapportValide[];
-}
-
-/** Le journal change `version` à chaque phrase. */
-export function Rapport(props: {
-  affaire: string;
-  preuves: Preuve[];
-  version: unknown;
-  /** Rend vrai si la phrase est inscrite. */
-  ajouter?: (texte: string, nature: Nature) => Promise<boolean>;
-  retirer?: (phrase: Phrase) => void;
-  valider?: () => void;
-  lireBrouillon: () => void;
-  lireValide: (rapport: RapportValide) => void;
-}) {
-  const { affaire, version } = props;
-  const [vue, setVue] = useState<Reponse>();
-  const [erreur, setErreur] = useState<string>();
-  const noms = new Map(props.preuves.map((p) => [p.id, p.nom]));
-  useEffect(() => {
-    let actuel = true;
-    appeler<Reponse>("GET", `/rapport?affaire=${affaire}`).then(
-      (r) => actuel && (setVue(r), setErreur(undefined)),
-      (e: Error) => actuel && setErreur(e.message),
-    );
-    return () => {
-      actuel = false;
-    };
-  }, [affaire, version]);
-
-  return (
-    <section aria-label="Rapport de l'affaire">
-      <Titre nom="Rapport">
-        Chaque phrase cite les constats qui la prouvent. Le rapport y ajoute les liens confirmés, les
-        limites, et le chemin de chaque constat jusqu'à la preuve originale.
-      </Titre>
-      <Erreur message={erreur} />
-      {!vue && !erreur && <Attente />}
-      {props.ajouter && <NouvellePhrase affaire={affaire} ajouter={props.ajouter} noms={noms} />}
-      {vue && vue.phrases.length === 0 && (
-        <p className="vide">Le rapport ne contient encore aucune phrase.</p>
-      )}
-      {vue &&
-        (Object.keys(natures) as Nature[]).map((nature) => {
-          const phrases = vue.phrases.filter((p) => p.nature === nature);
-          return (
-            phrases.length > 0 && (
-              <section key={nature} aria-label={natures[nature].titre}>
-                <h2 className="sous-titre">{natures[nature].titre}</h2>
-                <ol className="phrases">
-                  {phrases.map((p) => (
-                    <FichePhrase key={p.id} phrase={p} noms={noms} retirer={props.retirer} />
-                  ))}
-                </ol>
-              </section>
-            )
-          );
-        })}
-      {vue && vue.phrases.length > 0 && (
-        <div className="boutons">
-          {props.valider && <button onClick={props.valider}>Valider le rapport</button>}
-          <button className="discret" onClick={props.lireBrouillon}>
-            Télécharger le brouillon
-          </button>
-        </div>
-      )}
-      {vue && vue.valides.length > 0 && (
-        <section aria-label="Rapports validés">
-          <h2 className="sous-titre">Rapports validés</h2>
-          <ul className="valides">
-            {vue.valides.map((r) => (
-              <li key={r.id}>
-                <div>
-                  <strong>Rapport n° {r.numero}</strong>, le {formaterDate(r.valide_le)}
-                  <Empreinte sha256={r.sha256} />
-                </div>
-                <button className="discret" onClick={() => props.lireValide(r)}>
-                  Télécharger le rapport n° {r.numero}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </section>
-  );
-}
-
-function NouvellePhrase(props: {
+export function NouvellePhrase(props: {
   affaire: string;
   ajouter: (texte: string, nature: Nature) => Promise<boolean>;
   noms: Map<string, string>;
@@ -223,45 +135,6 @@ function NouvellePhrase(props: {
         </button>
       </div>
     </form>
-  );
-}
-
-function FichePhrase(props: {
-  phrase: Phrase;
-  noms: Map<string, string>;
-  retirer?: (phrase: Phrase) => void;
-}) {
-  const { phrase: p, retirer } = props;
-  const [ouvert, setOuvert] = useState(false);
-  return (
-    <li>
-      <p className="phrase">{p.texte}</p>
-      <small>
-        {p.acteur.split(" (")[0]}, le {formaterDate(p.date_utc)}
-      </small>
-      {p.change && (
-        <span className="signal">
-          Un constat cité a disparu ou changé. Retirez cette phrase pour pouvoir valider.
-        </span>
-      )}
-      {p.absentes.length > 0 && (
-        <span className="signal">
-          Absent des constats cités : {p.absentes.join(", ")}. Vérifiez, ou citez le constat qui le
-          montre.
-        </span>
-      )}
-      {ouvert && <Cites constats={p.constats} noms={props.noms} />}
-      <div className="boutons">
-        <button className="discret" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>
-          {ouvert ? "Masquer les preuves" : `Voir les preuves (${p.constats.length})`}
-        </button>
-        {retirer && (
-          <button className="discret" onClick={() => retirer(p)}>
-            Retirer du rapport
-          </button>
-        )}
-      </div>
-    </li>
   );
 }
 

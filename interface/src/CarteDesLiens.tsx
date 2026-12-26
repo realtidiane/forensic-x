@@ -1,12 +1,12 @@
 import { useState } from "react";
 import type { GenreLien, Lien } from "./service";
 
-const HAUTEUR = 48;
-const LARGEUR = 1100;
-const BOITE = 330;
+const HAUTEUR = 64;
+const LARGEUR = 760;
+const BOITE = 250;
 /** Au-delà, les traits se confondent : la liste prend le relais. */
 const MAXIMUM = 14;
-const couper = (t: string, n = 36) => (t.length > n ? `${t.slice(0, n - 13)}…${t.slice(-12)}` : t);
+const couper = (t: string, n = 28) => (t.length > n ? `${t.slice(0, n - 13)}…${t.slice(-12)}` : t);
 
 /** Les preuves à gauche, ce qu'elles ont en commun à droite. Survoler isole un lien ou une preuve. */
 export function CarteDesLiens(props: {
@@ -14,6 +14,7 @@ export function CarteDesLiens(props: {
   noms: Map<string, string>;
   genre: (genre: GenreLien) => string;
   ouvrir: (lien: Lien) => void;
+  choisi?: string;
 }) {
   const [vise, setVise] = useState<string>();
   const liens = props.liens.slice(0, MAXIMUM);
@@ -25,7 +26,7 @@ export function CarteDesLiens(props: {
     !vise || vise === cle(l) || (preuve ? vise === preuve : l.sources.some((s) => s.preuve_id === vise));
   const viser = (c?: string) => () => setVise(c);
   return (
-    <figure className="panneau" style={{ margin: "1rem 0", padding: "1rem" }}>
+    <figure className="carte-liens">
       <div className="toile">
         <svg
           viewBox={`0 0 ${LARGEUR} ${rangs * HAUTEUR}`}
@@ -40,7 +41,7 @@ export function CarteDesLiens(props: {
               return (
                 <path
                   key={`${cle(l)} ${p}`}
-                  className={`${l.avis?.decision ?? ""} ${touche(l, p) ? "" : "estompe"}`}
+                  className={`${l.avis?.decision ?? ""} ${props.choisi === l.valeur ? "choisi" : ""} ${touche(l, p) ? "" : "estompe"}`}
                   d={`M${BOITE} ${y1}C${milieu} ${y1} ${milieu} ${y2} ${LARGEUR - BOITE} ${y2}`}
                 />
               );
@@ -65,11 +66,11 @@ export function CarteDesLiens(props: {
           {liens.map((l, i) => (
             <g
               key={cle(l)}
-              className={`noeud ${touche(l) ? "" : "estompe"}`}
+              className={`noeud ${touche(l) ? "" : "estompe"} ${props.choisi === l.valeur ? "choisi" : ""} ${l.avis?.decision ?? "ouvert"}`}
               transform={`translate(${LARGEUR - BOITE} ${place(i, liens.length) - 19})`}
               role="button"
               tabIndex={0}
-              aria-label={`Aller au lien ${l.valeur}`}
+              aria-label={`${l.valeur} ${props.genre(l.genre)}${l.avis ? (l.avis.decision === "confirme" ? ", confirmé" : ", rejeté") : ""}`}
               onPointerEnter={viser(cle(l))}
               onPointerLeave={viser()}
               onFocus={viser(cle(l))}
@@ -81,11 +82,12 @@ export function CarteDesLiens(props: {
                 props.ouvrir(l);
               }}
             >
-              <title>{l.valeur}</title>
+              {couper(l.valeur) !== l.valeur && <title>{l.valeur}</title>}
               <rect width={BOITE} height={38} rx={5} />
               <text x={12} y={16}>
                 {couper(l.valeur)}
               </text>
+              {" "}
               <text className="genre" x={12} y={31}>
                 {props.genre(l.genre)}
                 {l.avis && (l.avis.decision === "confirme" ? ", confirmé" : ", rejeté")}

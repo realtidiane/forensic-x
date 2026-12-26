@@ -1,10 +1,9 @@
-import { CircleAlert, ShieldCheck, Upload } from "lucide-react";
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { nommerOutil, sources } from "./Analyses";
-import {
-  Champ, type DemandeMotif, Empreinte, Erreur, EtatAnalyse, Icone, Pastille, Titre, valeurs,
-} from "./composants";
+import { Check, CircleAlert, ShieldCheck, Upload } from "lucide-react";
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { dernieres, nommerOutil } from "./Analyses";
+import { Champ, type DemandeMotif, Erreur, EtatAnalyse, Icone, Pastille, valeurs } from "./composants";
 import { formaterAvance, formaterDate, formaterJour, formaterTaille, nommerAction } from "./format";
+import { Etiquette, Trace, Vignette } from "./Sceau";
 import {
   type Affaire, type Analyse, appeler, type Copie, type Entree, envoyer, type Preuve,
 } from "./service";
@@ -67,7 +66,116 @@ const analysesPossibles = {
 type Outil = keyof typeof analysesPossibles;
 
 
-/** Les preuves de l'affaire à gauche, la fiche de celle qu'on lit à droite. */
+/** Les analyses qui savent lire une preuve, d'après son nom. */
+function analysesAdaptees(p: Preuve): Outil[] {
+  const nom = p.nom;
+  const extraite = !!p.origine_id;
+  return /^journaux-web-.*\.zip$/i.test(nom) && extraite
+    ? ["web"]
+    : /^fichier-.*\.zip$/i.test(nom) && extraite
+    ? ["programme"]
+    : /\.(evtx|zip)$/i.test(nom)
+    ? /zip$/i.test(nom) && !extraite
+      ? ["hayabusa", "plaso", "web", "sleuthkit", "programme"]
+      : ["hayabusa", "plaso"]
+    : /\.(exe|dll|sys|scr|com|msi|elf|so|ps1|bat|cmd|sh|py|pl|php\d?|phtml|aspx?|jspx?|vbs|jse?|hta|do[ct][xm]?|xls[xmb]?|pp[ts][xm]?|rtf|pdf|lnk|jar|apk)$/i.test(nom)
+      ? ["programme"]
+    : // « access.log », « access_log », « access.log.2.gz »…
+      /([._]log([._-][\w.-]+)?|\.(txt|gz|tgz|tar))$/i.test(nom)
+      ? ["web"]
+    : /\.(pcap|pcapng|cap)$/i.test(nom)
+      ? ["suricata", "zeek"]
+      : /\.(dd|img|e01)$/i.test(nom)
+        ? ["sleuthkit"]
+        : /\.(dmp|mem|vmem|lime)$/i.test(nom)
+          ? ["volatility"]
+          : // Un nom sans extension, .raw ou .bin peut désigner un disque comme une mémoire :
+            // l'analyste choisit.
+            /(^[^.]+|\.(raw|bin))$/i.test(nom)
+            ? ["volatility", "sleuthkit", "programme"]
+            : [];
+}
+
+/** Celles à lancer d'abord. Quand le nom ne suffit pas, la nature écrite au dépôt décide ; sinon, l'analyste. */
+function analysesConseillees(p: Preuve): Outil[] {
+  const adaptees = analysesAdaptees(p);
+  if (adaptees.length <= 2) return adaptees;
+  const lues: Outil[] = /mémoire/i.test(p.nature)
+    ? ["volatility"]
+    : /disque/i.test(p.nature)
+      ? ["sleuthkit"]
+      : /journ/i.test(p.nature)
+        ? /web/i.test(p.nature) ? ["web"] : ["hayabusa", "plaso"]
+        : /programme/i.test(p.nature)
+          ? ["programme"]
+          : [];
+  return adaptees.filter((outil) => lues.includes(outil));
+}
+
+const dernierControle = (journal: Entree[], preuve: string) =>
+  journal.findLast((e) => e.preuve_id === preuve && ["preuve_verifiee", "incident_integrite"].includes(e.action));
+
+/** Le journal de l'affaire. Secondaire : les écrans se lisent sans lui, et l'écran Journal dit l'erreur. */
+export function useJournal(affaire: Affaire) {
+  const [journal, setJournal] = useState<Entree[]>([]);
+  useEffect(() => {
+    let actuel = true;
+    appeler<Entree[]>("GET", `/affaires/${affaire.id}/historique`).then(
+      (r) => actuel && setJournal(r),
+      () => undefined,
+    );
+    return () => {
+      actuel = false;
+    };
+  }, [affaire]);
+  return journal;
+}
+
+/** Une preuve par ligne, son empreinte dessinée, l'état de l'original et de ses analyses. */
+export function ListeDesPreuves(props: {
+  affaire: Affaire;
+  analyses: Analyse[];
+  journal: Entree[];
+  choisie: Preuve;
+  /** L'écran où mène chaque preuve, après l'adresse de l'affaire. */
+  vers: string;
+}) {
+  const { affaire, analyses, journal } = props;
+  return (
+    <nav className="v-liste" aria-label="Preuves de l'affaire">
+      {[...affaire.preuves].reverse().map((p) => {
+        const siennes = analyses.filter((a) => a.preuve_id === p.id && a.etat !== "annulee");
+        // Ce qui demande une action passe avant ce qui est fini.
+        const parlante =
+          siennes.find((a) => a.etat === "en_cours") ??
+          siennes.find((a) => !a.finie_le) ??
+          dernieres(siennes).find((a) => a.etat === "echouee") ??
+          siennes[0];
+        const altere = dernierControle(journal, p.id)?.action === "incident_integrite";
+        return (
+          <a key={p.id} href={`#${affaire.id}/${props.vers}/${p.id}`} aria-current={p === props.choisie || undefined}>
+            <Vignette nature={p.nature} />
+            <span>
+              <span className="mono">{p.nom}</span>
+              <small>
+                {p.nature}, {formaterTaille(p.taille)}
+              </small>
+              <Trace sha256={p.sha256} />
+              <span className="etats">
+                <Pastille ton={altere ? "incident" : "succes"} icone={altere ? CircleAlert : ShieldCheck}>
+                  {altere ? "Altéré" : "Conforme"}
+                </Pastille>
+                {parlante ? <EtatAnalyse analyse={parlante} /> : <span className="a-faire">À analyser</span>}
+              </span>
+            </span>
+          </a>
+        );
+      })}
+    </nav>
+  );
+}
+
+/** Étape 1 : déposer, copier et analyser une preuve sans quitter l'écran. */
 export function Preuves(props: {
   affaire: Affaire;
   analyses: Analyse[];
@@ -80,152 +188,93 @@ export function Preuves(props: {
   demander: (demande: DemandeMotif) => void;
 }) {
   const { affaire, analyses, choisie } = props;
-  const [journal, setJournal] = useState<Entree[]>([]);
+  const journal = useJournal(affaire);
   const detail = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    let actuel = true;
-    // Secondaire : la fiche se lit sans son histoire, que l'écran Journal montre aussi.
-    appeler<Entree[]>("GET", `/affaires/${affaire.id}/historique`).then(
-      (r) => actuel && setJournal(r),
-      () => undefined,
-    );
-    return () => {
-      actuel = false;
-    };
-  }, [affaire]);
   // Sur un écran étroit la fiche est sous la liste : on y va quand la personne choisit.
   useEffect(() => {
-    if (choisie && detail.current && detail.current.offsetTop > window.innerHeight / 2)
+    if (choisie && detail.current && detail.current.getBoundingClientRect().top > window.innerHeight / 2)
       detail.current.scrollIntoView({ block: "start" });
   }, [choisie]);
-
   const preuves = [...affaire.preuves].reverse();
   const preuve = preuves.find((p) => p.id === choisie) ?? preuves[0];
-  const total = preuves.reduce((somme, p) => somme + p.taille, 0);
-  const controle = (id: string) =>
-    journal.findLast((e) => e.preuve_id === id && ["preuve_verifiee", "incident_integrite"].includes(e.action));
-  const verifiee = preuve && controle(preuve.id);
-
-  return (
-    <>
-      <Titre
-        nom="Preuves"
-        actions={
-          props.deposer && (
-            <button onClick={props.deposer}>
-              <Icone de={Upload} />
-              Déposer une preuve
-            </button>
-          )
-        }
-      >
-        {preuves.length > 0 &&
-          `${preuves.length} ${preuves.length > 1 ? "preuves" : "preuve"}, ${formaterTaille(total)} au coffre`}
-      </Titre>
-      {!preuve ? (
-        <p className="vide">
+  const deposer = props.deposer && (
+    <button className={preuve ? "discret large" : undefined} onClick={props.deposer}>
+      <Icone de={Upload} />
+      Déposer une preuve
+    </button>
+  );
+  if (!preuve)
+    return (
+      <div className="vide">
+        <p>
           Aucune preuve dans cette affaire.
-          {!props.deposer && " Seul un gardien membre de l'affaire peut en déposer."}
+          {!deposer && " Seul un gardien membre de l'affaire peut en déposer."}
         </p>
-      ) : (
-        <div className="avec-detail ouvert">
-          <div className="defilement" tabIndex={0} role="region" aria-label="Preuves de l'affaire">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Preuve</th>
-                  <th scope="col" className="nombre">
-                    Taille
-                  </th>
-                  <th scope="col">Déposée</th>
-                  <th scope="col">Original</th>
-                  <th scope="col">Analyses</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preuves.map((p) => {
-                  const siennes = analyses.filter((a) => a.preuve_id === p.id && a.etat !== "annulee");
-                  // Ce qui demande une action passe avant ce qui est fini.
-                  const parlante =
-                    siennes.find((a) => a.etat === "en_cours") ??
-                    siennes.find((a) => !a.finie_le) ??
-                    siennes.find(
-                      (a) => a.etat === "echouee" && siennes.find((b) => b.outil === a.outil) === a,
-                    ) ??
-                    siennes[0];
-                  const altere = controle(p.id)?.action === "incident_integrite";
-                  const source = Object.values(sources).find((s) => siennes.some((a) => s.outils.includes(a.outil)));
-                  return (
-                    <tr key={p.id} className={p === preuve ? "vers choisie" : "vers"}>
-                      <td className="texte">
-                        <a
-                          className="nom mono"
-                          href={`#${affaire.id}/preuves/${p.id}`}
-                          aria-current={p === preuve || undefined}
-                        >
-                          {p.nom}
-                        </a>
-                        <small>
-                          {source && <Icone de={source.icone} />} {p.nature}
-                        </small>
-                      </td>
-                      <td className="nombre">{formaterTaille(p.taille)}</td>
-                      <td>{formaterDate(p.deposee_le)}</td>
-                      <td>
-                        <Pastille ton={altere ? "incident" : "succes"} icone={altere ? CircleAlert : ShieldCheck}>
-                          {altere ? "Altéré" : "Conforme"}
-                        </Pastille>
-                      </td>
-                      <td>
-                        {parlante ? (
-                          <EtatAnalyse analyse={parlante} />
-                        ) : (
-                          <span className="aide">Aucune</span>
-                        )}
-                        {siennes.length > 1 && <small>{siennes.length} analyses</small>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div ref={detail}>
-            <FichePreuve
-              key={preuve.id}
-              preuve={preuve}
-              origine={affaire.preuves.find((o) => o.id === preuve.origine_id)}
-              copies={affaire.copies.filter((c) => c.preuve_id === preuve.id && !c.detruite_le)}
-              verifiable={props.verifiable}
-              copiable={props.copiable}
-              analysees={new Set(analyses.filter((a) => !a.finie_le).map((a) => `${a.copie_id} ${a.outil}`))}
-              gestes={journal.filter((e) => e.preuve_id === preuve.id)}
-              verifiee={verifiee?.action === "preuve_verifiee" ? verifiee.date_utc : undefined}
-              agir={props.agir}
-              demander={props.demander}
-            />
-          </div>
-        </div>
-      )}
-    </>
+        {deposer}
+      </div>
+    );
+  return (
+    <div className="deux-volets avec-scelle">
+      <div>
+        {deposer}
+        <ListeDesPreuves affaire={affaire} analyses={analyses} journal={journal} choisie={preuve} vers="preuves" />
+      </div>
+      <div ref={detail} className="ancre">
+        <ParcoursDeLaPreuve
+          key={preuve.id}
+          affaire={affaire.id}
+          preuve={preuve}
+          origine={affaire.preuves.find((o) => o.id === preuve.origine_id)}
+          copies={affaire.copies.filter((c) => c.preuve_id === preuve.id && !c.detruite_le).reverse()}
+          analyses={analyses.filter((a) => a.preuve_id === preuve.id && a.etat !== "annulee")}
+          gestes={journal.filter((e) => e.preuve_id === preuve.id)}
+          verifiable={props.verifiable}
+          copiable={props.copiable}
+          agir={props.agir}
+          demander={props.demander}
+        />
+      </div>
+      <Etiquette preuve={preuve} reference={affaire.reference} />
+    </div>
   );
 }
 
-function FichePreuve(props: {
+function Pas(props: { rang: number; fait: boolean; titre: string; children: ReactNode }) {
+  return (
+    <li className={props.fait ? "fait" : undefined}>
+      <i aria-hidden="true">{props.fait ? <Icone de={Check} /> : props.rang}</i>
+      <div>
+        <h3>{props.titre}</h3>
+        {props.children}
+      </div>
+    </li>
+  );
+}
+
+/** Le chemin d'une preuve : scellée, copiée, analysée, lue. */
+function ParcoursDeLaPreuve(props: {
+  affaire: string;
   preuve: Preuve;
   origine?: Preuve;
+  /** De la plus récente à la plus ancienne. */
   copies: Copie[];
-  verifiable: boolean;
-  copiable: boolean;
-  analysees: Set<string>;
+  analyses: Analyse[];
   /** Ce que le journal dit de cette preuve, du plus ancien au plus récent. */
   gestes: Entree[];
-  verifiee?: string;
+  verifiable: boolean;
+  copiable: boolean;
   agir: Agir;
   demander: (demande: DemandeMotif) => void;
 }) {
-  const { preuve: p, copies, agir } = props;
+  const { preuve: p, copies, analyses, agir } = props;
   const [enCours, setEnCours] = useState<string>();
+  const adaptees = analysesAdaptees(p);
+  const conseillees = analysesConseillees(p);
+  const [copie] = copies;
+  const controle = dernierControle(props.gestes, p.id);
+  const altere = controle?.action === "incident_integrite";
+  const occupee = (c: Copie, outil?: Outil) =>
+    analyses.some((a) => a.copie_id === c.id && !a.finie_le && (!outil || a.outil === outil));
 
   async function lancer(etat: string, action: () => Promise<unknown>, succes: string) {
     setEnCours(etat);
@@ -265,40 +314,61 @@ function FichePreuve(props: {
           "Décalage d'horloge inscrit au journal.",
         ),
     });
-  const adaptees: Outil[] = /^journaux-web-.*\.zip$/i.test(p.nom) && p.origine_id
-    ? ["web"]
-    : /^fichier-.*\.zip$/i.test(p.nom) && p.origine_id
-    ? ["programme"]
-    : /\.(evtx|zip)$/i.test(p.nom)
-    ? /zip$/i.test(p.nom) && !p.origine_id
-      ? ["hayabusa", "plaso", "web", "sleuthkit", "programme"]
-      : ["hayabusa", "plaso"]
-    : /\.(exe|dll|sys|scr|com|msi|elf|so|ps1|bat|cmd|sh|py|pl|php\d?|phtml|aspx?|jspx?|vbs|jse?|hta|do[ct][xm]?|xls[xmb]?|pp[ts][xm]?|rtf|pdf|lnk|jar|apk)$/i.test(p.nom)
-      ? ["programme"]
-    : // « access.log », « access_log », « access.log.2.gz »…
-      /([._]log([._-][\w.-]+)?|\.(txt|gz|tgz|tar))$/i.test(p.nom)
-      ? ["web"]
-    : /\.(pcap|pcapng|cap)$/i.test(p.nom)
-      ? ["suricata", "zeek"]
-      : /\.(dd|img|e01)$/i.test(p.nom)
-        ? ["sleuthkit"]
-        : /\.(dmp|mem|vmem|lime)$/i.test(p.nom)
-          ? ["volatility"]
-          : // Un nom sans extension, .raw ou .bin peut désigner un disque comme une mémoire :
-            // l'analyste choisit.
-            /(^[^.]+|\.(raw|bin))$/i.test(p.nom)
-            ? ["volatility", "sleuthkit", "programme"]
-            : [];
-  const analyser = (copie: Copie, outil: Outil) =>
+  const analyser = (c: Copie, outil: Outil) =>
     props.demander({
       ...analysesPossibles[outil],
       bouton: "Lancer l'analyse",
       suite: (motif) =>
         void lancer(
           "Demande de l'analyse…",
-          () => appeler("POST", "/analyses", { copie_id: copie.id, outil, motif }),
-          "Analyse demandée. Son avancement est dans l'écran Analyses.",
+          () => appeler("POST", "/analyses", { copie_id: c.id, outil, motif }),
+          "Analyse demandée. Son avancement s'affiche ici.",
         ),
+    });
+  const copierEtAnalyser = () =>
+    props.demander({
+      question: "Copier et analyser cette preuve ?",
+      consequence: `La copie de ${p.nom} est d'abord comparée à l'original, puis chaque analyse cochée la lit. Chaque acte est inscrit au journal, un par un, à votre nom.`,
+      bouton: "Copier et lancer",
+      champs: (
+        <fieldset className="actes">
+          <legend>Analyses à lancer</legend>
+          {adaptees.map((outil) => (
+            <label key={outil}>
+              <input type="checkbox" name={outil} defaultChecked={conseillees.includes(outil)} />
+              <span>
+                <strong>{analysesPossibles[outil].bouton}</strong>
+                <small>
+                  {analysesPossibles[outil].consequence} Outil : {nommerOutil(outil)}.
+                </small>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ),
+      verifier: (saisie) =>
+        adaptees.some((outil) => saisie[outil]) ? undefined : "Cochez au moins une analyse, ou créez seulement une copie.",
+      suite: (motif, saisie) => {
+        const choisies = adaptees.filter((outil) => saisie[outil]);
+        void lancer(
+          "Création de la copie…",
+          async () => {
+            const creee = await appeler<{ id: string }>("POST", `/preuves/${p.id}/copies`, { motif });
+            const refus: string[] = [];
+            for (const outil of choisies)
+              await appeler("POST", "/analyses", { copie_id: creee.id, outil, motif }).catch((e: Error) =>
+                refus.push(`${nommerOutil(outil)} : ${e.message}`),
+              );
+            if (refus.length)
+              throw new Error(
+                `La copie est créée et vérifiée, mais ${refus.length > 1 ? "des analyses n'ont" : "une analyse n'a"} pas été lancée${refus.length > 1 ? "s" : ""}. ${refus.join(" ")}`,
+              );
+          },
+          choisies.length > 1
+            ? `Copie de travail créée et vérifiée. ${choisies.length} analyses demandées.`
+            : "Copie de travail créée et vérifiée. Analyse demandée.",
+        );
+      },
     });
   const detruire = (copie: Copie) =>
     props.demander({
@@ -313,129 +383,194 @@ function FichePreuve(props: {
         ),
     });
 
+  const lues = analyses.filter((a) => a.constats);
+  const montrees = dernieres(analyses);
   return (
-    <section className="detail" aria-label={p.nom}>
+    <section className="parcours-preuve" aria-label={p.nom}>
       <header>
+        <Vignette nature={p.nature} grande />
         <div>
           <h2 className="mono">{p.nom}</h2>
           <p className="aide">
             {p.nature}, {formaterTaille(p.taille)}
           </p>
         </div>
-      </header>
-      <div className="scelle">
-        <small>
-          SHA-256 de l'original
-          {props.verifiee && `, revérifié le ${formaterDate(props.verifiee)}`}
-        </small>
-        <Empreinte sha256={p.sha256} />
-      </div>
-      <div className="boutons">
-        {props.copiable && (
-          <button className="discret" disabled={!!enCours} onClick={copier}>
-            Créer une copie de travail
-          </button>
-        )}
-        {props.verifiable && (
-          <button className="discret" disabled={!!enCours} onClick={verifier}>
-            Vérifier l'original
-          </button>
-        )}
-        {props.copiable && !p.origine_id && (
-          <button className="discret" disabled={!!enCours} onClick={regler}>
-            Déclarer un décalage d'horloge
-          </button>
-        )}
         {enCours && <span role="status">{enCours}</span>}
-      </div>
-      {copies.length > 0 && (
-        <section>
-          <h3>{copies.length > 1 ? "Copies de travail" : "Copie de travail"}</h3>
-          <ul className="copies">
-            {copies.map((c) => (
-              <li key={c.id}>
-                <span>
-                  Créée le {formaterDate(c.creee_le)}
-                  <code>{c.emplacement}</code>
-                </span>
-                {props.copiable && (
-                  <span className="boutons">
-                    {adaptees.length === 0 && <span>Aucune analyse pour ce type de fichier.</span>}
-                    {adaptees.map((outil) =>
-                      props.analysees.has(`${c.id} ${outil}`) ? (
-                        <Pastille key={outil} ton="vif">
-                          <span role="status">{nommerOutil(outil)} : analyse en cours</span>
-                        </Pastille>
-                      ) : (
-                        <button key={outil} disabled={!!enCours} onClick={() => analyser(c, outil)}>
-                          {analysesPossibles[outil].bouton}
-                        </button>
-                      ),
-                    )}
-                    {!adaptees.some((outil) => props.analysees.has(`${c.id} ${outil}`)) && (
-                      <button className="discret" disabled={!!enCours} onClick={() => detruire(c)}>
-                        Détruire la copie
-                      </button>
-                    )}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section>
-        <h3>Réception</h3>
-        <dl className="fiche-dl">
-          <dt>Remise par</dt>
-          <dd>
-            {p.remettant}, {p.lieu}, le {formaterDate(p.recue_le)}
-          </dd>
-          <dt>Collecte</dt>
-          <dd>
-            {p.methode}
-            {props.origine && `, depuis ${props.origine.nom}`}
-          </dd>
+      </header>
+      <ol>
+        <Pas rang={1} fait titre="Déposée et scellée">
+          <p className="aide">
+            Le {formaterDate(p.deposee_le)}. Remise par {p.remettant}, {p.lieu}
+            {props.origine && <>, <span>depuis {props.origine.nom}</span></>}. L'original ne sera plus jamais modifié.
+          </p>
+          {controle && (
+            <p className={altere ? "erreur" : "aide"}>
+              {altere
+                ? `L'original ne correspond plus à son empreinte, constaté le ${formaterDate(controle.date_utc)}. Suspendez son analyse et prévenez le responsable.`
+                : `Original relu et conforme le ${formaterDate(controle.date_utc)}.`}
+            </p>
+          )}
           {p.avance_s !== 0 && (
-            <>
-              <dt>Horloge</dt>
-              <dd>
-                {formaterAvance(p.avance_s)}
-                {props.origine ? ", d'après la preuve d'origine" : ", déclaration inscrite au journal"}
-              </dd>
-            </>
+            <p className="aide">
+              Horloge de la machine {formaterAvance(p.avance_s)}
+              {props.origine ? ", d'après la preuve d'origine" : ", déclaration inscrite au journal"}.
+            </p>
           )}
-          <dt>Autorisation</dt>
-          <dd>{p.autorisation}</dd>
-          <dt>Conservation</dt>
-          <dd>jusqu'au {formaterJour(p.conserver_jusqu_au)}</dd>
-        </dl>
-      </section>
-      {props.gestes.length > 0 && (
-        <section>
-          <h3>Chaîne de conservation</h3>
-          <ol className="chaine courte">
-            {props.gestes.slice(-GESTES_MAX).map((e) => (
-              <li key={e.sequence} className={e.action.startsWith("incident") ? "incident" : undefined}>
-                <div>
-                  <strong>{nommerAction(e.action)}</strong>
-                  {e.action === "analyse_demandee" || e.action === "analyse_finie"
-                    ? `, ${nommerOutil(String(e.details.outil))}`
-                    : ""}
-                  <br />
-                  <small>
-                    <time dateTime={e.date_utc}>{formaterDate(e.date_utc)}</time>, {e.acteur.split(" (")[0]}
-                  </small>
-                </div>
-              </li>
-            ))}
-          </ol>
-          {props.gestes.length > GESTES_MAX && (
-            <p className="aide">Les {GESTES_MAX} derniers gestes. Tous sont dans le journal.</p>
+          {(props.verifiable || (props.copiable && !p.origine_id)) && (
+            <div className="boutons">
+              {props.verifiable && (
+                <button className="discret" disabled={!!enCours} onClick={verifier}>
+                  Vérifier l'original
+                </button>
+              )}
+              {props.copiable && !p.origine_id && (
+                <button className="discret" disabled={!!enCours} onClick={regler}>
+                  Déclarer un décalage d'horloge
+                </button>
+              )}
+            </div>
           )}
-        </section>
-      )}
+          <details className="plus">
+            <summary>Réception et chaîne de conservation</summary>
+            <dl className="fiche-dl">
+              <dt>Reçue le</dt>
+              <dd>{formaterDate(p.recue_le)}</dd>
+              <dt>Collecte</dt>
+              <dd>{p.methode}</dd>
+              <dt>Motif</dt>
+              <dd>{p.motif}</dd>
+              <dt>Autorisation</dt>
+              <dd>{p.autorisation}</dd>
+              <dt>Conservation</dt>
+              <dd>jusqu'au {formaterJour(p.conserver_jusqu_au)}</dd>
+            </dl>
+            <Gestes gestes={props.gestes} />
+          </details>
+        </Pas>
+        <Pas rang={2} fait={!!copie} titre={copie ? "Copie de travail vérifiée" : "Copier, puis analyser la copie"}>
+          {copie ? (
+            <ul className="copies">
+              {copies.map((c) => (
+                <li key={c.id}>
+                  <span>
+                    Créée le {formaterDate(c.creee_le)}, identique à l'original
+                    <code>{c.emplacement}</code>
+                  </span>
+                  {props.copiable && !occupee(c) && (
+                    <button className="discret" disabled={!!enCours} onClick={() => detruire(c)}>
+                      Détruire la copie
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="aide">
+              On ne travaille jamais sur l'original. La plateforme en fait une copie, la compare à l'empreinte, puis
+              l'analyse.
+              {!props.copiable && " Un analyste membre de l'affaire s'en charge."}
+            </p>
+          )}
+          {props.copiable && (
+            <div className="boutons">
+              {!copie && adaptees.length > 0 && (
+                <button disabled={!!enCours} onClick={copierEtAnalyser}>
+                  Copier et analyser
+                </button>
+              )}
+              <button className="discret" disabled={!!enCours} onClick={copier}>
+                Créer une copie de travail
+              </button>
+            </div>
+          )}
+        </Pas>
+        <Pas
+          rang={3}
+          fait={montrees.length > 0 && montrees.every((a) => a.constats)}
+          titre={montrees.length || copie ? "Analyses" : "Suivre les analyses"}
+        >
+          {montrees.length > 0 && (
+            <ul className="rangs">
+              {montrees.map((a) => (
+                <li key={a.id}>
+                  <div>
+                    <span className="deux">
+                      {nommerOutil(a.outil)}
+                      <small>
+                        {a.message ||
+                          (a.finie_le ? `finie le ${formaterDate(a.finie_le)}` : `demandée le ${formaterDate(a.demandee_le)}`)}
+                      </small>
+                    </span>
+                    <EtatAnalyse analyse={a} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {montrees.length === 0 && !copie && (
+            <p className="aide">Leur avancement paraîtra ici. Vous pouvez quitter l'écran pendant qu'elles travaillent.</p>
+          )}
+          {props.copiable && copie && (
+            <div className="boutons">
+              {adaptees.length === 0 && <span className="aide">Aucune analyse pour ce type de fichier.</span>}
+              {adaptees.map((outil) =>
+                occupee(copie, outil) ? (
+                  <Pastille key={outil} ton="vif">
+                    <span role="status">{nommerOutil(outil)} : analyse en cours</span>
+                  </Pastille>
+                ) : (
+                  <button
+                    key={outil}
+                    className={analyses.some((a) => a.outil === outil) ? "discret" : undefined}
+                    disabled={!!enCours}
+                    onClick={() => analyser(copie, outil)}
+                  >
+                    {analysesPossibles[outil].bouton}
+                  </button>
+                ),
+              )}
+            </div>
+          )}
+        </Pas>
+        <Pas rang={4} fait={false} titre="Lire les résultats">
+          {lues.length > 0 ? (
+            <a className="action" href={`#${props.affaire}/comprendre/preuve/${p.id}`}>
+              Lire les résultats de cette preuve
+            </a>
+          ) : (
+            <p className="aide">Ils paraîtront ici dès que la première analyse sera finie.</p>
+          )}
+        </Pas>
+      </ol>
     </section>
+  );
+}
+
+function Gestes({ gestes }: { gestes: Entree[] }) {
+  if (!gestes.length) return null;
+  return (
+    <>
+      <h3>Chaîne de conservation</h3>
+      <ol className="chaine courte">
+        {gestes.slice(-GESTES_MAX).map((e) => (
+          <li key={e.sequence} className={e.action.startsWith("incident") ? "incident" : undefined}>
+            <div>
+              <strong>{nommerAction(e.action)}</strong>
+              {e.action === "analyse_demandee" || e.action === "analyse_finie"
+                ? `, ${nommerOutil(String(e.details.outil))}`
+                : ""}
+              <br />
+              <small>
+                <time dateTime={e.date_utc}>{formaterDate(e.date_utc)}</time>, {e.acteur.split(" (")[0]}
+              </small>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {gestes.length > GESTES_MAX && (
+        <p className="aide">Les {GESTES_MAX} derniers gestes. Tous sont dans le journal.</p>
+      )}
+    </>
   );
 }
 

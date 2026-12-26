@@ -1,6 +1,6 @@
 import {
-  Bug, ChartGantt, Database, FileText, HardDrive, History, LayoutDashboard,
-  ListChecks, type LucideIcon, MemoryStick,
+  Archive, Bug, ChartGantt, Database, Download, FileText, FolderOpen, HardDrive, History, LayoutDashboard,
+  ListChecks, type LucideIcon, MemoryStick, Microscope,
   Network, ScanSearch, ScrollText, Search, Users, Waypoints,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -12,16 +12,19 @@ import {
 } from "./Analyses";
 import { Chronologie } from "./Chronologie";
 import { Attente, type DemandeMotif, DialogueMotif, Erreur, Icone } from "./composants";
+import { Enquete } from "./Enquete";
+import { EnTete } from "./EnTete";
+import { Feuille } from "./Feuille";
 import { Journal } from "./Journal";
 import { Liens } from "./Liens";
 import { Pistes } from "./Pistes";
 import { type Agir, Depot, Preuves } from "./Preuves";
-import { Citations, Rapport } from "./Rapport";
+import { Citations, NouvellePhrase } from "./Rapport";
 import { Recherche } from "./Recherche";
 import { type Onglet, Synthese } from "./Synthese";
 import {
   type Activite, type Affaire, type Analyse, appeler, type ConstatDate, type Decision, type Lien, type Moi,
-  type Phrase, telecharger,
+  type Nature, type Phrase, telecharger,
 } from "./service";
 
 interface Rubrique {
@@ -29,9 +32,13 @@ interface Rubrique {
   nom: string;
   icone: LucideIcon;
 }
+const etapes: Rubrique[] = [
+  { code: "preuves", nom: "Preuves", icone: HardDrive },
+  { code: "comprendre", nom: "Investigation", icone: Microscope },
+  { code: "rapport", nom: "Rapport", icone: FileText },
+];
 const travail: Rubrique[] = [
   { code: "synthese", nom: "Synthèse", icone: LayoutDashboard },
-  { code: "preuves", nom: "Preuves", icone: HardDrive },
   { code: "analyses", nom: "Analyses", icone: ScanSearch },
 ];
 const parSource: Rubrique[] = [
@@ -46,12 +53,15 @@ const enquete: Rubrique[] = [
   { code: "chronologie", nom: "Chronologie", icone: ChartGantt },
   { code: "liens", nom: "Liens", icone: Waypoints },
   { code: "pistes", nom: "Pistes", icone: ListChecks },
-  { code: "rapport", nom: "Rapport", icone: FileText },
+];
+const suivis: Rubrique[] = [
   { code: "journal", nom: "Journal", icone: History },
   { code: "acces", nom: "Accès", icone: Users },
 ];
-/** Les écrans d'une affaire, dans l'ordre du menu. */
-export const onglets = [...travail, ...parSource, ...enquete];
+/** Une source ou une question à la fois, avec tous les filtres. Les trois étapes suffisent d'ordinaire. */
+const detaillees = [...travail, ...parSource, ...enquete];
+/** Les écrans d'une affaire, dans l'ordre où l'on s'en sert. */
+export const onglets = [...etapes, ...detaillees, ...suivis];
 
 interface Proprietes {
   id: string;
@@ -60,6 +70,8 @@ interface Proprietes {
   /** Lus dans l'adresse : recharger la page ou revenir en arrière garde le même écran. */
   onglet?: string;
   analyse?: string;
+  /** Ce que l'écran précise encore, après l'analyse ou la vue. */
+  reste?: string;
   suivie?: Activite["affaires"][number];
   /** La place du menu où l'affaire range ses rubriques. */
   menu: HTMLElement | null;
@@ -69,15 +81,21 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
   const [affaire, setAffaire] = useState<Affaire>();
   const [erreur, setErreur] = useState<string>();
   const [succes, setSucces] = useState<string>();
-  const onglet = onglets.find((o) => o.code === props.onglet)?.code ?? "synthese";
+  const demandee = onglets.find((o) => o.code === props.onglet)?.code;
   const aller = (code: Onglet, suite?: string) => {
     window.location.hash = [id, code, suite].filter(Boolean).join("/");
   };
   const [depot, setDepot] = useState(false);
   const [demande, setDemande] = useState<DemandeMotif>();
   const [enExport, setExport] = useState(false);
+  const [ouvertes, setOuvertes] = useState(false);
   const [cites, setCites] = useState<ConstatDate[]>([]);
   const suivi = useAnalyses(id);
+  // Sans écran dans l'adresse, l'affaire s'ouvre là où il y a quelque chose à faire.
+  const onglet = demandee ?? (suivi.analyses.some((a) => a.constats) ? "comprendre" : "preuves");
+  useEffect(() => {
+    if (!demandee && suivi.lues) window.location.replace(`#${id}/${onglet}`);
+  }, [demandee, suivi.lues, id, onglet]);
 
   const charger = useCallback(async () => {
     try {
@@ -87,6 +105,9 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
     }
   }, [id]);
   useEffect(() => void charger(), [charger]);
+  // Le menu montre toujours l'écran où l'on est.
+  const detaillee = detaillees.some((o) => o.code === demandee);
+  useEffect(() => setOuvertes(detaillee), [detaillee]);
   // Un message ne concerne que l'écran où l'action a été faite.
   useEffect(() => {
     setErreur(undefined);
@@ -112,7 +133,7 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
     }
   };
 
-  if (!affaire) return erreur ? <Erreur message={erreur} /> : <Attente />;
+  if (!affaire || !demandee) return erreur ? <Erreur message={erreur} /> : <Attente />;
 
   const ouverte = affaire.statut === "ouverte";
   const membre = affaire.membres.some((m) => m.sujet === moi.sujet);
@@ -251,12 +272,22 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
     });
 
   const analyste = peut("analyste");
+  const ajouterPhrase = analyste
+    ? (texte: string, nature: Nature) =>
+        agir(async () => {
+          await appeler("POST", "/rapport/phrases", {
+            affaire_id: id,
+            nature,
+            texte,
+            constats: cites.map(({ analyse_id, numero }) => ({ analyse_id, numero })),
+          });
+          setCites([]);
+        }, "Phrase ajoutée au rapport et inscrite au journal.")
+    : undefined;
   const exportable = membre && (moi.roles.includes("analyste") || moi.roles.includes("responsable"));
   const actives = suivi.analyses.filter((a) => !a.finie_le).length;
   const comptes: Partial<Record<Onglet, number>> = {
-    preuves: affaire.preuves.length,
     analyses: suivi.analyses.length,
-    acces: affaire.membres.length,
   };
   const marque = (code: Onglet) => {
     if (code === "analyses" && actives) return <b className="vif">{actives} en cours</b>;
@@ -264,9 +295,9 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
     return comptes[code] ? <b>{comptes[code]}</b> : null;
   };
   const rubrique = ({ code, nom, icone }: Rubrique) => (
-    <a key={code} href={`#${id}/${code}`} aria-current={onglet === code ? "page" : undefined}>
+    <a key={code} href={`#${id}/${code}`} data-nom={nom} aria-current={onglet === code ? "page" : undefined}>
       <Icone de={icone} />
-      {nom}
+      <span className="nom">{nom}</span>
       {marque(code)}
     </a>
   );
@@ -284,18 +315,60 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
       {menu &&
         createPortal(
           <nav aria-label="Affaire ouverte">
-            <a className="ouverte" href={`#${id}`}>
+            <a className="ouverte" href={`#${id}`} data-nom={`${affaire.reference}, ${affaire.intitule}`}>
+              <Icone de={FolderOpen} />
               <span className="mono">{affaire.reference}</span>
               <strong>{affaire.intitule}</strong>
             </a>
-            {travail.map(rubrique)}
-            <h2>Résultats par source</h2>
-            {parSource.map(rubrique)}
-            <h2>Enquête</h2>
-            {enquete.map(rubrique)}
+            <details className="detaillees" open={ouvertes}>
+              {/* L'état commande seul l'ouverture : une actualisation au même instant ne la perd pas. */}
+              <summary
+                data-nom="Vues détaillées"
+                onClick={(e) => {
+                  e.preventDefault();
+                  setOuvertes(!ouvertes);
+                }}
+              >
+                Vues détaillées
+              </summary>
+              {travail.map(rubrique)}
+              <h2>Résultats par source</h2>
+              {parSource.map(rubrique)}
+              <h2>Recoupements</h2>
+              {enquete.map(rubrique)}
+            </details>
           </nav>,
           menu,
         )}
+      <EnTete
+        affaire={affaire}
+        analyses={suivi.analyses}
+        pret={suivi.lues}
+        suivie={suivie}
+        ecran={onglet}
+        actions={
+          <>
+            {suivis.map(({ code, nom, icone }) => (
+              <a key={code} href={`#${id}/${code}`} aria-current={onglet === code ? "page" : undefined}>
+                <Icone de={icone} />
+                {nom}
+              </a>
+            ))}
+            {exportable && (
+              <button className="nu" disabled={enExport} onClick={exporter}>
+                <Icone de={Download} />
+                {enExport ? "Création de l'archive…" : "Exporter l'affaire"}
+              </button>
+            )}
+            {peut("responsable") && (
+              <button className="nu" onClick={cloturer}>
+                <Icone de={Archive} />
+                Clôturer l'affaire
+              </button>
+            )}
+          </>
+        }
+      />
       <article className="vue" key={onglet}>
         {demande && <DialogueMotif demande={demande} fermer={() => setDemande(undefined)} />}
         <div aria-live="polite">
@@ -304,26 +377,7 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
         </div>
 
         {onglet === "synthese" && (
-          <Synthese
-            affaire={affaire}
-            analyses={suivi.analyses}
-            suivie={suivie}
-            aller={aller}
-            actions={
-              <>
-                {exportable && (
-                  <button className="discret" disabled={enExport} onClick={exporter}>
-                    {enExport ? "Création de l'archive…" : "Exporter l'affaire"}
-                  </button>
-                )}
-                {peut("responsable") && (
-                  <button className="discret" onClick={cloturer}>
-                    Clôturer l'affaire
-                  </button>
-                )}
-              </>
-            }
-          />
+          <Synthese affaire={affaire} analyses={suivi.analyses} suivie={suivie} aller={aller} />
         )}
         {onglet === "preuves" &&
           (depot ? (
@@ -359,6 +413,25 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
               demander={setDemande}
             />
           ))}
+        {onglet === "comprendre" && (
+          <Enquete
+            affaire={affaire}
+            analyses={suivi.analyses}
+            vue={suite}
+            choisie={props.reste}
+            donner={analyste ? donnerAvis : undefined}
+            tiroir={
+              ajouterPhrase &&
+              cites.length > 0 && (
+                <NouvellePhrase
+                  affaire={id}
+                  ajouter={ajouterPhrase}
+                  noms={new Map(affaire.preuves.map((p) => [p.id, p.nom]))}
+                />
+              )
+            }
+          />
+        )}
         {onglet === "analyses" && (
           <Analyses {...outilsDeLecture} ouvrir={(analyse) => aller("analyses", analyse)} />
         )}
@@ -376,31 +449,16 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
             preuves={affaire.preuves}
             version={affaire}
             analysees={new Set(suivi.analyses.filter((a) => a.constats).map((a) => a.preuve_id)).size}
-            donner={peut("analyste") ? donnerAvis : undefined}
+            donner={analyste ? donnerAvis : undefined}
           />
         )}
         {onglet === "pistes" && <Pistes affaire={id} preuves={affaire.preuves} version={affaire} />}
         {onglet === "recherche" && <Recherche affaire={id} preuves={affaire.preuves} />}
         {onglet === "chronologie" && <Chronologie affaire={id} preuves={affaire.preuves} />}
         {onglet === "rapport" && (
-          <Rapport
-            affaire={id}
-            preuves={affaire.preuves}
-            version={affaire}
-            ajouter={
-              analyste
-                ? (texte, nature) =>
-                    agir(async () => {
-                      await appeler("POST", "/rapport/phrases", {
-                        affaire_id: id,
-                        nature,
-                        texte,
-                        constats: cites.map(({ analyse_id, numero }) => ({ analyse_id, numero })),
-                      });
-                      setCites([]);
-                    }, "Phrase ajoutée au rapport et inscrite au journal.")
-                : undefined
-            }
+          <Feuille
+            affaire={affaire}
+            ajouter={ajouterPhrase}
             retirer={analyste ? retirer : undefined}
             valider={peut("responsable") ? validerRapport : undefined}
             lireBrouillon={() =>
@@ -416,7 +474,7 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
         )}
         {onglet === "journal" && <Journal affaire={affaire} />}
         {onglet === "acces" && <Acces affaire={affaire} moi={moi} modifiable={peut("responsable")} agir={agir} />}
-        {cites.length > 0 && onglet !== "rapport" && (
+        {cites.length > 0 && onglet !== "rapport" && onglet !== "comprendre" && (
           <div className="panier" role="status">
             {cites.length} {cites.length > 1 ? "constats choisis" : "constat choisi"} pour le rapport.
             <button onClick={() => aller("rapport")}>Écrire la phrase</button>

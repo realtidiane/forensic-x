@@ -1,36 +1,36 @@
-/* Mêmes couleurs que interface/src/style.css, thème « nuit ». */
+/* Mêmes couleurs et même police que interface/src/style.css, thème « nuit ». */
 @font-face {
-  font-family: "Inter Variable";
+  font-family: "Geist Variable";
   font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
-  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C4;
+  src: url("../fonts/geist-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F, U+20AA, U+20B1, U+20B4, U+20B9, U+20BD;
 }
 @font-face {
-  font-family: "Inter Variable";
+  font-family: "Geist Variable";
   font-weight: 100 900;
   font-display: swap;
-  src: url("../fonts/inter-latin-wght-normal.woff2") format("woff2");
+  src: url("../fonts/geist-latin-wght-normal.woff2") format("woff2");
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
 }
 
 :root.pf-v5-theme-dark {
   color-scheme: dark;
-  --encre: #e8eef4;
-  --encre-douce: #9fb0c0;
-  --rail: #0b1018;
-  --papier: #141d29;
-  --creux: #101824;
-  --survol: #1a2533;
-  --trait: #25323f;
-  --bord-champ: #66798c;
-  --action: #42c5d8;
-  --action-vive: #74d9e7;
-  --sur-action: #06222a;
-  --incident: #f07a84;
+  --encre: #e8eef5;
+  --encre-douce: #9aaabd;
+  --rail: #090f18;
+  --papier: #111c2b;
+  --creux: #0d1521;
+  --survol: #172437;
+  --trait: #1d2b3d;
+  --bord-champ: #61758d;
+  --action: #35c5d8;
+  --action-vive: #53d5e4;
+  --sur-action: #05222a;
+  --incident: #f3818a;
   --incident-fond: #2d1a22;
-  --pf-v5-global--FontFamily--text: "Inter Variable", sans-serif;
-  --pf-v5-global--FontFamily--heading: "Inter Variable", sans-serif;
+  --pf-v5-global--FontFamily--text: "Geist Variable", sans-serif;
+  --pf-v5-global--FontFamily--heading: "Geist Variable", sans-serif;
   --pf-v5-global--Color--100: var(--encre);
   --pf-v5-global--Color--200: var(--encre-douce);
   --pf-v5-global--BackgroundColor--100: var(--papier);
@@ -39,8 +39,8 @@
   --pf-v5-global--link--Color: var(--action);
   --pf-v5-global--link--Color--hover: var(--action-vive);
   --pf-v5-global--danger-color--100: var(--incident);
-  --pf-v5-global--warning-color--100: #f08243;
-  --pf-v5-global--warning-color--200: #f08243;
+  --pf-v5-global--warning-color--100: #f39257;
+  --pf-v5-global--warning-color--200: #f39257;
 }
 
 .login-pf body {
@@ -78,21 +78,22 @@
   color: var(--encre);
   background: var(--papier);
   border: 1px solid var(--trait);
-  border-radius: 8px;
+  border-radius: 12px;
 }
 .pf-v5-c-login__main-header {
   border-top: 0;
 }
 .pf-v5-c-login__main-header .pf-v5-c-title {
-  font-size: 1.25rem;
-  font-weight: 650;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.025em;
 }
 
 .pf-v5-c-form-control {
   --pf-v5-c-form-control--BackgroundColor: var(--creux);
   --pf-v5-c-form-control--Color: var(--encre);
   border: 1px solid var(--bord-champ);
-  border-radius: 6px;
+  border-radius: 7px;
 }
 .pf-v5-c-form-control::before,
 .pf-v5-c-form-control::after {
@@ -104,19 +105,19 @@
 .pf-v5-c-form-control > :is(input, select):focus-visible {
   outline: 2px solid var(--action);
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 7px;
 }
 .pf-v5-c-input-group {
   gap: 0.4rem;
 }
 .pf-v5-c-button {
-  border-radius: 6px;
+  border-radius: 7px;
 }
 .pf-v5-c-input-group .pf-v5-c-button,
 .pf-v5-c-input-group .pf-v5-c-button::after,
 .pf-v5-c-button.pf-m-control,
 .pf-v5-c-button::after {
-  border-radius: 6px;
+  border-radius: 7px;
 }
 .pf-v5-c-button:focus-visible,
 a:focus-visible {
@@ -148,7 +149,7 @@ a:focus-visible {
 .pf-v5-c-alert {
   color: var(--encre);
   background: var(--survol);
-  border-radius: 6px;
+  border-radius: 7px;
 }
 .pf-v5-c-alert.pf-m-danger {
   background: var(--incident-fond);
@@ -158,4 +159,39 @@ a:focus-visible {
 }
 .pf-v5-c-form-control.pf-m-readonly {
   background: var(--survol);
+}
+
+/* Sur un grand écran, l'enseigne occupe la moitié gauche. Le tracé est l'empreinte SHA-256 du nom
+ * de la plateforme, dessinée comme celle des preuves : un octet, un trait. */
+@media (min-width: 62rem) {
+  .pf-v5-c-login {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr;
+    align-items: stretch;
+    min-height: 100vh;
+    padding: 0;
+  }
+  .pf-v5-c-login::before {
+    content: "Chaque preuve garde son empreinte.";
+    content: "Chaque preuve garde son empreinte." / "";
+    display: flex;
+    align-items: end;
+    padding: 3.5rem max(3.5rem, 12vw) 3.5rem 3.5rem;
+    border-right: 1px solid var(--trait);
+    font-size: clamp(2rem, 3.6vw, 3.25rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+    background:
+      url("../img/empreinte.svg") 3.5rem 42% / calc(100% - 7rem) clamp(8rem, 28vh, 16rem) no-repeat,
+      linear-gradient(rgb(29 43 61 / 0.45) 1px, transparent 1px) 0 -1px / 100% 4rem,
+      linear-gradient(90deg, rgb(29 43 61 / 0.45) 1px, transparent 1px) -1px 0 / 4rem 100%,
+      var(--creux);
+  }
+  .pf-v5-c-login__container {
+    align-self: center;
+    justify-self: center;
+    width: min(27rem, 100%);
+  }
 }

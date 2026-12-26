@@ -1,19 +1,18 @@
 import {
   ArrowRight, Copy, FileCheck, HardDrive, Link2, type LucideIcon, PenLine, ScanSearch,
 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
-import { dernieres, type Source } from "./Analyses";
+import { useEffect, useState } from "react";
+import type { Source } from "./Analyses";
 import { Bande } from "./Bande";
-import { BarreGravites, compterGraves, Icone, Panneau, Titre, Volet } from "./composants";
+import { BarreGravites, Icone, Panneau, Titre, Volet } from "./composants";
 import { formaterDate, nommerAction } from "./format";
 import {
   type Activite, type Affaire, type Analyse, appeler, type Entree, type Phrase, type RapportValide,
 } from "./service";
+import { tachesDeLAffaire } from "./taches";
 
 export type Onglet =
-  | "synthese" | "preuves" | "analyses" | Source | "recherche" | "chronologie" | "liens" | "pistes" | "rapport" | "journal" | "acces";
-
-const pluriel = (n: number, un: string, plusieurs: string) => `${n.toLocaleString("fr")} ${n > 1 ? plusieurs : un}`;
+  | "comprendre" | "synthese" | "preuves" | "analyses" | Source | "recherche" | "chronologie" | "liens" | "pistes" | "rapport" | "journal" | "acces";
 
 /** Où en est l'affaire, de la preuve au rapport, et ce qui reste à faire. */
 export function Synthese(props: {
@@ -21,7 +20,6 @@ export function Synthese(props: {
   analyses: Analyse[];
   suivie?: Activite["affaires"][number];
   aller: (onglet: Onglet, suite?: string) => void;
-  actions: ReactNode;
 }) {
   const { affaire, analyses, suivie, aller } = props;
   const [journal, setJournal] = useState<Entree[]>();
@@ -53,48 +51,11 @@ export function Synthese(props: {
     ["Rapports validés", rapport?.valides.length, FileCheck, "rapport"],
   ];
 
-  const analysees = new Set(analyses.filter((a) => a.etat !== "annulee").map((a) => a.preuve_id));
-  const vierges = affaire.preuves.filter((p) => !analysees.has(p.id)).length;
-  const nomDe = (id: string) => affaire.preuves.find((p) => p.id === id)?.nom ?? "ce disque";
-  const graves = compterGraves(suivie?.alertes);
-  // Des journaux sortis d'un disque, dont aucune preuve tirée de lui n'a encore lu le contenu.
-  const extraits = dernieres(analyses).filter((a) => a.outil === "sleuthkit");
-  const lus = (disque: string, outils: string[]) => {
-    const tirees = new Set(affaire.preuves.filter((p) => p.origine_id === disque).map((p) => p.id));
-    return analyses.some((a) => tirees.has(a.preuve_id) && outils.includes(a.outil) && a.etat !== "annulee");
-  };
-  /** Le texte, l'écran où agir, et s'il s'agit d'un échec. */
-  const taches: [string, string, boolean?][] = [];
-  if (affaire.statut === "ouverte") {
-    if (affaire.preuves.length === 0) taches.push(["Déposer une première preuve", "preuves"]);
-    if (suivie?.echouees)
-      taches.push([`Reprendre ${pluriel(suivie.echouees, "analyse en échec", "analyses en échec")}`, "analyses", true]);
-    if (vierges) taches.push([`Analyser ${pluriel(vierges, "preuve", "preuves")}`, "preuves"]);
-    for (const a of extraits) {
-      const { journal_windows = 0, journal_web = 0 } = a.constats ?? {};
-      if (journal_windows && !lus(a.preuve_id, ["hayabusa", "plaso"]))
-        taches.push([
-          `Analyser ${pluriel(journal_windows, "journal Windows sorti", "journaux Windows sortis")} de ${nomDe(a.preuve_id)}`,
-          `disque/${a.id}`,
-        ]);
-      if (journal_web && !lus(a.preuve_id, ["web"]))
-        taches.push([
-          `Analyser ${pluriel(journal_web, "journal web sorti", "journaux web sortis")} de ${nomDe(a.preuve_id)}`,
-          `disque/${a.id}`,
-        ]);
-    }
-    if (graves) taches.push([`Examiner ${pluriel(graves, "alerte grave", "alertes graves")}`, "analyses"]);
-    if (liens?.attente)
-      taches.push([`Donner un avis sur ${pluriel(liens.attente, "lien proposé", "liens proposés")}`, "liens"]);
-    if (liens?.confirmes && rapport?.phrases.length === 0)
-      taches.push(["Écrire la première phrase du rapport", "rapport"]);
-    if (rapport?.phrases.length && rapport.valides.length === 0)
-      taches.push(["Faire valider le rapport par un responsable", "rapport"]);
-  }
+  const taches = tachesDeLAffaire({ affaire, analyses, suivie, liens, rapport });
 
   return (
     <>
-      <Titre nom={affaire.intitule} actions={props.actions}>
+      <Titre nom="Synthèse">
         <span className="mono preuve">{affaire.reference}</span>, ouverte le {formaterDate(affaire.creee_le)} par{" "}
         {affaire.responsable}
         {affaire.statut === "cloturee" && <strong>. Affaire clôturée.</strong>}
@@ -132,10 +93,10 @@ export function Synthese(props: {
             <p className="aide">Rien en attente dans cette affaire.</p>
           ) : (
             <ul className="rangs">
-              {taches.map(([texte, onglet, incident]) => (
-                <li key={texte} className={incident ? "incident" : undefined}>
-                  <a href={`#${affaire.id}/${onglet}`}>
-                    <span>{texte}</span>
+              {taches.map((t) => (
+                <li key={t.titre} className={t.echec ? "incident" : undefined}>
+                  <a href={`#${affaire.id}/${t.vers}`}>
+                    <span>{t.titre}</span>
                     <Icone de={ArrowRight} />
                   </a>
                 </li>

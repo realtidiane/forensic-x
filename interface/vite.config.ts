@@ -4,6 +4,8 @@ import { defineConfig } from "vite";
 // En développement, reproduit la passerelle : une seule adresse pour l'interface, l'API et Keycloak.
 export default defineConfig({
   plugins: [react()],
+  // Une police glissée dans la feuille de style serait refusée par la passerelle (font-src).
+  build: { assetsInlineLimit: 0 },
   server: {
     proxy: {
       "/api/liens": "http://127.0.0.1:8001",

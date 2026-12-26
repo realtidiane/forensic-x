@@ -35,7 +35,7 @@ export function Application({ moi }: { moi: Moi }) {
   const [placeMenu, setPlaceMenu] = useState<HTMLElement | null>(null);
   const suivi = useActivite();
   // « affaire/écran/détail », ou le nom d'une page.
-  const [page = "", onglet, analyse] = ancre.split("/");
+  const [page = "", onglet, analyse, reste] = ancre.split("/");
   const dossier = /^[0-9a-f-]{36}$/.test(page);
 
   const chargerSuivi = suivi.charger;
@@ -74,8 +74,8 @@ export function Application({ moi }: { moi: Moi }) {
       window.removeEventListener("keydown", raccourci);
     };
   }, []);
-  // Choisir une autre preuve dans la liste ne remonte pas la page.
-  const ecran = onglet === "preuves" ? `${page}/preuves` : ancre;
+  // Choisir une autre preuve ou une autre façon de lire ne remonte pas la page.
+  const ecran = onglet === "preuves" || onglet === "comprendre" ? `${page}/${onglet}` : ancre;
   // Les navigateurs récents rendent une promesse : elle ne doit pas sortir de l'effet.
   useEffect(() => void window.scrollTo(0, 0), [ecran]);
 
@@ -104,9 +104,9 @@ export function Application({ moi }: { moi: Moi }) {
   const preuves = new Map(registre?.preuves.map((p) => [p.id, p.nom]));
 
   const lien = (p: Page) => (
-    <a key={p.ancre} href={`#${p.ancre}`} aria-current={page === p.ancre ? "page" : undefined}>
+    <a key={p.ancre} href={`#${p.ancre}`} data-nom={p.nom} aria-current={page === p.ancre ? "page" : undefined}>
       <Icone de={p.icone} />
-      {p.nom}
+      <span className="nom">{p.nom}</span>
       {p.marque}
     </a>
   );
@@ -116,7 +116,7 @@ export function Application({ moi }: { moi: Moi }) {
     ? [
         { nom: "Affaires", vers: "#affaires" },
         ...(courante ? [{ nom: courante.reference, vers: `#${page}`, reference: true }] : []),
-        { nom: onglets.find((o) => o.code === onglet)?.nom ?? "Synthèse" },
+        ...onglets.filter((o) => o.code === onglet).map((o) => ({ nom: o.nom })),
       ]
     : [
         ...(page === "nouvelle" ? [{ nom: "Affaires", vers: "#affaires" }] : []),
@@ -133,6 +133,7 @@ export function Application({ moi }: { moi: Moi }) {
           apres={actualiser}
           onglet={onglet}
           analyse={analyse}
+          reste={reste}
           suivie={activites.get(page)}
           menu={placeMenu}
         />
@@ -184,19 +185,20 @@ export function Application({ moi }: { moi: Moi }) {
           )}
           {/* L'affaire ouverte y range ses propres rubriques. */}
           <div ref={setPlaceMenu} />
-          {!dossier && affaires && (
-            <nav aria-label="Affaires récentes">
+          {affaires && (affaires.length === 0 || affaires.some((a) => a.id !== page)) && (
+            <nav aria-label="Affaires récentes" className="recentes">
               <h2>Affaires récentes</h2>
               {affaires.length === 0 && (
                 <p className="aide">{responsable ? "Aucune affaire ouverte." : "Aucune affaire ne vous est confiée."}</p>
               )}
-              {[...affaires]
+              {affaires
+                .filter((a) => a.id !== page)
                 .sort((a, b) => derniere(b).localeCompare(derniere(a)))
                 .slice(0, RECENTES)
                 .map((a) => (
-                  <a key={a.id} href={`#${a.id}`} title={a.intitule}>
+                  <a key={a.id} href={`#${a.id}`} data-nom={`${a.reference}, ${a.intitule}`}>
                     <span>
-                      <span className="mono preuve">{a.reference}</span> {a.intitule}
+                      <span className="mono preuve">{a.reference}</span> <small>{a.intitule}</small>
                     </span>
                   </a>
                 ))}

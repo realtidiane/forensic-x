@@ -125,8 +125,15 @@ async function cas(nom, fn) {
   }
 }
 /** Le lien d'un écran de l'affaire ouverte. Son nom se termine parfois par un nombre ou un état. */
-const ecran = (page, nom) => page.getByRole("navigation", { name: "Affaire ouverte" })
+const ecran = (page, nom) => page
+  .getByRole("navigation", { name: /^(Étapes de l'affaire|Suivi de l'affaire|Affaire ouverte)$/ })
   .getByRole("link", { name: new RegExp(`^${nom}( |$)`) });
+/** Les vues détaillées sont repliées dans le menu. */
+const detailler = async (page) => {
+  const vues = page.getByRole("navigation", { name: "Affaire ouverte" }).locator("details");
+  await vues.waitFor();
+  if (!(await vues.evaluate((d) => d.open))) await vues.locator("summary").click();
+};
 const photo = (p, nom) => IMAGES && p.screenshot({ path: `${IMAGES}/${nom}.png` });
 const dire = (r) => `${r.code} ${typeof r.detail === "string" ? r.detail : JSON.stringify(r.detail ?? r.json).slice(0, 300)}`;
 const resume = (x) => `${x.etat} | ${x.message} | ${JSON.stringify(x.constats ?? null)}`;
@@ -233,8 +240,9 @@ await cas("S chronologie, fin avant début", async () => {
   const { page } = gens.ana;
   await page.goto(`${URL_SITE}/#${affaire}`);
   await page.reload();
+  await detailler(page);
   await ecran(page, "Chronologie").click();
-  await page.getByLabel("Du").fill("12/09/2020");
+  await page.getByLabel("Du", { exact: true }).fill("12/09/2020");
   await page.getByLabel("au", { exact: true }).fill("11/09/2020");
   await attendre(1200);
   return (await page.getByRole("main").innerText()).split("\n").slice(-6).join(" / ");
@@ -276,13 +284,13 @@ await cas("B outils proposés par extension", async () => {
   const { page } = gens.ana;
   await page.goto(`${URL_SITE}/#${b}/preuves`);
   await page.reload();
-  const liste = page.getByRole("region", { name: "Preuves de l'affaire" }).getByRole("link");
+  const liste = page.getByRole("navigation", { name: "Preuves de l'affaire" }).getByRole("link");
   await liste.first().waitFor();
   for (const lien of await liste.all()) {
-    const nom = await lien.innerText();
+    const nom = await lien.locator(".mono").innerText();
     await lien.click();
     const fiche = page.getByRole("region", { name: nom, exact: true });
-    vus.push(`${nom} : ${(await fiche.locator(".copies button").allInnerTexts()).join(", ")}`);
+    vus.push(`${nom} : ${(await fiche.getByRole("button").allInnerTexts()).join(", ")}`);
   }
   await photo(page, "extensions");
   return "\n   " + vus.join("\n   ");
