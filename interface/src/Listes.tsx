@@ -2,9 +2,11 @@ import { ChevronRight, FolderPlus } from "lucide-react";
 import { useState } from "react";
 import { nommerOutil } from "./Analyses";
 import {
-  Attente, BarreGravites, compterGraves, Depuis, Erreur, EtatAnalyse, Icone, Titre,
+  Attente, BarreGravites, compterGraves, Depuis, Erreur, EtatAnalyse, Icone, Titre, useTri,
 } from "./composants";
 import { formaterDate, formaterTaille, simplifier } from "./format";
+import { glisser } from "./mouvement";
+import { Trace } from "./Sceau";
 import type { Activite, ActiviteDuRegistre, ResumeAffaire } from "./service";
 
 export const nombre = (n: number) => n.toLocaleString("fr");
@@ -20,21 +22,26 @@ export const OuvrirUneAffaire = () => (
 export function TableauDesAffaires(props: { affaires: ResumeAffaire[]; activite?: Activite }) {
   const suivies = new Map(props.activite?.affaires.map((a) => [a.affaire_id, a]));
   const derniere = (a: ResumeAffaire) => suivies.get(a.id)?.derniere ?? a.creee_le;
-  const triees = [...props.affaires].sort((a, b) => derniere(b).localeCompare(derniere(a)));
+  const { triees, colonne, place } = useTri(
+    [...props.affaires].sort((a, b) => derniere(b).localeCompare(derniere(a))),
+    {
+      affaire: (a) => a.reference,
+      preuves: (a) => a.preuves,
+      analyses: (a) => suivies.get(a.id)?.analyses ?? 0,
+      alertes: (a) => compterGraves(suivies.get(a.id)?.alertes),
+      activite: (a) => Date.parse(derniere(a)),
+    },
+  );
   return (
     <div className="defilement" tabIndex={0} role="region" aria-label="État des affaires">
       <table>
         <thead>
           <tr>
-            <th scope="col">Affaire</th>
-            <th scope="col" className="nombre">
-              Preuves
-            </th>
-            <th scope="col" className="nombre">
-              Analyses
-            </th>
-            <th scope="col">Alertes par gravité</th>
-            <th scope="col">Dernière activité</th>
+            {colonne("affaire", "Affaire")}
+            {colonne("preuves", "Preuves", true)}
+            {colonne("analyses", "Analyses", true)}
+            {colonne("alertes", "Alertes par gravité")}
+            {colonne("activite", "Dernière activité")}
           </tr>
         </thead>
         <tbody>
@@ -42,7 +49,7 @@ export function TableauDesAffaires(props: { affaires: ResumeAffaire[]; activite?
             const s = suivies.get(a.id);
             const alertes = Object.values(s?.alertes ?? {}).reduce((x, y) => x + y, 0);
             return (
-              <tr key={a.id} className="vers">
+              <tr key={a.id} className="vers" style={place(a.id)}>
                 <td className="texte">
                   <a href={`#${a.id}`} className="nom mono preuve">
                     {a.reference}
@@ -145,6 +152,12 @@ export function PagePreuves(props: {
       (!affaire || p.affaire_id === affaire) &&
       simplifier(`${p.nom} ${p.nature} ${p.sha256}`).includes(simplifier(recherche.trim())),
   );
+  const { triees, colonne, place } = useTri(vues ?? [], {
+    nom: (p) => p.nom,
+    affaire: (p) => references.get(p.affaire_id) ?? "",
+    taille: (p) => p.taille,
+    date: (p) => Date.parse(p.deposee_le),
+  });
   return (
     <>
       <Titre nom="Preuves">
@@ -184,18 +197,16 @@ export function PagePreuves(props: {
           <table>
             <thead>
               <tr>
-                <th scope="col">Preuve</th>
-                <th scope="col">Affaire</th>
-                <th scope="col" className="nombre">
-                  Taille
-                </th>
-                <th scope="col">Déposée</th>
-                <th scope="col">Début de l'empreinte</th>
+                {colonne("nom", "Preuve")}
+                {colonne("affaire", "Affaire")}
+                {colonne("taille", "Taille", true)}
+                {colonne("date", "Déposée")}
+                <th scope="col">Empreinte</th>
               </tr>
             </thead>
             <tbody>
-              {vues.map((p) => (
-                <tr key={p.id} className="vers">
+              {triees.map((p) => (
+                <tr key={p.id} className="vers" style={place(p.id)}>
                   <td className="texte">
                     <a className="nom mono" href={`#${p.affaire_id}/preuves/${p.id}`}>
                       {p.nom}
@@ -206,7 +217,10 @@ export function PagePreuves(props: {
                   <td className="nombre">{formaterTaille(p.taille)}</td>
                   <td>{formaterDate(p.deposee_le)}</td>
                   <td className="mono" title={p.sha256}>
-                    {p.sha256.slice(0, 16)}
+                    <span className="releve-ligne">
+                      <Trace sha256={p.sha256} />
+                      {p.sha256.slice(0, 16)}…
+                    </span>
                   </td>
                 </tr>
               ))}
@@ -247,7 +261,7 @@ export function PageAnalyses(props: {
           <div className="segments" role="group" aria-label="État">
             {([["", "Toutes"], ["actives", "En cours"], ["echouees", "En échec"], ["finies", "Finies"]] as const).map(
               ([code, nom]) => (
-                <button key={code} aria-pressed={etat === code} onClick={() => setEtat(code)}>
+                <button key={code} aria-pressed={etat === code} onClick={() => glisser(() => setEtat(code), "tri")}>
                   {nom}
                 </button>
               ),

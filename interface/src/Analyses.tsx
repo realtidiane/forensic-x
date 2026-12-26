@@ -4,7 +4,7 @@ import {
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { FiltresAlertes, ReglesAlertes, type Tri, triVide } from "./Alertes";
 import {
-  Attente, Depuis, Empreinte, Erreur, EtatAnalyse, Gravite, Icone, nommerEtat, Titre,
+  Attente, Depuis, Empreinte, Erreur, EtatAnalyse, Etapes, Gravite, Icone, nommerEtat, Titre,
 } from "./composants";
 import { DetailConstat } from "./DetailConstat";
 import { formaterAvance, formaterDate, formaterInstant, formaterTaille } from "./format";
@@ -118,7 +118,7 @@ function Liste({ analyses, preuves, annuler, ouvrir }: Lecture) {
                 depuis <Depuis instant={a.demandee_le} />
               </small>
             )}
-            {a.etat === "en_cours" && <div className="balayage" />}
+            {!a.finie_le && <Etapes etat={a.etat} />}
           </div>
           <div className="suite">
             {annuler && !a.finie_le && !a.annulee_le && (

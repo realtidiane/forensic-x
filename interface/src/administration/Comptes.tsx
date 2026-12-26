@@ -2,7 +2,7 @@ import {
   ArrowLeft, Ban, Check, CircleAlert, KeyRound, LockOpen, LogOut, RotateCcw, UserPlus,
 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
-import { annoncer, Panneau, Champ, Depuis, Erreur, Icone, Pastille, valeurs } from "../composants";
+import { annoncer, Panneau, Champ, Depuis, Erreur, Icone, Pastille, useTri, valeurs } from "../composants";
 import { formaterDate } from "../format";
 import { appeler } from "../service";
 import { JournalDesComptes } from "./Journal";
@@ -26,6 +26,13 @@ export function Comptes() {
       (!role || (role === "aucun" ? c.roles.length === 0 : c.roles.includes(role as NomRole))) &&
       (!etat || c.actif === (etat === "actif")),
   );
+  const { triees, colonne, place } = useTri(vus?.map((c) => ({ ...c, id: c.sujet })) ?? [], {
+    personne: nommer,
+    etat: (c) => (c.actif ? 0 : 1),
+    roles: (c) => c.roles.join(),
+    affaires: (c) => c.affaires ?? 0,
+    connexion: (c) => (c.derniere_connexion ? Date.parse(c.derniere_connexion) : 0),
+  });
   return (
     <>
       <div className="titre">
@@ -55,18 +62,18 @@ export function Comptes() {
           <table>
             <thead>
               <tr>
-                <th scope="col">Personne</th>
-                <th scope="col">État</th>
-                <th scope="col">Rôles</th>
-                <th scope="col" className="nombre">Affaires ouvertes</th>
-                <th scope="col">Dernière connexion</th>
+                {colonne("personne", "Personne")}
+                {colonne("etat", "État")}
+                {colonne("roles", "Rôles")}
+                {colonne("affaires", "Affaires ouvertes", true)}
+                {colonne("connexion", "Dernière connexion")}
               </tr>
             </thead>
             <tbody>
-              {vus.map((c) => (
-                <tr key={c.sujet} className={c.actif ? "" : "inactif"}>
+              {triees.map((c) => (
+                <tr key={c.sujet} className={c.actif ? "vers" : "vers inactif"} style={place(c.id)}>
                   <td className="texte">
-                    <a href={`#comptes/${c.sujet}`}>{nommer(c)}</a>
+                    <a className="nom" href={`#comptes/${c.sujet}`}>{nommer(c)}</a>
                     <small>{c.identifiant}, {c.courriel}</small>
                   </td>
                   <td><EtatCompte actif={c.actif} /></td>

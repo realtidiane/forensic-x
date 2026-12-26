@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
-import { Icone } from "./composants";
+import { useId, useState } from "react";
+import { Icone, useFenetre } from "./composants";
 import { simplifier } from "./format";
 
 export interface Destination {
@@ -14,11 +14,10 @@ export interface Destination {
 
 /** Aller n'importe où au clavier : Ctrl+K, quelques lettres, Entrée. */
 export function Palette(props: { pages: Destination[]; fermer: () => void }) {
-  const boite = useRef<HTMLDialogElement>(null);
+  const { boite, onClose } = useFenetre(props.fermer);
   const [saisie, setSaisie] = useState("");
   const [rang, setRang] = useState(0);
   const id = useId();
-  useEffect(() => boite.current?.showModal(), []);
   const mots = simplifier(saisie).split(/\s+/);
   const vues = props.pages
     .filter((d) => mots.every((m) => simplifier(`${d.nom} ${d.detail ?? ""} ${d.indice ?? ""}`).includes(m)))
@@ -29,7 +28,7 @@ export function Palette(props: { pages: Destination[]; fermer: () => void }) {
     boite.current?.close();
   };
   return (
-    <dialog ref={boite} className="palette" aria-label="Aller à une affaire, une preuve ou une page" onClose={props.fermer}>
+    <dialog ref={boite} className="palette" aria-label="Aller à une affaire, une preuve ou une page" onClose={onClose}>
       <input
         role="combobox"
         aria-expanded="true"

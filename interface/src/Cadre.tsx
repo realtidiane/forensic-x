@@ -19,6 +19,8 @@ export function Cadre(props: {
   menu: ReactNode;
   fil: Etape[];
   chercher?: () => void;
+  /** L'administration : ses rubriques sont en haut, et l'écran prend toute la largeur. */
+  regie?: boolean;
   children: ReactNode;
 }) {
   const [deplie, setDeplie] = useState(false);
@@ -35,7 +37,7 @@ export function Cadre(props: {
     return () => window.removeEventListener("hashchange", replier);
   }, []);
   return (
-    <div className={reduit ? "cadre reduit" : "cadre"}>
+    <div className={props.regie ? "cadre regie" : reduit ? "cadre reduit" : "cadre"}>
       <header className={deplie ? "rail deplie" : "rail"}>
         <div className="tete">
           <a href="#" className="marque">
@@ -50,7 +52,7 @@ export function Cadre(props: {
         <div className="rubriques" onPointerOver={nommer} onPointerLeave={() => setEtiquette(undefined)} onFocus={nommer} onBlur={() => setEtiquette(undefined)}>
           {props.menu}
         </div>
-        {reduit && etiquette && (
+        {reduit && !props.regie && etiquette && (
           <span className="etiquette-menu" style={{ top: etiquette.haut }} aria-hidden="true">
             {etiquette.nom}
           </span>
@@ -58,8 +60,9 @@ export function Cadre(props: {
         <Compte moi={props.moi} />
       </header>
       <div className="colonne">
-        <div className="entete">
-          <button
+        {/* En haut, la rubrique choisie dit déjà où l'on est : le fil ne sert qu'à remonter d'une fiche. */}
+        {(!props.regie || props.fil.length > 2) && <div className="entete">
+          {!props.regie && <button
             className="nu reduire"
             aria-label={reduit ? "Élargir le menu" : "Réduire le menu"}
             title={reduit ? "Élargir le menu" : "Réduire le menu"}
@@ -69,7 +72,7 @@ export function Cadre(props: {
             }}
           >
             <Icone de={reduit ? PanelLeftOpen : PanelLeftClose} />
-          </button>
+          </button>}
           <nav className="fil" aria-label="Fil d'Ariane">
             <ol>
               {props.fil.map((e, i) => (
@@ -90,7 +93,7 @@ export function Cadre(props: {
               <kbd>Ctrl K</kbd>
             </button>
           )}
-        </div>
+        </div>}
         <main>{props.children}</main>
       </div>
       <Annonces />

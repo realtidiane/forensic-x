@@ -4,7 +4,7 @@ import {
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { nommerOutil } from "./Analyses";
 import {
-  Attente, BarreGravites, compterGraves, Depuis, Erreur, EtatAnalyse, Gravite, type Gravites, Icone, rang, Titre,
+  Attente, BarreGravites, compterGraves, Depuis, Erreur, EtatAnalyse, Etapes, Gravite, type Gravites, Icone, rang, Titre,
 } from "./composants";
 import { nommerRegle, type Regle } from "./Details";
 import { enMoments, ouvrirSur, useAlertesGraves } from "./Enquete";
@@ -238,20 +238,6 @@ function Valeur({ n }: { n: number }) {
   const [vu, setVu] = useState({ n, fois: 0 });
   if (vu.n !== n) setVu({ n, fois: vu.fois + 1 });
   return <strong key={vu.fois} className={vu.fois ? "changee" : undefined}>{nombre(n)}</strong>;
-}
-
-/** Où en est une analyse. Le moteur ne dit pas sa progression : l'écran montre l'étape, jamais un pourcentage. */
-function Etapes({ etat }: { etat: Analyse["etat"] }) {
-  const ici = etat === "en_attente" ? 0 : 1;
-  return (
-    <ol className="etapes-analyse">
-      {["En attente", "En cours", "Résultats"].map((nom, i) => (
-        <li key={nom} className={i < ici ? "faite" : i === ici ? "ici" : undefined} aria-current={i === ici ? "step" : undefined}>
-          {nom}
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 /** Des gestes de même nature qui se suivent dans une affaire tiennent en une ligne. */

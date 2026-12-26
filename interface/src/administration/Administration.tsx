@@ -34,6 +34,7 @@ export function Administration({ moi }: { moi: Moi }) {
   const nom = pages.find((p) => p.ancre === page)?.nom ?? "Page inconnue";
   return (
     <Cadre
+      regie
       moi={moi}
       fil={[
         { nom: "Administration", vers: "#" },

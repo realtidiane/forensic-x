@@ -257,10 +257,6 @@ a.tuile:hover > span { text-decoration: underline; }
 .point::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentcolor; animation: onde 2s ease-out infinite; }
 @keyframes onde { from { opacity: 0.6; scale: 1; } to { opacity: 0; scale: 2.8; } }
 
-/* Une barre qui avance sans chiffre : le moteur ne dit pas où il en est, l'écran non plus. */
-.balayage { position: relative; height: 3px; margin: 0.45rem 0 0.3rem; border-radius: 2px; background: var(--releve); overflow: hidden; }
-.balayage::after { content: ""; position: absolute; inset: 0 70% 0 0; border-radius: 2px; background: var(--action); animation: balayer 1.8s ease-in-out infinite alternate; }
-@keyframes balayer { to { transform: translateX(233%); } }
 
 /* L'écran attend une réponse. Rien ne paraît si elle vient vite. */
 .attente { display: grid; gap: 0.7rem; padding: var(--e-4) 0; animation: paraitre 200ms 300ms backwards; }
@@ -355,7 +351,7 @@ tbody tr:hover { background: var(--survol); }
 td { white-space: nowrap; }
 td.texte { min-width: 9rem; white-space: normal; overflow-wrap: anywhere; }
 td.nombre, th.nombre { text-align: right; }
-td code { display: block; max-height: 7rem; overflow: auto; min-width: 10rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--encre-douce); font-size: var(--t-1); line-height: 1.5; scrollbar-width: thin; }
+td code { display: block; max-height: 9rem; overflow: auto; min-width: 10rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--encre-douce); font-size: var(--t-1); line-height: 1.5; scrollbar-width: thin; }
 td small { display: block; white-space: normal; overflow-wrap: anywhere; }
 td.date { min-width: 7.5rem; white-space: normal; }
 /* Une ligne entière mène au même endroit que son lien. */
@@ -521,8 +517,8 @@ small.vif { color: var(--action); }
 .toile path.rejete { stroke-dasharray: 3 5; opacity: 0.6; }
 .toile g { transition: opacity var(--vite); }
 .toile .estompe { opacity: 0.12; }
-.toile text { fill: var(--encre); font: 12px var(--mono); }
-.toile text.genre { fill: var(--encre-douce); font: 11.5px "Mona Sans Variable", sans-serif; }
+.toile text { fill: var(--encre); font: 13px var(--mono); }
+.toile text.genre { fill: var(--encre-douce); font: 13px "Mona Sans Variable", sans-serif; }
 .toile .noeud { cursor: pointer; }
 .toile .noeud rect { fill: var(--creux); stroke: var(--trait-fort); }
 .toile .noeud:hover rect, .toile .noeud:focus rect { stroke: var(--action); }
@@ -636,31 +632,6 @@ main:has(.trois-volets) { padding-bottom: var(--e-4); }
 .rubriques nav.recentes a > span { display: grid; line-height: 1.3; padding-block: 0.3rem; }
 .rubriques nav.recentes small { overflow: hidden; text-overflow: ellipsis; }
 .rubriques nav.recentes a[aria-current] { box-shadow: inset 3px 0 0 var(--preuve); }
-.tete-affaire { margin-bottom: var(--e-4); }
-.tete-affaire > header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 0.8rem; }
-.secondaire { display: flex; flex-wrap: wrap; gap: 0.15rem; }
-.secondaire a, .secondaire button { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 1.875rem; padding: 0.2rem 0.55rem; border-radius: var(--rayon); color: var(--encre-douce); font-weight: 550; text-decoration: none; }
-.secondaire a:hover, .secondaire a[aria-current] { color: var(--encre); background: var(--releve); }
-.chemin { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--trait); border-radius: var(--rayon-panneau) var(--rayon-panneau) 0 0; background: var(--papier); overflow: hidden; }
-.chemin a { position: relative; display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 1rem; color: inherit; text-decoration: none; transition: background var(--vite); }
-.chemin a:first-child { padding-left: 1rem; }
-.chemin a + a { border-left: 1px solid var(--trait); }
-.chemin a { background: var(--papier); }
-.chemin a:hover { background: var(--survol); }
-.chemin a[aria-current] { background: var(--choisi); box-shadow: inset 0 -2px 0 var(--action); }
-.chemin i { z-index: 2; display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border: 1.5px solid var(--bord-champ); border-radius: 50%; font-style: normal; font-weight: 650; color: var(--encre-douce); }
-.chemin a.fait i { color: var(--sur-preuve); background: var(--preuve); border-color: var(--preuve); }
-.chemin a[aria-current] i { color: var(--sur-action); background: var(--action); border-color: var(--action); }
-.chemin span { display: grid; z-index: 2; min-width: 0; }
-.chemin strong { font-size: var(--t-4); line-height: 1.3; }
-.prochaine { display: flex; align-items: center; gap: 0.9rem; padding: 0.7rem 1rem; border: 1px solid var(--trait); border-top: 0; border-radius: 0 0 var(--rayon-panneau) var(--rayon-panneau); background: var(--creux); }
-.prochaine > .icone { width: 1.25rem; height: 1.25rem; color: var(--action); }
-.prochaine.incident { color: inherit; } .prochaine.incident > .icone { color: var(--incident); }
-.prochaine > div { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6rem; overflow-wrap: anywhere; }
-.prochaine > div > small { flex-basis: 100%; }
-.prochaine > div > strong { font-size: var(--t-3); }
-.prochaine > div > span { color: var(--encre-douce); }
-.prochaine .action { min-height: 2.15rem; padding-inline: 1rem; }
 
 .deux-volets { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: 1.15rem; align-items: start; }
 .deux-volets .v-liste { border: 1px solid var(--trait); border-radius: var(--rayon-panneau); overflow: hidden; background: var(--papier); }
@@ -688,11 +659,6 @@ button.large { width: 100%; margin-bottom: 0.75rem; min-height: 2.15rem; }
 .actes span { display: grid; }
 .parcours-preuve .icone { margin-top: 0; }
 
-.barre-vues { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
-.barre-vues nav { display: flex; flex: 1; gap: 0.15rem; }
-.barre-vues nav a { padding: 0.35rem 0.85rem; border-radius: 99px; color: var(--encre-douce); font-weight: 550; text-decoration: none; white-space: nowrap; }
-.barre-vues nav a:hover { color: var(--encre); background: var(--survol); }
-.barre-vues nav a[aria-current] { color: var(--encre); background: var(--releve); }
 .tiroir { position: sticky; top: calc(var(--haut) + 1rem); max-height: calc(100vh - var(--haut) - 2rem); overflow-y: auto; }
 .tiroir .etape { margin: 0; padding: 0.9rem 1rem; border-color: var(--action); animation: glisser 160ms ease-out; }
 .tiroir .choix { display: grid; }
@@ -709,11 +675,6 @@ button.large { width: 100%; margin-bottom: 0.75rem; min-height: 2.15rem; }
 @media (max-width: 1240px) { .trois-volets { grid-template-columns: 13.5rem minmax(0, 1fr); height: auto; overflow: visible; } .v-detail { grid-column: 1 / -1; border: 0; border-top: 1px solid var(--trait); } }
 @media (max-width: 860px) {
   .trois-volets, .deux-volets { grid-template-columns: minmax(0, 1fr); }
-  .chemin a { flex-direction: column; gap: 0.25rem; padding: 0.6rem 0.4rem !important; text-align: center; }
-  .chemin a::before { display: none; }
-  .prochaine { flex-wrap: wrap; }
-  .prochaine .action { width: 100%; }
-  .barre-vues nav { flex-basis: 100%; overflow-x: auto; }
   .v-liste { border-right: 0; }
   button.reduire { display: none; }
   .cadre { grid-template-columns: minmax(0, 1fr); align-content: start; }
@@ -863,37 +824,11 @@ button.jeton { min-height: 1.75rem; padding: 0 0.6rem 0 0.75rem; border-radius: 
 .toile-frise .bulle dl > .incident { color: var(--incident); }
 .toile-frise .bulle dd { color: var(--encre); }
 
-/* ---- L'affaire : trois étapes et la prochaine action, sur une ligne ---- */
-.tete-affaire { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); margin-bottom: 1rem; border: 1px solid var(--trait); border-radius: var(--rayon-panneau); background: var(--papier); box-shadow: var(--lueur); overflow: hidden; }
-.tete-affaire > header { grid-column: 1 / -1; align-items: center; margin: 0; padding: 0.95rem 1.25rem 0.6rem; }
-.tete-affaire > header > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.9rem; }
-.tete-affaire h1 { font-size: 1.5rem; }
-.tete-affaire > header .mono { font-size: var(--t-3); }
-.secondaire :is(a, button) { font-weight: 450; }
-.chemin { border: 0; border-top: 1px solid var(--trait); border-radius: 0; grid-template-columns: repeat(3, auto); }
-.chemin a, .chemin a:first-child { padding: 0.8rem 1.25rem; gap: 0.7rem; }
-.chemin a + a { border-left: 0; }
-.chemin a + a::before { content: ""; position: absolute; left: -0.5rem; top: calc(50% - 1px); width: 1rem; height: 1.5px; background: var(--trait-fort); }
-.chemin strong { font-size: var(--t-3); }
-.chemin i { width: 1.6rem; height: 1.6rem; font-size: var(--t-1); }
-.chemin a.fait i { background: color-mix(in srgb, var(--preuve-trait) 16%, transparent); color: var(--preuve); border-color: var(--preuve-trait); }
-.chemin a[aria-current] { background: none; box-shadow: none; }
-.chemin a small { white-space: nowrap; }
-.tete-affaire .prochaine { padding: 0.6rem 1.25rem; border: 0; border-top: 1px solid var(--trait); border-left: 1px solid var(--trait); border-radius: 0; background: var(--creux); }
-.prochaine > div > strong { font-weight: 560; }
-.prochaine > div > span { flex-basis: 100%; font-size: var(--t-1); }
-.prochaine > div > small { color: var(--action); }
 
 /* ---- Lire : liste à gauche, détail à droite ---- */
 .enquete { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .enquete.avec-tiroir { grid-template-columns: minmax(0, 1fr) 24rem; }
 .e-corps { display: grid; gap: 1rem; min-width: 0; align-content: start; }
-.barre-vues { margin: 0; justify-content: space-between; } .barre-vues nav { flex: none !important; }
-.barre-vues nav { display: flex; gap: 0.2rem; padding: 0.2rem; border: 1px solid var(--trait); border-radius: 10px; background: var(--creux); }
-.barre-vues nav a { display: flex; align-items: center; gap: 0.45rem; min-height: 1.875rem; padding: 0 0.95rem; border-radius: 7px; color: var(--encre-douce); font-weight: 520; text-decoration: none; background: none; transition: background var(--vite), color var(--vite); }
-.barre-vues nav a:hover { color: var(--encre); }
-.barre-vues nav a[aria-current] { color: var(--encre); background: var(--releve); box-shadow: var(--lueur), 0 1px 2px rgb(0 0 0 / 0.18); }
-.barre-vues nav b { min-width: 1.2rem; padding: 0 0.3rem; border-radius: 99px; font-size: 0.7rem; font-weight: 600; text-align: center; color: var(--sur-action); background: var(--action); }
 .pose-question { padding: 1.25rem; }
 .maitre-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(25rem, 0.82fr); border: 1px solid var(--trait); overflow: clip; }
 .liens-vue { grid-template-columns: minmax(0, 1.35fr) minmax(24rem, 0.9fr); }
@@ -964,7 +899,7 @@ button.rang:focus-visible { outline-offset: -2px; }
 
 /* Carte des liens */
 .carte-liens { padding: 1rem 1.25rem; }
-.carte-liens .toile svg { min-width: 36rem; }
+.carte-liens .toile svg { min-width: 36rem; max-width: 52rem; }
 .carte-liens .noeud rect { rx: 9; fill: var(--creux); }
 .carte-liens .preuve rect:first-of-type { stroke: color-mix(in srgb, var(--preuve-trait) 50%, transparent); }
 .carte-liens .noeud.confirme rect { stroke: var(--action); }
@@ -977,6 +912,7 @@ button.rang:focus-visible { outline-offset: -2px; }
 
 /* ---- Listes du tableau de bord ---- */
 .titre { margin-bottom: 1.15rem; }
+.titre > h1 { flex: 1; }
 .barres { display: flex; align-items: end; gap: 4px; height: 1.9rem; }
 .barres i { flex: 1; border-radius: 3px 3px 0 0; background: color-mix(in srgb, var(--serie) 55%, transparent); } .barres i:last-child { background: var(--serie); }
 .mes-affaires { padding: 0.35rem 0 0.4rem; }
@@ -996,7 +932,6 @@ button.rang:focus-visible { outline-offset: -2px; }
 .v-liste a[aria-current] { background: var(--releve); box-shadow: inset 3px 0 0 var(--preuve-trait); }
 .v-liste a > span:not(.vignette) { display: grid; gap: 0.2rem; min-width: 0; }
 .v-liste a > .vignette { display: grid; margin-top: 0.1rem; }
-.v-liste .dessin { height: 0.85rem; max-width: none; opacity: 0.8; }
 .parcours-preuve { padding: 1.35rem 1.5rem 1.6rem; }
 .parcours-preuve > header { display: flex; align-items: center; gap: 0.9rem; padding-bottom: 1.15rem; border-bottom: 1px solid var(--trait); }
 .parcours-preuve > header h2 { font-size: 1.1rem; }
@@ -1043,11 +978,9 @@ button.renvoi:is(:hover, [aria-pressed="true"]) { color: var(--sur-action); back
 .sources small { display: block; } .sources code { display: block; font-size: var(--t-1); color: var(--encre-douce); overflow-wrap: anywhere; }
 
 
-@media (max-width: 1400px) { .tete-affaire { grid-template-columns: auto minmax(0, 1fr); } .chemin a, .chemin a:first-child { padding-inline: 0.85rem; } .chemin a + a::before { display: none; } }
 @media (max-width: 1320px) { .deux-volets.avec-scelle { grid-template-columns: 16rem minmax(0, 1fr); } .avec-scelle .etiquette { position: static; grid-column: 2; max-width: 26rem; } }
 @media (max-width: 1240px) {
   .grille, .redaction, .enquete.avec-tiroir { grid-template-columns: minmax(0, 1fr); }
-  .tete-affaire { grid-template-columns: minmax(0, 1fr); } .tete-affaire .prochaine { border-left: 0; }
   .marge, .tiroir { position: static; }
   .trois-volets { grid-template-columns: 14rem minmax(0, 1fr); height: auto; } .trois-volets .v-detail { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--trait); }
 }
@@ -1057,9 +990,6 @@ button.renvoi:is(:hover, [aria-pressed="true"]) { color: var(--sur-action); back
   .cadre, .cadre.reduit { grid-template-columns: minmax(0, 1fr); }
   .deux-volets.avec-scelle, .trois-volets { grid-template-columns: minmax(0, 1fr); } .avec-scelle .etiquette { grid-column: auto; }
   .mes-affaires li { grid-template-columns: minmax(0, 1fr); gap: 0.6rem; }
-  .chemin a, .chemin a:first-child { flex-direction: column; gap: 0.3rem; padding: 0.7rem 0.4rem; text-align: center; } .chemin a small { display: none; } .chemin { grid-template-columns: repeat(3, 1fr); }
-  .tete-affaire .prochaine { flex-wrap: wrap; } .tete-affaire .prochaine .action { width: 100%; }
-  .barre-vues { flex-direction: column; align-items: stretch; } .barre-vues nav { overflow-x: auto; } .barre-vues nav a { flex: 1; justify-content: center; white-space: nowrap; padding: 0 0.6rem; }
   .frise > header small { margin: 0; } .frise { padding-inline: 0.9rem; }
   button.rang { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 0.9rem; } button.rang > .gravite, button.rang > .genre-rang { grid-column: 1 / -1; }
   .deroule button.rang { grid-template-columns: auto minmax(0, 1fr); } .deroule .rang .vignette, .groupe small { display: none; }
@@ -1077,7 +1007,6 @@ button.renvoi:is(:hover, [aria-pressed="true"]) { color: var(--sur-action); back
 @media (max-width: 46rem) { .suite-bord .action { flex: none; } }
 
 /* ---- Ce que la seconde couche ajoute aux listes et aux détails ---- */
-.prochaine.calme { border: 0; } .prochaine.calme > .icone { color: var(--encre-douce); }
 .ancre { min-width: 0; scroll-margin-top: calc(var(--haut) + 0.5rem); }
 fieldset.actes { max-height: 45vh; overflow-y: auto; }
 .actes legend { margin-bottom: 0.4rem; font-weight: 600; }
@@ -1143,11 +1072,6 @@ body:has(.panier) .annonces { bottom: 5.5rem; }
 .moment path { animation: paraitre 300ms calc(420ms + var(--i) * 5ms) backwards; }
 .drapeau { animation: monter 320ms calc(420ms + var(--i) * 5ms) var(--elan) backwards; }
 
-.chemin a[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--action); transform-origin: left; animation: etirer 420ms var(--elan); }
-.chemin a[aria-current] i { animation: halo 700ms ease-out; }
-.prochaine { animation: paraitre 260ms ease-out; }
-.prochaine .action .icone { transition: translate 180ms var(--elan); }
-.prochaine .action:hover .icone { translate: 3px 0; }
 :is(button, .action):active { transform: scale(0.975); }
 
 .barres i { transform-origin: bottom; animation: pousser 520ms calc(300ms + var(--i) * 70ms) var(--elan) backwards; }
@@ -1205,7 +1129,7 @@ a:hover > .dessin circle { opacity: 0.8; transition: opacity 240ms calc(var(--i)
 .scelles .reste { width: auto; font-variant-numeric: tabular-nums; color: var(--preuve); }
 .sans-scelle { display: grid; place-items: center; width: 7.5rem; height: 7.5rem; padding: 1rem; border: 1px dashed var(--trait-fort); border-radius: 50%; font-size: var(--t-1); text-align: center; color: var(--encre-douce); }
 .identite { min-width: 0; }
-.identite h2 { margin: 0.1rem 0 0.35rem; font-size: clamp(1.75rem, 1.1rem + 1.7vw, 2.75rem); font-weight: 640; font-stretch: 116%; line-height: 1.08; letter-spacing: -0.035em; text-wrap: balance; overflow-wrap: anywhere; }
+.identite h2 { margin: 0.1rem 0 0.35rem; font-size: clamp(1.75rem, 1.1rem + 1.7vw, 2.75rem); font-weight: 640; font-stretch: 116%; line-height: 1.08; letter-spacing: -0.035em; word-spacing: 0.07em; text-wrap: balance; overflow-wrap: anywhere; }
 .identite h2 a { color: inherit; text-decoration: none; background: linear-gradient(currentcolor, currentcolor) 0 100% / 0 2px no-repeat; transition: background-size 320ms var(--elan); }
 .identite h2 a:hover { background-size: 100% 2px; }
 .identite p { font-size: var(--t-3); color: var(--encre-douce); }
@@ -1298,12 +1222,179 @@ th, td, time, .r-fin, .axe { font-variant-numeric: tabular-nums; }
 .etapes-analyse .faite::before { background: var(--action); }
 .etapes-analyse .ici { color: var(--encre); font-weight: 580; }
 /* La lumière passe sur l'étape où le moteur travaille ; elle ne dit pas combien il en reste. */
-.en_cours .etapes-analyse .ici::before { background: linear-gradient(90deg, transparent, var(--action), transparent) 0 0 / 60% 100% no-repeat var(--trait-fort); animation: passer 1700ms ease-in-out infinite; }
+.etapes-analyse.en_cours .ici::before { background: linear-gradient(90deg, transparent, var(--action), transparent) 0 0 / 60% 100% no-repeat var(--trait-fort); animation: passer 1700ms ease-in-out infinite; }
 @keyframes passer { from { background-position: -160% 0; } to { background-position: 260% 0; } }
 .fil-gestes li > .icone { width: 1.6rem; height: 1.6rem; border-radius: 5px; }
 
 .mes-affaires { padding: 0; border-top: 1px solid var(--trait); }
 .mes-affaires li { padding: 0.85rem 0.25rem; }
+
+/* ---- L'affaire ouverte : ce qu'elle est et ce qui reste à faire, puis son chemin ---- */
+.tete-affaire { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.35rem 1.1rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--trait); }
+.tete-affaire > header { display: contents; }
+.tete-affaire .dessin { width: 3.4rem; height: 3.4rem; }
+.tete-affaire .qui { min-width: 0; line-height: 1.25; }
+.tete-affaire h1 { font-size: 1.55rem; line-height: 1.15; overflow-wrap: anywhere; }
+.tete-affaire .qui .mono { font-size: var(--t-1); }
+.prochaine { grid-area: 1 / 3; display: flex; align-items: center; gap: 1.25rem; min-height: 3.75rem; padding-left: 1.25rem; border-left: 1px solid var(--trait-fort); animation: paraitre 260ms ease-out; }
+.prochaine > .icone { display: none; }
+.prochaine > div { display: grid; max-width: 21rem; line-height: 1.35; }
+.prochaine > div > span { color: var(--encre-douce); font-size: var(--t-1); }
+.prochaine > div > strong { font-size: var(--t-3); }
+.prochaine > div > small { display: none; }
+.prochaine .action { flex: none; min-height: 2.5rem; padding-inline: 1.1rem; }
+.prochaine .action .icone { transition: translate 180ms var(--elan); }
+.prochaine .action:hover .icone { translate: 3px 0; }
+.prochaine.incident { color: inherit; } .prochaine.incident strong { color: var(--incident); }
+.prochaine.calme:empty { border: 0; }
+.chemin { grid-column: 1 / 3; display: flex; margin-top: 0.35rem; }
+.chemin a { position: relative; display: flex; align-items: center; gap: 0.65rem; min-height: 3.1rem; padding: 0 0.25rem; color: inherit; text-decoration: none; }
+/* Le trait qui relie deux étapes prend la couleur de la preuve quand la première est faite. */
+.chemin a + a { margin-left: 3.75rem; }
+.chemin a + a::before { content: ""; position: absolute; right: calc(100% + 0.65rem); width: 2.45rem; height: 1px; background: var(--trait-fort); }
+.chemin a.fait + a::before { background: var(--preuve-trait); }
+.chemin i { display: grid; place-items: center; flex: none; width: 1.55rem; height: 1.55rem; border: 1px solid var(--bord-champ); border-radius: 50%; font-style: normal; font-size: var(--t-1); font-weight: 640; color: var(--encre-douce); transition: border-color var(--vite), color var(--vite); }
+.chemin a:hover i { color: var(--encre); border-color: var(--encre); }
+.chemin a.fait i { color: var(--preuve); border-color: var(--preuve-trait); }
+.chemin a[aria-current] i { color: var(--sur-plein); background: var(--plein); border-color: var(--plein); }
+.chemin a[aria-current]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--encre); view-transition-name: etape-active; }
+.chemin span { display: grid; min-width: 0; line-height: 1.3; }
+.chemin strong { font-size: var(--t-3); }
+.chemin a:not([aria-current]) strong { font-weight: 520; }
+.chemin small { white-space: nowrap; }
+.secondaire { grid-area: 2 / 3; justify-self: end; display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+.secondaire :is(a, button) { position: relative; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 3.1rem; padding: 0; border: 0; font-size: var(--t-2); font-weight: 480; color: var(--encre-douce); background: none; text-decoration: none; }
+.secondaire :is(a, button):hover, .secondaire a[aria-current] { color: var(--encre); background: none; }
+.secondaire a[aria-current]::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--encre); view-transition-name: etape-active; }
+
+/* Les façons de lire : la marque glisse de l'une à l'autre. */
+.barre-vues { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.barre-vues nav { display: flex; gap: 0.15rem; }
+.barre-vues nav a { position: relative; isolation: isolate; display: flex; align-items: center; gap: 0.45rem; min-height: 2.25rem; padding: 0 0.95rem; color: var(--encre-douce); font-weight: 520; text-decoration: none; white-space: nowrap; transition: color var(--vite); }
+.barre-vues nav a:hover, .barre-vues nav a[aria-current] { color: var(--encre); }
+.barre-vues nav a[aria-current]::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 6px; background: var(--releve); view-transition-name: vue-active; }
+.barre-vues nav b { min-width: 1.3rem; padding: 0 0.35rem; border-radius: 99px; font-size: 0.75rem; font-weight: 640; text-align: center; color: var(--sur-action); background: var(--action); }
+
+/* ---- Listes et tableaux ---- */
+.v-liste a { align-items: start; border-bottom-style: dotted; border-color: var(--trait-fort); }
+.v-liste .dessin { margin-top: 0.1rem; opacity: 0.72; transition: opacity var(--vite), transform 260ms var(--elan); }
+.v-liste a:is(:hover, [aria-current]) .dessin { opacity: 1; }
+.v-liste a:hover .dessin { transform: scale(1.06); }
+.v-liste a[aria-current] { background: var(--survol); }
+.deux-volets.avec-scelle { grid-template-columns: 18rem minmax(0, 1fr) 18.5rem; gap: 1.5rem; }
+.deux-volets .v-liste { border: 0; border-top: 1px solid var(--trait); border-radius: 0; background: none; box-shadow: none; }
+.parcours-preuve { border: 0; border-radius: 4px 14px 14px 4px; }
+.parcours-preuve .rangs .etapes-analyse { width: 15rem; }
+.analyses { border: 0; border-radius: 4px 14px 14px 4px; box-shadow: var(--lueur); }
+.analyses > li { padding-block: 0.9rem; border-top-style: dotted; border-color: var(--trait-fort); }
+.releve-ligne { display: flex; align-items: center; gap: 0.75rem; } .releve-ligne .dessin { width: 2.25rem; height: 2.25rem; }
+.annexe .dessin { width: 3rem; height: 3rem; justify-self: center; }
+
+th { font-weight: 520; }
+th:has(> .tri) { padding-block: 0; }
+button.tri { min-height: 2.4rem; padding: 0; gap: 0.3rem; border: 0; font: inherit; color: inherit; background: none; box-shadow: none; }
+th.nombre .tri { flex-direction: row-reverse; }
+thead th { vertical-align: middle; }
+button.tri:not(.discret):hover { color: var(--encre); background: none; }
+.tri .icone { width: 0.85rem; height: 0.85rem; opacity: 0; transition: opacity var(--vite); }
+.tri:hover .icone { opacity: 0.55; }
+[aria-sort="ascending"] .tri, [aria-sort="descending"] .tri { color: var(--encre); }
+[aria-sort="ascending"] .tri .icone, [aria-sort="descending"] .tri .icone { opacity: 1; }
+td { padding-block: 0.65rem; border-bottom-style: dotted; border-color: var(--trait-fort); vertical-align: middle; }
+td.texte, td:has(code) { vertical-align: top; }
+.defilement { border-radius: 4px 14px 14px 4px; border: 0; }
+.defilement thead th { box-shadow: inset 0 -1px 0 var(--trait-fort); }
+/* La ligne visée s'éclaire par son bord, comme une fiche qu'on tire du casier. */
+tbody tr:is(.vers, .choisissable) > :first-child { box-shadow: inset 0 0 0 var(--encre); transition: box-shadow 160ms var(--elan); }
+tbody tr:is(.vers, .choisissable):hover > :first-child { box-shadow: inset 3px 0 0 var(--encre-douce); }
+tr.choisie > :first-child, tr.choisie:hover > :first-child { box-shadow: inset 3px 0 0 var(--action) !important; }
+tr.choisie, tr.choisie:hover { box-shadow: none; }
+.segments { border: 0; gap: 1.1rem; border-radius: 0; overflow: visible; }
+.segments button { min-height: 2.25rem; padding: 0; box-shadow: inset 0 -2px 0 transparent; }
+.segments button:hover { background: none; }
+.segments button[aria-pressed="true"] { background: none; box-shadow: inset 0 -2px 0 var(--encre); }
+.v-detail > .segments { gap: 0; }
+
+/* ---- Fenêtres : elles viennent de l'avant et y retournent ---- */
+dialog { padding: 1.75rem; border: 0; border-radius: 6px 20px 20px 6px; box-shadow: var(--ombre), inset 3px 0 0 var(--trait-fort); opacity: 0; transform: translateY(14px) scale(0.985); transition: opacity 180ms ease-in, transform 180ms ease-in, display 180ms allow-discrete, overlay 180ms allow-discrete; }
+dialog[open] { animation: none; opacity: 1; transform: none; transition-duration: 280ms; transition-timing-function: var(--elan); }
+dialog:not([open]) { pointer-events: none; }
+dialog::backdrop { background: rgb(2 3 5 / 0.66); backdrop-filter: blur(5px); opacity: 0; transition: opacity 180ms ease-in, display 180ms allow-discrete, overlay 180ms allow-discrete; }
+dialog[open]::backdrop { opacity: 1; transition-duration: 280ms; }
+@starting-style { dialog[open] { opacity: 0; transform: translateY(22px) scale(0.97); } dialog[open]::backdrop { opacity: 0; } }
+:root[data-theme="jour"] dialog::backdrop { background: rgb(40 56 68 / 0.36); }
+dialog h2 { font-size: 1.35rem; font-weight: 640; font-stretch: 110%; line-height: 1.2; text-wrap: balance; }
+dialog h2 + .aide { margin: 0.4rem 0 1rem; }
+.palette { padding: 0; border-radius: 14px; box-shadow: var(--ombre); }
+.annonce { border: 0; border-radius: 4px 12px 12px 4px; box-shadow: var(--ombre), inset 3px 0 0 var(--succes); transition: opacity 200ms, translate 200ms var(--elan); }
+.annonce.incident { box-shadow: var(--ombre), inset 3px 0 0 var(--critique); }
+
+/* ---- Menu : un sous-menu se déplie, le menu se replie ---- */
+:root { interpolate-size: allow-keywords; }
+.rubriques details::details-content { block-size: 0; overflow: clip; opacity: 0; transition: block-size 280ms var(--elan), opacity 200ms, content-visibility 280ms allow-discrete; }
+.rubriques details[open]::details-content { block-size: auto; opacity: 1; }
+.cadre { transition: grid-template-columns 280ms var(--elan); }
+.rail { overflow: clip; }
+.rail :is(.nom, .compte > span:nth-child(2)) { animation: paraitre 220ms 90ms backwards; }
+
+/* ---- Administration : la même identité, une autre ergonomie. Les rubriques sont en haut, l'écran est large ---- */
+.regie-bord { gap: 1.75rem; }
+@media (min-width: 861px) {
+  .cadre.regie { display: block; }
+  .regie .rail { z-index: 7; flex-direction: row; align-items: center; gap: 2rem; height: 3.9rem; padding: 0 1.75rem; border-right: 0; border-bottom: 1px solid var(--trait); }
+  .regie .tete { padding: 0; } .regie .marque { padding: 0; }
+  .regie .rubriques { padding: 0; overflow: visible; background: none; }
+  .regie .rubriques nav { display: flex; gap: 1.6rem; }
+  .regie .rubriques h2 { align-self: center; margin-right: 0.4rem; padding: 0.15rem 0 0.15rem 1.35rem; border-left: 1px solid var(--trait-fort); font-weight: 480; }
+  .regie .rubriques nav a { min-height: 3.9rem; padding: 0; border-radius: 0; white-space: nowrap; }
+  .regie .rubriques nav a:is(:hover, [aria-current]) { background: none; }
+  .regie .rubriques nav a[aria-current]::before { inset: auto 0 0; width: auto; height: 2px; border-radius: 0; }
+  .regie .compte { padding: 0; border: 0; }
+  .regie .entete { position: static; height: auto; padding: 1rem 1.75rem 0; border: 0; background: none; backdrop-filter: none; }
+  .regie main { padding-top: 1.75rem; }
+}
+@media (min-width: 861px) and (max-width: 1460px) { .regie .rubriques nav a .icone { display: none; } }
+@media (min-width: 861px) and (max-width: 1220px) { .regie .rubriques h2 { display: none; } }
+@media (min-width: 861px) and (max-width: 1060px) { .regie .compte > span { display: none !important; } .regie .rail { gap: 1.25rem; } .regie .rubriques nav { gap: 1.1rem; } }
+.etat-general { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem); gap: 1.5rem 4rem; align-items: center; }
+.constat-general { position: relative; isolation: isolate; }
+.constat-general::before { content: ""; position: absolute; z-index: -1; left: -9rem; top: 50%; width: min(34rem, 100% + 9rem); height: 20rem; translate: 0 -50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--succes) 13%, transparent), transparent); pointer-events: none; }
+.constat-general.attention::before { background: radial-gradient(closest-side, var(--lampe), transparent); }
+.constat-general.incident::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--critique) 15%, transparent), transparent); }
+.constat-general.incident { color: inherit; }
+.constat-general h2 { margin: 0.1rem 0 0.5rem; font-size: clamp(1.75rem, 1.1rem + 1.7vw, 2.75rem); font-weight: 640; font-stretch: 116%; line-height: 1.08; letter-spacing: -0.035em; word-spacing: 0.07em; text-wrap: balance; }
+.constat-general p { color: var(--encre-douce); font-size: var(--t-3); }
+.constat-general li { display: flex; gap: 0.6rem; max-width: 60ch; padding: 0.25rem 0; }
+.constat-general li .icone { margin-top: 0.2rem; color: var(--incident); }
+.constat-general .attention .icone { color: var(--attention); }
+.regie-bord .tuiles { margin: 0; padding: 1.1rem 0; border-block: 1px solid var(--trait); display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.regie-bord .tuile { padding: 0 0 0 1.4rem; }
+.regie-bord .tuile:first-child { padding-left: 0; }
+.tuile strong { font-weight: 560; font-stretch: 112%; letter-spacing: -0.045em; }
+.regie-bord .atelier { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); padding-top: 0; border: 0; gap: 1.75rem 3rem; }
+.matrice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--trait); border: 1px solid var(--trait); border-radius: 4px 14px 14px 4px; overflow: hidden; }
+.matrice li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.75rem; align-content: start; padding: 0.85rem 1rem; background: var(--papier); box-shadow: inset 0 2px 0 transparent; }
+.matrice li small { grid-column: 1 / -1; }
+.matrice li strong { overflow-wrap: anywhere; }
+.matrice .occupe { box-shadow: inset 0 2px 0 var(--action); } .matrice .muet { box-shadow: inset 0 2px 0 var(--critique); background: var(--incident-fond); }
+.matrice .pret .pastille { color: var(--encre-douce); font-size: var(--t-1); } .matrice .pret .pastille .icone { color: var(--succes); }
+@media (max-width: 1000px) { .etat-general, .regie-bord .atelier { grid-template-columns: minmax(0, 1fr); } .matrice { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+@media (max-width: 1320px) { .deux-volets.avec-scelle { grid-template-columns: 16rem minmax(0, 1fr); } }
+@media (max-width: 1180px) { .prochaine > div > span { display: none; } .chemin a small { display: none; } }
+@media (max-width: 860px) {
+  .tete-affaire { grid-template-columns: auto minmax(0, 1fr); }
+  .tete-affaire h1 { font-size: 1.3rem; }
+  .prochaine { grid-area: auto; grid-column: 1 / -1; min-height: 0; padding: 0.85rem 0 0; border-left: 0; border-top: 1px solid var(--trait); justify-content: space-between; }
+  .prochaine.calme:empty { display: none; }
+  .prochaine { padding-block: 0.85rem; }
+  .chemin { grid-column: 1 / -1; justify-content: space-between; } .chemin a { gap: 0.4rem; min-height: 2.75rem; } .chemin a + a { margin-left: 0; } .chemin a + a::before { display: none; }
+  .secondaire { grid-area: auto; grid-column: 1 / -1; order: 1; justify-self: start; border-top: 1px solid var(--trait); width: 100%; } .secondaire :is(a, button) { min-height: 2.75rem; }
+  .barre-vues { align-items: stretch; flex-direction: column; } .barre-vues nav { overflow-x: auto; } .barre-vues nav a { flex: 1; justify-content: center; padding: 0 0.6rem; }
+  .deux-volets.avec-scelle { grid-template-columns: minmax(0, 1fr); }
+  .matrice { grid-template-columns: minmax(0, 1fr); } .regie-bord .chaine.courte { overflow-wrap: anywhere; }
+  .etat-general, .regie-bord .tuiles { gap: 1.25rem; } .regie-bord .tuiles { grid-template-columns: 1fr 1fr; } .regie-bord .tuile { padding: 0; }
+}
 
 /* ---- Passages d'un écran à l'autre ---- */
 .vue { animation: none; }
@@ -1316,6 +1407,11 @@ th, td, time, .r-fin, .axe { font-variant-numeric: tabular-nums; }
 ::view-transition-new(root) { animation: venir 260ms 60ms var(--elan) backwards; }
 [data-passage="theme"]::view-transition-old(root), [data-passage="theme"]::view-transition-new(root) { animation: 260ms ease-in-out both paraitre; }
 [data-passage="theme"]::view-transition-old(root) { animation-name: disparaitre; }
+/* Trier ou filtrer ne change pas d'écran : les lignes gagnent leur place, le reste ne bouge pas. */
+[data-passage="tri"] tr.vers { view-transition-name: var(--place, none); }
+[data-passage="tri"]::view-transition-old(root) { animation: 160ms ease-in-out both disparaitre; }
+[data-passage="tri"]::view-transition-new(root) { animation: 160ms ease-in-out both paraitre; }
+::view-transition-group(etape-active), ::view-transition-group(vue-active) { z-index: 1; }
 @keyframes partir { to { opacity: 0; } }
 @keyframes disparaitre { to { opacity: 0; } }
 @keyframes venir { from { opacity: 0; transform: translateY(10px); } }
