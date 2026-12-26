@@ -53,6 +53,9 @@ const navigateur = await chromium.launch({
   args: process.env.FORENSICX_ESSAI_ARGS?.split(";") ?? [],
 });
 
+// Dix minutes pour déposer, relire et copier un gros fichier ; deux pour tout le reste.
+let delai = GROS ? 600_000 : 20_000;
+
 async function connecter(nom) {
   const contexte = await navigateur.newContext({
     ignoreHTTPSErrors: true,
@@ -61,7 +64,7 @@ async function connecter(nom) {
     deviceScaleFactor: 2,
   });
   const page = await contexte.newPage();
-  page.setDefaultTimeout(GROS ? 600_000 : 20_000);
+  page.setDefaultTimeout(delai);
   page.erreurs = [];
   page.on("pageerror", (e) => page.erreurs.push(e.message));
   // Sans Internet, une seule ressource extérieure bloquerait la page.
@@ -215,6 +218,8 @@ try {
   await photo(fatou, "motif");
   await motif(fatou, "Détruire la copie", "Analyse terminée");
   await fatou.getByText("Copie de travail détruite.").waitFor();
+  if (GROS) delai = 120_000;
+  for (const p of [awa, moussa, fatou]) p.setDefaultTimeout(delai);
 
   await ecran(fatou, "Journal");
   await fatou.locator(".chaine:not(.courte)").getByText("Copie détruite").waitFor();
@@ -515,6 +520,7 @@ try {
       // Ce texte ne vient qu'avec une réponse du noyau, même sans piste.
       await ecran(fatou, "Pistes");
       await fatou.getByText("Cinq règles seulement").waitFor();
+      await ecran(fatou, "Liens");
 
       // Une phrase cite deux constats du lien ; Awa, responsable, valide le rapport.
       await lien.getByRole("button", { name: "Voir les constats" }).click();
