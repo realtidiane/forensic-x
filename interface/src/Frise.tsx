@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { type FormEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from "react";
 import { nommerOutil } from "./Analyses";
 import { graduations } from "./Bande";
-import { Icone, valeurs } from "./composants";
+import { Icone, rang as paraitre, valeurs } from "./composants";
 import { ecrireInstant, lireInstant } from "./format";
 import { appeler, type Densite } from "./service";
 
@@ -196,15 +196,17 @@ export function Frise(props: {
               </text>
             </g>
           ))}
-          <path fill={`url(#${aire})`} d={`${trait}L${large} ${sol}L0 ${sol}Z`} />
-          <path className="contour" d={trait} />
+          <g key={`t ${vue.debut} ${vue.fin}`} className="deroulee">
+            <path fill={`url(#${aire})`} d={`${trait}L${large} ${sol}L0 ${sol}Z`} />
+            <path className="contour" d={trait} />
+          </g>
           <line className="sol" x1={0} x2={large} y1={sol + 1} y2={sol + 1} />
           {graves.map((n, i) => {
             const h = n ? Math.max(3, (Math.sqrt(n) / max2) * H2) : 0;
-            return n > 0 && <rect key={i} className="graves" x={i * pas + 0.75} width={Math.max(2, pas - 1.5)} y={sol + 3} height={h} rx={1.5} />;
+            return n > 0 && <rect key={`${vue.debut} ${i}`} className="graves" style={paraitre(i)} x={i * pas + 0.75} width={Math.max(2, pas - 1.5)} y={sol + 3} height={h} rx={1.5} />;
           })}
           {places.map(({ m, ici, rang, gauche, l }) => (
-            <g key={m.cle} className={`moment ${m.gravite} ${m.cle === props.choisi ? "choisi" : ""}`}>
+            <g key={m.cle} className={`moment ${m.gravite} ${m.cle === props.choisi ? "choisi" : ""}`} style={paraitre(Math.round(ici / pas))}>
               {!petite && rang >= 0 && <path d={alignes ? `M${gauche + l / 2} 26V36L${ici} ${haut - 6}V${sol}` : `M${ici} ${rang * 30 + 26}V${sol}`} />}
               <circle cx={ici} cy={sol + 1} r={m.cle === props.choisi ? 5.5 : 4} />
             </g>
@@ -219,8 +221,8 @@ export function Frise(props: {
           {vise !== undefined && depart === undefined && <line className="viseur" x1={(vise + 0.5) * pas} x2={(vise + 0.5) * pas} y1={petite ? 0 : haut} y2={sol + H2 + 4} />}
         </svg>
         {!petite &&
-          places.map(({ m, gauche, rang, l }) => rang >= 0 && (
-            <button key={m.cle} className={`drapeau ${m.gravite}`} style={{ left: gauche, top: rang * 30, width: l }} aria-pressed={m.cle === props.choisi} onClick={() => props.choisir?.(m.cle)}>
+          places.map(({ m, ici, gauche, rang, l }) => rang >= 0 && (
+            <button key={m.cle} className={`drapeau ${m.gravite}`} style={{ left: gauche, top: rang * 30, width: l, ...paraitre(Math.round(ici / pas)) }} aria-pressed={m.cle === props.choisi} onClick={() => props.choisir?.(m.cle)}>
               <time>{dater(m.date, etendue)}</time>
               <span>{m.nom}</span>
             </button>

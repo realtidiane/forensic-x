@@ -76,7 +76,7 @@ export function EnTete(props: {
       {!props.pret || !lu ? (
         <div className="prochaine calme" />
       ) : suite ? (
-        <div className={suite.echec ? "prochaine incident" : "prochaine"}>
+        <div key={suite.titre} className={suite.echec ? "prochaine incident" : "prochaine"}>
           <Icone de={suite.icone} />
           <div>
             <small>Prochaine action</small>

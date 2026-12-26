@@ -197,7 +197,7 @@ button.chercher:hover { color: var(--encre); background: var(--survol); border-c
 .chercher kbd { margin-left: auto; font: inherit; font-size: var(--t-1); }
 
 main { flex: 1; min-width: 0; padding: 1.15rem var(--e-5) 4rem; }
-.vue { animation: paraitre 160ms ease-out; }
+.vue { animation: monter 260ms var(--elan); }
 @keyframes paraitre { from { opacity: 0; } }
 .titre { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-3); margin-bottom: var(--e-4); }
 .titre > div:first-child { flex: 1; min-width: min(100%, 18rem); }
@@ -868,7 +868,7 @@ button.jeton { min-height: 1.75rem; padding: 0 0.6rem 0 0.75rem; border-radius: 
 .chemin strong { font-size: var(--t-3); }
 .chemin i { width: 1.6rem; height: 1.6rem; font-size: var(--t-1); }
 .chemin a.fait i { background: color-mix(in srgb, var(--preuve-trait) 16%, transparent); color: var(--preuve); border-color: var(--preuve-trait); }
-.chemin a[aria-current] { background: none; box-shadow: inset 0 -2px 0 var(--action); }
+.chemin a[aria-current] { background: none; box-shadow: none; }
 .chemin a small { white-space: nowrap; }
 .tete-affaire .prochaine { padding: 0.6rem 1.25rem; border: 0; border-top: 1px solid var(--trait); border-left: 1px solid var(--trait); border-radius: 0; background: var(--creux); }
 .prochaine > div > strong { font-weight: 560; }
@@ -1077,7 +1077,6 @@ button.renvoi:is(:hover, [aria-pressed="true"]) { color: var(--sur-action); back
   .pour-contre { grid-template-columns: 1fr; } .suite-bord { width: 100%; justify-content: space-between; } .suite-bord > span { text-align: left; min-width: 0; overflow-wrap: anywhere; }
   .annexe li { grid-template-columns: 1fr; gap: 0.3rem; }
 }
-@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 
 .toile text.genre { font-family: "Geist Variable", sans-serif; }
 .operations { padding: 0.4rem 1.25rem 0.9rem; }
@@ -1136,3 +1135,44 @@ button.suite-liste { width: 100%; min-height: 2.5rem; border-top: 1px solid var(
 .reduit .rubriques .detaillees > summary::after { width: 0.45rem; height: 0.45rem; margin: 0; }
 /* Au-dessus des constats choisis. Jamais en haut à droite : une annonce y couvrirait Journal et Accès. */
 body:has(.panier) .annonces { bottom: 5.5rem; }
+
+/* ---- Mouvement ----
+ * Un écran se dessine une fois, quand on l'ouvre : la frise se déroule, l'empreinte se trace puis se relit
+ * octet par octet. Une actualisation ne rejoue rien, et aucun nombre ne défile : un nombre faux, même un
+ * instant, n'a pas sa place ici. */
+:root { --elan: cubic-bezier(0.2, 0.75, 0.2, 1); }
+@keyframes monter { from { opacity: 0; translate: 0 10px; } }
+@keyframes lever { from { transform: scaleY(0.06); opacity: 0.2; } }
+@keyframes lire { 45% { fill: color-mix(in srgb, var(--preuve-trait) 35%, var(--encre)); } }
+@keyframes derouler { from { clip-path: inset(-12px 100% -12px -12px); } to { clip-path: inset(-12px); } }
+@keyframes pousser { from { transform: scaleY(0); } }
+@keyframes etirer { from { transform: scaleX(0); } }
+@keyframes poser { from { transform: scale(0); } 65% { transform: scale(1.5); } }
+@keyframes halo { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--action) 55%, transparent); } to { box-shadow: 0 0 0 0.7rem transparent; } }
+
+.dessin.large rect { transform-box: fill-box; transform-origin: center; animation: lever 560ms calc(var(--i) * 16ms) var(--elan) backwards, lire 520ms calc(900ms + var(--i) * 34ms) ease-in-out; }
+.deroulee { animation: derouler 1000ms cubic-bezier(0.4, 0, 0.2, 1); }
+.toile-frise rect.graves { transform-box: fill-box; transform-origin: top; animation: pousser 380ms calc(180ms + var(--i) * 5ms) var(--elan) backwards; }
+.moment circle { transform-box: fill-box; transform-origin: center; animation: poser 420ms calc(300ms + var(--i) * 5ms) var(--elan) backwards; }
+.moment path { animation: paraitre 300ms calc(420ms + var(--i) * 5ms) backwards; }
+.drapeau { animation: monter 320ms calc(420ms + var(--i) * 5ms) var(--elan) backwards; }
+
+.chemin a[aria-current]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: var(--action); transform-origin: left; animation: etirer 420ms var(--elan); }
+.chemin a[aria-current] i { animation: halo 700ms ease-out; }
+.prochaine { animation: paraitre 260ms ease-out; }
+.prochaine .action .icone { transition: translate 180ms var(--elan); }
+.prochaine .action:hover .icone { translate: 3px 0; }
+.rubriques nav a[aria-current]::before { animation: pousser 260ms var(--elan); }
+:is(button, .action):active { transform: scale(0.975); }
+
+.tete-bord > *, .indices > *, .grille > .pile > * { animation: monter 420ms var(--elan) backwards; }
+.indices > :nth-child(1), .grille > .pile:first-child > :nth-child(1) { animation-delay: 60ms; }
+.indices > :nth-child(2), .grille > .pile:last-child > :nth-child(1) { animation-delay: 110ms; }
+.indices > :nth-child(3), .grille > .pile:first-child > :nth-child(2) { animation-delay: 160ms; }
+.indices > :nth-child(4), .grille > .pile:last-child > :nth-child(2) { animation-delay: 210ms; }
+.barres i { transform-origin: bottom; animation: pousser 520ms calc(300ms + var(--i) * 70ms) var(--elan) backwards; }
+.parts > span { transform-origin: left; animation: etirer 620ms 260ms var(--elan) backwards; }
+.maitre li:nth-child(-n + 9) button.rang { animation: monter 300ms var(--elan) backwards; }
+.maitre li:nth-child(2) button.rang { animation-delay: 35ms; } .maitre li:nth-child(3) button.rang { animation-delay: 70ms; }
+.maitre li:nth-child(4) button.rang { animation-delay: 105ms; } .maitre li:nth-child(5) button.rang { animation-delay: 140ms; }
+.maitre li:nth-child(6) button.rang { animation-delay: 175ms; } .maitre li:nth-child(n + 7):nth-child(-n + 9) button.rang { animation-delay: 210ms; }

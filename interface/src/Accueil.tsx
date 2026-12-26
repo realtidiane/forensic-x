@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { nommerOutil } from "./Analyses";
 import {
   Attente, BarreGravites, compterGraves, Depuis, Erreur, EtatAnalyse, type Gravites, Icone, Panneau, Pastille, Titre,
+  rang,
 } from "./composants";
 import { enMoments, useAlertesGraves } from "./Enquete";
 import { formaterDate, nommerAction } from "./format";
@@ -235,7 +236,7 @@ function Barres({ valeurs }: { valeurs: number[] }) {
   return (
     <span className="barres" role="img" aria-label={`Par jour : ${valeurs.join(", ")}`}>
       {valeurs.map((v, i) => (
-        <i key={i} style={{ height: `${Math.max(8, (v / max) * 100)}%` }} title={`${v}`} />
+        <i key={i} style={{ height: `${Math.max(8, (v / max) * 100)}%`, ...rang(i) }} title={`${v}`} />
       ))}
     </span>
   );

@@ -118,3 +118,4 @@
 | 2026-12-26 | « Copier et analyser » enchaîne les actes existants, inscrits un par un au journal | Un seul motif pour la personne, la même chaîne de conservation pour le registre |
 | 2026-12-26 | L'empreinte SHA-256 est aussi dessinée : un octet, un trait | Deux fichiers différents se distinguent d'un coup d'œil. L'empreinte écrite reste la seule qui fait foi |
 | 2026-12-26 | Geist remplace Inter, toujours embarquée | Plus nette en petits corps et en chiffres. Aucune ressource extérieure |
+| 2026-12-26 | Un écran s'anime une fois, à l'ouverture ; une actualisation ne rejoue rien et aucun nombre ne défile. L'empreinte de la page de connexion se relit en boucle | odus trouvait l'application sans vie. Un compteur qui défile montre des nombres faux. Le réglage « réduire les animations » de l'appareil coupe tout |

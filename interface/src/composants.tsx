@@ -2,6 +2,7 @@ import {
   Check, CircleAlert, CircleSlash, Clock, Dot, type LucideIcon, OctagonAlert, TriangleAlert, X,
 } from "lucide-react";
 import {
+  type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
   useEffect,
@@ -333,3 +334,6 @@ export function Annonces() {
     </div>
   );
 }
+
+/** La place d'un élément dans une suite : le style en tire le moment où il paraît. */
+export const rang = (i: number) => ({ "--i": i }) as CSSProperties;

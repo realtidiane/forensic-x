@@ -1,5 +1,5 @@
 import { Bug, Database, FileText, type LucideIcon, MemoryStick, Network, ScrollText } from "lucide-react";
-import { Empreinte, Icone } from "./composants";
+import { Empreinte, Icone, rang } from "./composants";
 import { formaterDate, formaterTaille } from "./format";
 import type { Preuve } from "./service";
 
@@ -10,7 +10,7 @@ export function Trace({ sha256, large }: { sha256: string; large?: boolean }) {
     <svg className={large ? "dessin large" : "dessin"} viewBox="0 0 128 32" preserveAspectRatio="none" aria-hidden="true">
       {octets.map((o, i) => {
         const h = 3 + (o / 255) * 27;
-        return <rect key={i} x={i * 4 + 0.6} width={2.4} y={16 - h / 2} height={h} rx={1.2} />;
+        return <rect key={i} style={rang(i)} x={i * 4 + 0.6} width={2.4} y={16 - h / 2} height={h} rx={1.2} />;
       })}
     </svg>
   );
@@ -45,7 +45,7 @@ export function Etiquette({ preuve: p, reference }: { preuve: Preuve; reference:
           <span className="mono">{reference}</span>
         </div>
       </header>
-      <Trace sha256={p.sha256} large />
+      <Trace key={p.sha256} sha256={p.sha256} large />
       <Empreinte sha256={p.sha256} />
       <dl>
         <dt>Déposée le</dt>
