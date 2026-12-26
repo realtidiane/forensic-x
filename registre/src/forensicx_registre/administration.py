@@ -13,8 +13,11 @@ from . import journal
 
 Action = Literal[
     "compte_cree", "compte_modifie", "compte_desactive", "compte_reactive", "compte_reinitialise",
-    "compte_deverrouille", "sessions_fermees", "appareils_retires", "administration_echouee",
+    "compte_deverrouille", "sessions_fermees", "appareils_retires", "appareils_oublies",
+    "administration_echouee",
 ]  # fmt: skip
+# La seule action qu'une personne fait sur son propre compte.
+PERSONNELLE = "appareils_oublies"
 ACTIONS = list(get_args(Action))
 PAR_PAGE = 100
 DUREE_AVIS = timedelta(days=30)
@@ -51,6 +54,7 @@ def avis(conn: psycopg.Connection, sujet: str, identifiant: str, *, auditeurs: b
         return curseur.execute(
             f"SELECT {COLONNES} FROM registre.entree_journal WHERE action = ANY(%(actions)s)"  # noqa: S608
             " AND date_utc > %(depuis)s"
+            " AND %(personnelle)s NOT IN (action, coalesce(details->>'action', ''))"
             " AND (details->>'sujet' = %(sujet)s"
             " OR details->>'sujet' IS NULL AND details->>'identifiant' = %(identifiant)s"
             " OR %(auditeurs)s AND action <> 'administration_echouee'"
@@ -60,7 +64,7 @@ def avis(conn: psycopg.Connection, sujet: str, identifiant: str, *, auditeurs: b
             " ORDER BY sequence DESC LIMIT 20",
             {
                 "actions": ACTIONS, "depuis": datetime.now(UTC) - DUREE_AVIS, "sujet": sujet,
-                "identifiant": identifiant, "auditeurs": auditeurs,
+                "identifiant": identifiant, "auditeurs": auditeurs, "personnelle": PERSONNELLE,
             },
         ).fetchall()  # fmt: skip
 

@@ -1,7 +1,7 @@
-import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
+import { LogOut, Menu, MonitorOff, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { Annonces, Icone } from "./composants";
-import { keycloak, type Moi } from "./service";
+import { Annonces, annoncer, Icone, useFenetre } from "./composants";
+import { appeler, keycloak, type Moi } from "./service";
 import { useTheme } from "./theme";
 
 /** Une étape du fil : la dernière est l'écran affiché, les autres mènent plus haut. */
@@ -105,6 +105,7 @@ export function Cadre(props: {
 function Compte({ moi }: { moi: Moi }) {
   const [theme, changerTheme] = useTheme();
   const suite = theme === "nuit" ? "Passer en clair" : "Passer en sombre";
+  const [oubli, setOubli] = useState(false);
   return (
     <div className="compte">
       <span className="initiales" aria-hidden="true">
@@ -117,6 +118,11 @@ function Compte({ moi }: { moi: Moi }) {
       <button className="nu" aria-label={suite} title={suite} onClick={changerTheme}>
         <Icone de={theme === "nuit" ? Sun : Moon} />
       </button>
+      {!moi.roles.includes("administrateur") && (
+        <button className="nu" aria-label="Oublier mes appareils de confiance" title="Oublier mes appareils de confiance" onClick={() => setOubli(true)}>
+          <Icone de={MonitorOff} />
+        </button>
+      )}
       <button
         className="nu"
         aria-label="Se déconnecter"
@@ -125,6 +131,38 @@ function Compte({ moi }: { moi: Moi }) {
       >
         <Icone de={LogOut} />
       </button>
+      {oubli && <OublierAppareils fermer={() => setOubli(false)} />}
     </div>
+  );
+}
+
+/** Chacun retire ses propres appareils, sans attendre l'administrateur : cela redemande seulement le code. */
+function OublierAppareils({ fermer }: { fermer: () => void }) {
+  const { boite, onClose } = useFenetre(fermer);
+  async function oublier() {
+    boite.current?.close();
+    try {
+      await appeler("POST", "/administration/mon-compte/retrait-appareils");
+    } catch (e) {
+      annoncer("incident", (e as Error).message);
+      return;
+    }
+    // La session est fermée sur le serveur : la page de connexion s'ouvre.
+    await keycloak.login();
+  }
+  return (
+    <dialog ref={boite} onClose={onClose} aria-labelledby="oubli-question">
+      <h2 id="oubli-question">Oublier tous vos appareils de confiance ?</h2>
+      <p className="aide">
+        Pour un ordinateur perdu, prêté ou rendu. Vous êtes déconnecté partout, et le code de votre téléphone est demandé à la
+        prochaine connexion. Le retrait est inscrit au journal.
+      </p>
+      <div className="boutons">
+        <button autoFocus onClick={oublier}>Oublier mes appareils</button>
+        <button type="button" className="discret" onClick={() => boite.current?.close()}>
+          Annuler
+        </button>
+      </div>
+    </dialog>
   );
 }

@@ -731,6 +731,7 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   await photo(fatou, "code-refuse");
   assert.equal(await fatou.getByRole("button", { name: "Se déconnecter" }).count(), 0);
   // Le code suivant est accepté d'avance : le code courant a déjà servi à l'enregistrement.
+  const periode = Math.floor(Date.now() / 30_000);
   await fatou.fill("#otp", codeUnique(secret, 1));
   assert.equal(await fatou.locator("#confiance").isChecked(), false);
   await fatou.check("#confiance");
@@ -762,6 +763,24 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   await fatou.click("[type=submit]");
   await fatou.locator("#otp").waitFor();
   etape("appareil de confiance reconnu, puis retiré par l'administrateur");
+
+  // La personne fait de nouveau confiance à son appareil, puis le retire elle-même.
+  // Un code ne sert qu'une fois : attendre celui qui suit le dernier employé.
+  while (Date.now() / 30_000 < periode + 1) await fatou.waitForTimeout(1000);
+  await fatou.fill("#otp", codeUnique(secret, 1));
+  await fatou.check("#confiance");
+  await fatou.click("[type=submit]");
+  await reconnecter();
+  await fatou.getByRole("button", { name: "Oublier mes appareils de confiance" }).click();
+  await photo(fatou, "oublier-mes-appareils");
+  await fatou.getByRole("dialog").getByRole("button", { name: "Oublier mes appareils" }).click();
+  await fatou.fill("#username", "fatou");
+  await fatou.fill("#password", MOT_DE_PASSE);
+  await fatou.click("[type=submit]");
+  await fatou.locator("#otp").waitFor();
+  await chef.getByRole("navigation").getByRole("link", { name: "Journal des comptes" }).click();
+  await chef.getByText("Appareils de confiance retirés par la personne").first().waitFor();
+  etape("appareils de confiance retirés par la personne elle-même");
 
   for (const p of [awa, moussa, fatou, chef, ibra]) assert.deepEqual(p.erreurs, []);
   console.log("Parcours réussi.");

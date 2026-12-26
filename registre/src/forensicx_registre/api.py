@@ -538,11 +538,10 @@ def service_administration(
     """Le secret du service en plus du jeton : personne n'inscrit une action qui n'a pas lieu."""
     if not hmac.compare_digest(x_forensicx_secret.encode(), ctx.secret_administration.encode()):
         raise HTTPException(401, "Service inconnu.")
-    exiger_role(p, Role.ADMINISTRATEUR)
     return p
 
 
-Administrateur = Annotated[Personne, Depends(service_administration)]
+ParAdministration = Annotated[Personne, Depends(service_administration)]
 
 
 class ActionCompte(Motif):
@@ -553,15 +552,22 @@ class ActionCompte(Motif):
 
 
 @interne.post("/administration/journal", status_code=201)
-def inscrire_action(corps: ActionCompte, ctx: Ctx, conn: Conn, p: Administrateur) -> dict:
+def inscrire_action(corps: ActionCompte, ctx: Ctx, conn: Conn, p: ParAdministration) -> dict:
     """Appelée avant chaque action sur un compte : sans inscription, l'action n'a pas lieu."""
+    faite = (
+        corps.details.get("action") if corps.action == "administration_echouee" else corps.action
+    )
+    sur_soi = (corps.sujet, corps.identifiant) == (p.sujet, p.identifiant)
+    if not (sur_soi and faite == administration.PERSONNELLE):
+        exiger_role(p, Role.ADMINISTRATEUR)
     administration.inscrire(conn, acteur=p.acteur, **corps.model_dump())
     return {"avertissement": _sceller(ctx, conn)}
 
 
 @interne.get("/administration/etat")
-def etat_du_registre(ctx: Ctx, conn: Conn, request: Request, _: Administrateur) -> dict:
+def etat_du_registre(ctx: Ctx, conn: Conn, request: Request, p: ParAdministration) -> dict:
     """Des nombres seulement : ni référence, ni intitulé, ni nom de preuve."""
+    exiger_role(p, Role.ADMINISTRATEUR)
     return administration.etat(conn) | {
         "alerte": request.app.state.alerte,
         "disques": [

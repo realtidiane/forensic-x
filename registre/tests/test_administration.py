@@ -94,6 +94,28 @@ def test_avis(interne, comptes):  # noqa: F811
     assert vus("resp") == vus("audi") == [("compte_cree", "nouvel")]
 
 
+def test_action_sur_son_propre_compte(interne, comptes):  # noqa: F811
+    """Chacun retire ses appareils de confiance, et rien d'autre, ni pour personne d'autre."""
+    anal = ("anal", "analyste")
+    interne("POST", "/journal", 201, action("appareils_oublies", "anal", "id-anal"), qui=anal)
+    echec = action("administration_echouee", "anal", "id-anal", action="appareils_oublies")
+    interne("POST", "/journal", 201, echec, qui=anal)
+    for refusee in (
+        action("appareils_oublies", "gard", "id-gard"),
+        action("appareils_oublies", "gard", "id-anal"),
+        action("appareils_oublies", "anal"),
+        action("compte_reactive", "anal", "id-anal"),
+        action("compte_reactive", "anal", "id-anal", action="appareils_oublies"),
+        action("administration_echouee", "anal", "id-anal", action="compte_reactive"),
+    ):
+        interne("POST", "/journal", 403, refusee, qui=anal)
+    interne("POST", "/journal", 401, echec, qui=anal, secret="faux")
+    entrees = comptes["audi"]("GET", "/journal-des-comptes", 200)
+    assert [e["action"] for e in entrees] == ["administration_echouee", "appareils_oublies"]
+    # L'avis annonce ce que d'autres ont fait au compte.
+    assert comptes["anal"]("GET", "/moi/avis", 200) == []
+
+
 def test_etat_sans_nom_d_affaire(interne, comptes, dossier):  # noqa: F811
     deposer(comptes["gard"], dossier, b"douze octets")
     etat = interne("GET", "/etat", 200)

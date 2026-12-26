@@ -291,6 +291,26 @@ def test_appareils_de_confiance(chef, keycloak, registre):
     assert registre.journal[0]["action"] == "appareils_retires"
 
 
+def test_chacun_retire_ses_propres_appareils(client, keycloak, registre):
+    chemin = "/api/administration/mon-compte/retrait-appareils"
+    assert client.post(chemin).status_code == 401
+    assert client.post(chemin, headers={"Authorization": "Bearer faux"}).status_code == 401
+    awa = {"Authorization": "Bearer awa"}
+    # Un autre compte nommé dans la demande est ignoré : seul le jeton dit de qui il s'agit.
+    r = client.post(chemin, headers=awa, json={"sujet": keycloak.chef})
+    assert r.status_code == 200 and r.json() == {"avertissement": None}
+    assert {c.split("/")[2] for _, c, _ in keycloak.appels} == {keycloak.awa}
+    assert keycloak.appels[-1][1].endswith("/logout")
+    entree = registre.journal[0]
+    assert (entree["action"], entree["identifiant"]) == ("appareils_oublies", "awa")
+    assert entree["sujet"] == keycloak.awa and entree["appels"] == 0
+
+    keycloak.appels.clear()
+    registre.code = 503
+    assert client.post(chemin, headers=awa).status_code == 503
+    assert keycloak.appels == []
+
+
 @pytest.mark.parametrize("action", ACTIONS)
 def test_ni_soi_meme_ni_compte_de_service(chef, keycloak, registre, action):
     chef("POST", f"/comptes/{keycloak.chef}/{action}", 409, MOTIF)

@@ -196,6 +196,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .compte > span:nth-child(2) { display: grid; flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; font-weight: 550; }
 .compte small { font-weight: 400; }
 .compte button.nu { padding: 0.2rem 0.35rem; }
+.compte button.nu + button.nu { margin-left: -0.5rem; }
 .initiales { display: grid; place-items: center; flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; font-size: var(--t-1); font-weight: 600; background: var(--releve); }
 
 .colonne { min-width: 0; display: flex; flex-direction: column; }
@@ -581,7 +582,7 @@ button.reduire { margin: 0 -0.5rem 0 -0.75rem; }
 .reduit .rubriques nav a.ouverte { display: flex; min-height: 2.25rem; margin: 0.6rem 0 0.4rem; padding: 0; }
 .reduit .rubriques nav a.ouverte :is(strong, .mono) { display: none; }
 .reduit .rubriques nav a.ouverte .icone { display: block; color: var(--preuve); }
-.reduit .compte { flex-direction: column; }
+.reduit .compte { flex-direction: column; } .reduit .compte button.nu + button.nu { margin-left: 0; }
 .etiquette-menu { position: fixed; left: 3.65rem; z-index: 20; translate: 0 -50%; padding: 0.3rem 0.6rem; border: 1px solid var(--trait-fort); border-radius: var(--rayon); background: var(--papier); box-shadow: var(--ombre); font-weight: 550; white-space: nowrap; pointer-events: none; }
 
 .trois-volets { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr) 21.5rem; height: calc(100vh - var(--haut) - 6.1rem); min-height: 30rem; border: 1px solid var(--trait); border-radius: var(--rayon-panneau); background: var(--papier); overflow: hidden; }

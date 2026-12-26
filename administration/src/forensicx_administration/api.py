@@ -79,9 +79,13 @@ class Contexte:
 
 
 @dataclass(frozen=True)
-class Administrateur:
+class Connecte:
     sujet: str
     autorisation: str
+
+
+class Administrateur(Connecte):
+    """Son rôle vient d'être vérifié dans Keycloak."""
 
 
 def contexte(request: Request) -> Contexte:
@@ -91,10 +95,18 @@ def contexte(request: Request) -> Contexte:
 Ctx = Annotated[Contexte, Depends(contexte)]
 
 
-def administrateur(ctx: Ctx, authorization: Annotated[str, Header()] = "") -> Administrateur:
-    if not authorization:
+def _moi(ctx: Contexte, autorisation: str) -> dict:
+    if not autorisation:
         raise HTTPException(401, "Connexion requise.", {"WWW-Authenticate": "Bearer"})
-    moi = ctx.registre.moi(authorization)
+    return ctx.registre.moi(autorisation)
+
+
+def connecte(ctx: Ctx, authorization: Annotated[str, Header()] = "") -> Connecte:
+    return Connecte(_moi(ctx, authorization)["sujet"], authorization)
+
+
+def administrateur(ctx: Ctx, authorization: Annotated[str, Header()] = "") -> Administrateur:
+    moi = _moi(ctx, authorization)
     # Le jeton dit ce qui était vrai il y a cinq minutes au plus ; Keycloak, ce qui l'est encore.
     if ADMINISTRATEUR in moi["roles"]:
         fiche = ctx.comptes.lire(moi["sujet"])
@@ -107,6 +119,8 @@ Admin = Annotated[Administrateur, Depends(administrateur)]
 
 sante = APIRouter()
 api = APIRouter(prefix="/api/administration")
+# Ouvert à toute personne connectée, sur son seul compte.
+personnel = APIRouter(prefix="/api/administration/mon-compte")
 
 
 @sante.get("/sante")
@@ -126,7 +140,7 @@ def _cible(ctx: Contexte, a: Administrateur, sujet: str) -> dict:
 
 
 def _agir(
-    ctx: Contexte, a: Administrateur, action: str, motif: str, identifiant: str,
+    ctx: Contexte, a: Connecte, action: str, motif: str, identifiant: str,
     sujet: str | None, faire: Callable[[], object], details: dict[str, str | None] | None = None,
 ) -> dict:  # fmt: skip
     entree = {"identifiant": identifiant, "sujet": sujet}
@@ -270,6 +284,16 @@ def retirer_appareils(sujet: Sujet, corps: AvecMotif, ctx: Ctx, a: Admin) -> dic
     )  # fmt: skip
 
 
+@personnel.post("/retrait-appareils")
+def oublier_mes_appareils(ctx: Ctx, c: Annotated[Connecte, Depends(connecte)]) -> dict:
+    """Sans risque pour le compte : le code est redemandé partout."""
+    return _agir(
+        ctx, c, "appareils_oublies", "À la demande de la personne",
+        ctx.comptes.lire(c.sujet)["identifiant"], c.sujet,
+        lambda: ctx.comptes.oublier_appareils(c.sujet),
+    )  # fmt: skip
+
+
 @api.get("/sessions")
 def sessions(ctx: Ctx, _: Admin) -> list[dict]:
     return ctx.comptes.sessions()
@@ -349,6 +373,7 @@ def creer_application(ouvrir: Callable[[], Contexte]) -> FastAPI:
     app.state.contexte = ouvrir()
     app.include_router(sante)
     app.include_router(api)
+    app.include_router(personnel)
     app.add_exception_handler(
         Refus, lambda _, refus: JSONResponse({"detail": refus.detail}, refus.code)
     )

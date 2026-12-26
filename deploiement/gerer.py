@@ -27,6 +27,8 @@ constants.SYMBOL_SERVER_URL = "https://msdl.microsoft.com/download/symbols"
 runpy.run_module("volatility3.framework.symbols.windows.pdbconv", run_name="__main__")"""
 ADMINISTRATEUR = "administrateur"
 ROLES = ("gardien", "analyste", "responsable", "auditeur", ADMINISTRATEUR)
+# La connexion d'avant les appareils de confiance, gardée dans les plateformes mises à jour.
+CONNEXION_AVANT = "connexion-forensicx"
 CLIENT_ADMINISTRATION = "forensicx-administration"
 # Ce que le service d'administration peut faire dans Keycloak, et rien d'autre.
 DROITS_ADMINISTRATION = (
@@ -223,8 +225,17 @@ def relier_administration(_: argparse.Namespace | None = None) -> None:
              "--cclientid", "realm-management", *droits)  # fmt: skip
 
 
-def regler_connexion(_: argparse.Namespace) -> None:
+def regler_connexion(a: argparse.Namespace) -> None:
     """Met la connexion d'une plateforme déjà installée au réglage de comptes/royaume.json."""
+    if a.retour:
+        if all(p["alias"] != CONNEXION_AVANT for p in json.loads(
+            keycloak("get", "authentication/flows")
+        )):  # fmt: skip
+            sys.exit("Cette plateforme n'a jamais eu l'ancienne connexion : rien n'a changé.")
+        keycloak("update", "realms/forensicx", "-n", "-f", "-",
+                 corps={"browserFlow": CONNEXION_AVANT})  # fmt: skip
+        print("Connexion d'avant remise : le code est demandé à chaque fois.")
+        return
     voulu = json.loads((ICI / "comptes" / "royaume.json").read_text())
     parcours = {p["alias"]: p for p in voulu["authenticationFlows"]}
     principal = voulu["browserFlow"]
@@ -328,9 +339,15 @@ def main() -> None:
     s.add_parser(
         "relier-administration", help="rendre au service d'administration son accès aux comptes"
     ).set_defaults(action=relier_administration)
-    s.add_parser(
+    c = s.add_parser(
         "regler-connexion", help="après une mise à jour : appliquer le réglage de la connexion"
-    ).set_defaults(action=regler_connexion)
+    )
+    c.add_argument(
+        "--retour", action="store_true",
+        help="remettre la connexion sans appareil de confiance, avant de revenir à une version"
+        " plus ancienne",
+    )  # fmt: skip
+    c.set_defaults(action=regler_connexion)
     s.add_parser("lister-comptes").set_defaults(action=lister_comptes)
     for nom, action, aide in (
         ("desactiver-compte", desactiver_compte, "fermer l'accès, sans effacer l'historique"),
