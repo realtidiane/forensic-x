@@ -352,6 +352,8 @@ td { white-space: nowrap; }
 td.texte { min-width: 9rem; white-space: normal; overflow-wrap: anywhere; }
 td.nombre, th.nombre { text-align: right; }
 td code { display: block; max-height: 9rem; overflow: auto; min-width: 10rem; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--encre-douce); font-size: var(--t-1); line-height: 1.5; scrollbar-width: thin; }
+/* La fiche du constat montre le texte entier : la ligne n'en garde que le début. */
+.choisissable td code { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; max-height: none; overflow: hidden; }
 td small { display: block; white-space: normal; overflow-wrap: anywhere; }
 td.date { min-width: 7.5rem; white-space: normal; }
 /* Une ligne entière mène au même endroit que son lien. */
@@ -1107,7 +1109,8 @@ a:hover > .dessin circle { opacity: 0.8; transition: opacity 240ms calc(var(--i)
 .rubriques nav.recentes a[aria-current]::before { background: var(--preuve-trait); }
 
 /* ---- Console : l'affaire suivie d'abord, sur le plan de travail et sans cadre ---- */
-.console { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
+/* Isolée : la lampe reste derrière tout ce qui s'y lit. */
+.console { isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
 .barre-console:empty { display: none; }
 .barre-console { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; min-height: 2.25rem; }
 .barre-console > :last-child:not(.choix-affaire) { margin-left: auto; }
@@ -1119,7 +1122,7 @@ a:hover > .dessin circle { opacity: 0.8; transition: opacity 240ms calc(var(--i)
 
 .scene { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.5rem 1.75rem; }
 /* La lampe éclaire la preuve, pas l'écran entier. */
-.scene { position: relative; isolation: isolate; }
+.scene { position: relative; }
 .scene::before { content: ""; position: absolute; z-index: -1; left: -8rem; top: 50%; width: 26rem; height: 22rem; translate: 0 -50%; background: radial-gradient(closest-side, var(--lampe), transparent); pointer-events: none; }
 .scelles { display: flex; align-items: center; gap: 0.75rem; min-height: 7.5rem; }
 .scelles .dessin:not(.large) { width: 100%; height: auto; }
@@ -1357,7 +1360,7 @@ dialog h2 + .aide { margin: 0.4rem 0 1rem; }
 @media (min-width: 861px) and (max-width: 1220px) { .regie .rubriques h2 { display: none; } }
 @media (min-width: 861px) and (max-width: 1060px) { .regie .compte > span { display: none !important; } .regie .rail { gap: 1.25rem; } .regie .rubriques nav { gap: 1.1rem; } }
 .etat-general { display: grid; grid-template-columns: minmax(0, 1fr) minmax(20rem, 27rem); gap: 1.5rem 4rem; align-items: center; }
-.constat-general { position: relative; isolation: isolate; }
+.constat-general { position: relative; }
 .constat-general::before { content: ""; position: absolute; z-index: -1; left: -9rem; top: 50%; width: min(34rem, 100% + 9rem); height: 20rem; translate: 0 -50%; background: radial-gradient(closest-side, color-mix(in srgb, var(--succes) 13%, transparent), transparent); pointer-events: none; }
 .constat-general.attention::before { background: radial-gradient(closest-side, var(--lampe), transparent); }
 .constat-general.incident::before { background: radial-gradient(closest-side, color-mix(in srgb, var(--critique) 15%, transparent), transparent); }

@@ -515,12 +515,12 @@ function ParcoursDeLaPreuve(props: {
               {adaptees.map((outil) =>
                 occupee(copie, outil) ? (
                   <Pastille key={outil} ton="vif">
-                    <span role="status">{nommerOutil(outil)} : analyse en cours</span>
+                    <span role="status">{nommerOutil(outil)} : déjà demandée</span>
                   </Pastille>
                 ) : (
                   <button
                     key={outil}
-                    className={analyses.some((a) => a.outil === outil) ? "discret" : undefined}
+                    className={analyses.length ? "discret" : undefined}
                     disabled={!!enCours}
                     onClick={() => analyser(copie, outil)}
                   >

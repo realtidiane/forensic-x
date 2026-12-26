@@ -13,8 +13,10 @@ const MOT_DE_PASSE = process.env.FORENSICX_ESSAI_MOT_DE_PASSE;
 // Mots de passe provisoires donnés par gerer.py, en JSON : {"awa": "…"}
 const PROVISOIRES = JSON.parse(process.env.FORENSICX_ESSAI_PROVISOIRES ?? "{}");
 const IMAGES = process.env.FORENSICX_ESSAI_IMAGES;
+// Garde les sessions ouvertes, pour que visuel.mjs parcoure les mêmes données. Comptes d'essai seulement.
+const SESSIONS = process.env.FORENSICX_ESSAI_SESSIONS;
 assert(MOT_DE_PASSE, "FORENSICX_ESSAI_MOT_DE_PASSE est requis");
-if (IMAGES) mkdirSync(IMAGES, { recursive: true });
+for (const dossier of [IMAGES, SESSIONS]) if (dossier) mkdirSync(dossier, { recursive: true });
 
 const reference = `ESSAI-${randomBytes(3).toString("hex")}`;
 // FORENSICX_ESSAI_FICHIER : un gros fichier fictif, pour mesurer au lieu du petit par défaut.
@@ -96,6 +98,7 @@ async function connecter(nom) {
   await arrivee.or(nouveau).first().waitFor();
   if (await nouveau.count()) await changer();
   await arrivee.waitFor();
+  if (SESSIONS) await contexte.storageState({ path: `${SESSIONS}/${nom}.json` });
   return { page, secret };
 }
 
@@ -256,10 +259,10 @@ try {
     await motif(fatou, "Créer la copie", "Analyse des journaux");
     await preuve.getByRole("button", { name: "Analyser les journaux" }).click();
     await motif(fatou, "Lancer l'analyse", "Traces d'attaque");
-    await preuve.getByText("Hayabusa : analyse en cours").waitFor();
+    await preuve.getByText("Hayabusa : déjà demandée").waitFor();
     await preuve.getByRole("button", { name: "Dater les événements" }).click();
     await motif(fatou, "Lancer l'analyse", "Suite des événements");
-    await preuve.getByText("Plaso : analyse en cours").waitFor();
+    await preuve.getByText("Plaso : déjà demandée").waitFor();
     await ecran(fatou, "Analyses");
     const ligne = fatou.getByRole("listitem").filter({ hasText: "Hayabusa" });
     await ligne.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
@@ -291,7 +294,7 @@ try {
     await ecran(fatou, "Preuves");
     await preuve.getByRole("button", { name: "Dater les événements" }).click();
     await motif(fatou, "Lancer l'analyse", "Suite des événements");
-    await preuve.getByText("Plaso : analyse en cours").waitFor();
+    await preuve.getByText("Plaso : déjà demandée").waitFor();
     await ecran(fatou, "Analyses");
     const dates = fatou.getByRole("listitem").filter({ hasText: "Plaso" })
       .filter({ hasNotText: "Annulée" });
