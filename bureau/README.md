@@ -1,0 +1,87 @@
+# Application de bureau
+
+FORENSIC-X comme une application Windows : un installeur, une icône, une fenêtre. La fenêtre lance Docker Desktop s'il
+est fermé, attend que la plateforme réponde, puis l'affiche. Sur un PC neuf, elle installe d'abord la plateforme. Le
+moteur, l'interface, les comptes et les preuves sont les mêmes qu'avec l'[installation à la main](../deploiement/README.md),
+et <https://localhost:8443> marche toujours dans un navigateur.
+
+## Installer sur un PC
+
+Il faut Windows 10 ou 11, [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), 30 Go libres
+en plus des preuves, et de préférence 16 Go de mémoire. Docker Desktop est payant pour les grandes entreprises et les
+administrations : voyez ses conditions.
+
+1. Téléchargez `FORENSIC-X-…-installation.exe` depuis les versions publiées du dépôt, et ouvrez-le. Il ne demande pas
+   de droits d'administrateur.
+2. À la première ouverture, donnez le nom du premier administrateur. La fenêtre construit la plateforme dans Docker :
+   Internet est nécessaire à ce moment, et seulement là. Comptez 25 minutes avec une bonne connexion, une heure sinon.
+   Une installation coupée reprend où elle en était.
+3. Notez le mot de passe provisoire, puis enregistrez la copie des clés hors du PC. Sans elle, une panne du PC rend les
+   preuves illisibles.
+
+Chaque PC a sa propre plateforme : ses comptes, ses preuves, son registre, ses clés. L'installeur ne contient aucune clé.
+Si la plateforme est déjà installée depuis le dépôt, la fenêtre l'ouvre et ne l'installe pas.
+
+Une version plus récente de l'installeur remplace la fenêtre. **Elle ne met pas encore à jour une plateforme déjà
+installée.** Paramètres > Applications retire la fenêtre ; la plateforme et ses preuves restent dans Docker.
+
+## Ce qu'il faut savoir
+
+- **Fermer la fenêtre n'arrête rien.** Les analyses en cours continuent dans Docker. Si un dépôt de preuve est en
+  cours, la fenêtre prévient avant de se fermer, car l'envoi serait interrompu.
+- **Une plateforme arrêtée exprès n'est pas relancée seule.** Une sauvegarde de migration laisse l'ancien serveur
+  arrêté : le relancer sans le vouloir donnerait deux registres différents. La fenêtre demande d'abord.
+- **C'est un nouvel appareil pour la connexion.** La première fois, le code du téléphone est demandé ; cochez
+  « Faire confiance à cet appareil » pour ne plus le taper. La session n'est pas partagée avec
+  le navigateur, et fermer la fenêtre la termine : le mot de passe est redemandé.
+- **Pas d'avertissement de certificat.** La fenêtre lit dans Docker le certificat public de la passerelle et n'accepte
+  que lui. Un autre programme qui prendrait la même adresse est refusé. Rien n'est ajouté aux certificats de Windows.
+- **Rien ne part chez Microsoft depuis la fenêtre** par SmartScreen ni par les rapports de panne : les deux sont
+  coupés, car ils pourraient contenir l'empreinte d'un fichier exporté ou un nom d'affaire. L'antivirus de Windows garde
+  ses propres réglages.
+- **Le programme n'est pas signé.** Téléchargé, Windows le signale : « Informations complémentaires », puis
+  « Exécuter quand même ». Si « Smart App Control » est activé sur le PC, Windows le bloque sans choix possible.
+
+L'appareil de confiance et la place de la fenêtre sont dans `%LOCALAPPDATA%\FORENSIC-X`.
+
+La plateforme installée par la fenêtre est dans le volume Docker `forensicx-installation`, et ses bases dans les volumes
+`forensicx_*`. **« Reset to factory defaults » ou « Clean / Purge data » dans Docker Desktop effacent tout, preuves
+comprises.** Les scellés y sont aussi : pour une affaire réelle, gardez-en une copie ailleurs avec une sauvegarde.
+
+Dans une invite de commandes, avec la fenêtre installée :
+
+```bat
+cd %LOCALAPPDATA%\Programs\FORENSIC-X
+forensicx sauvegarde creer E:\sauvegarde
+forensicx gerer lister-comptes
+forensicx symboles
+```
+
+`gerer` et `sauvegarde` sont les commandes décrites dans l'[installation](../deploiement/README.md). La copie des clés
+n'est pas dans la sauvegarde. `symboles` télécharge les tables de Windows, si l'installation n'a pas pu le faire : sans
+elles, la mémoire d'un PC ne s'analyse pas.
+
+## Construire l'installeur
+
+À la racine du dépôt, avec Docker :
+
+```bash
+docker build -f bureau/Dockerfile -o bureau/sortie .
+```
+
+`Dockerfile.dockerignore` et `paquet/assembler.sh` écartent les clés, les réglages et les données de ce PC. Construisez
+quand même une version à publier depuis un clone neuf.
+
+## Essais
+
+```bash
+cd bureau
+paquet/assembler.sh /tmp/essai essais/plateforme       # version d'essai : fausse plateforme, port 18443
+cd essais
+dotnet run -- /tmp/essai/contenu/plateforme            # démarrage, installation, coupures, certificats
+node ecrans.mjs /tmp/essai/contenu /tmp                # les écrans, sans Windows
+```
+
+La version d'essai (`/tmp/essai/contenu/FORENSIC-X.exe`) s'installe sous Windows à côté de la vraie plateforme sans y
+toucher : autre projet, autre port, autre dossier. À essayer aussi sous Windows : ouverture à froid et à chaud, connexion,
+téléchargement d'un export, fermeture pendant un dépôt, second double-clic, Docker fermé pendant l'utilisation.

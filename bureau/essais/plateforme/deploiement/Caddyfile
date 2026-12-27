@@ -1,0 +1,12 @@
+{
+	admin off
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+https://localhost:8443 {
+	tls internal
+	respond /api/sante 200
+	respond /realms/forensicx/.well-known/openid-configuration 200
+	respond 404
+}
