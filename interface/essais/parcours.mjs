@@ -751,7 +751,7 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   await reconnecter();
   await fatou.getByRole("button", { name: "Se déconnecter" }).waitFor();
   // L'administrateur retire l'appareil : le code est de nouveau exigé.
-  await chef.getByRole("navigation").getByRole("link", { name: "Comptes", exact: true }).click();
+  await chef.getByRole("navigation", { name: "Administration" }).getByRole("link", { name: "Comptes", exact: true }).click();
   await chef.getByRole("link", { name: "Fatou Sarr" }).click();
   const appareils = chef.getByRole("region", { name: "Appareils de confiance" });
   await appareils.getByText(/sans code jusqu'au/).waitFor();
