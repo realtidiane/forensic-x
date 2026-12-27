@@ -103,6 +103,9 @@ async function connecter(nom) {
 }
 
 async function photo(page, nom, entiere = true) {
+  // Une page de connexion ou un écran qui dépasse à droite se voit seulement ici : visuel.mjs n'ouvre pas tout.
+  const trop = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  if (!nom.startsWith("echec")) assert(trop <= 0, `${nom} déborde de ${trop} px`);
   if (IMAGES) await page.screenshot({ path: `${IMAGES}/${nom}.png`, fullPage: entiere, animations: "disabled" });
 }
 

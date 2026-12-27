@@ -29,6 +29,9 @@ FORENSICX_ESSAI_IMAGES=/tmp/captures node essais/visuel.mjs bord connexion   # s
 FORENSICX_ESSAI_AXE=/chemin/axe.min.js …                               # accessibilité en plus
 ```
 
+Donner aussi `FORENSICX_ESSAI_MOT_DE_PASSE`, celui de `parcours.mjs` : sans lui, les pages du code ne s'ouvrent pas et
+le contrôle échoue. Elles ne ressemblent pas à la première page, et un débordement s'y est déjà caché.
+
 Il ouvre chaque écran en sombre et en clair, à 1920 × 1080, 1364 × 600 et 390 × 844. Il échoue sur un débordement,
 une erreur de page, une ressource refusée par la règle de sécurité, une animation rejouée par une actualisation ou
 active malgré la réduction demandée. Un nouvel écran s'ajoute à la table `ECRANS`.

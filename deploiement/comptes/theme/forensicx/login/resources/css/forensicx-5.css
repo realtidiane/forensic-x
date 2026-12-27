@@ -307,6 +307,28 @@
   color: var(--encre);
   background: var(--survol);
 }
+/* La bulle de « changer d'identifiant » se tient au-dessus du bouton : à sa droite, comme dans la feuille de
+ * Keycloak, elle sort de la fenêtre et la fait défiler, même cachée. */
+.kc-login-tooltip .kc-tooltip-text {
+  inset: auto 0 calc(100% + 0.6rem) auto;
+  width: max-content;
+  max-width: 15rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.813rem;
+  line-height: 1.4;
+  white-space: normal;
+  color: var(--sur-plein);
+  background: var(--plein);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.kc-login-tooltip .kc-tooltip-text::after {
+  display: none;
+}
+.kc-login-tooltip:is(:hover, :focus-visible) .kc-tooltip-text {
+  visibility: visible;
+  opacity: 1;
+}
 .pf-v5-c-button:focus-visible,
 a:focus-visible {
   outline: 2px solid var(--action);
