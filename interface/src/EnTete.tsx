@@ -1,6 +1,7 @@
 import { ArrowRight, Check, CircleCheck, Loader } from "lucide-react";
 import type { ReactNode } from "react";
 import { compterGraves, Icone } from "./composants";
+import { Trace } from "./Sceau";
 import { type Activite, type Affaire, type Analyse } from "./service";
 import { compter, tachesDeLAffaire, useAvancement } from "./taches";
 
@@ -20,6 +21,7 @@ export function EnTete(props: {
   const { affaire: a, analyses, ecran } = props;
   const { liens, rapport, lu } = useAvancement(a, analyses);
 
+  const derniere = a.preuves.at(-1);
   const lues = a.preuves.filter((p) => analyses.some((x) => x.preuve_id === p.id && x.constats)).length;
   const graves = compterGraves(props.suivie?.alertes);
   const phrases = rapport?.phrases.length ?? 0;
@@ -47,7 +49,8 @@ export function EnTete(props: {
   return (
     <div className="tete-affaire">
       <header>
-        <div>
+        {derniere ? <Trace key={derniere.sha256} sha256={derniere.sha256} /> : <span />}
+        <div className="qui">
           <span className="mono preuve">{a.reference}</span>
           <h1>{a.intitule}</h1>
         </div>
@@ -76,7 +79,7 @@ export function EnTete(props: {
       {!props.pret || !lu ? (
         <div className="prochaine calme" />
       ) : suite ? (
-        <div className={suite.echec ? "prochaine incident" : "prochaine"}>
+        <div key={suite.titre} className={suite.echec ? "prochaine incident" : "prochaine"}>
           <Icone de={suite.icone} />
           <div>
             <small>Prochaine action</small>

@@ -13,8 +13,10 @@ const MOT_DE_PASSE = process.env.FORENSICX_ESSAI_MOT_DE_PASSE;
 // Mots de passe provisoires donnés par gerer.py, en JSON : {"awa": "…"}
 const PROVISOIRES = JSON.parse(process.env.FORENSICX_ESSAI_PROVISOIRES ?? "{}");
 const IMAGES = process.env.FORENSICX_ESSAI_IMAGES;
+// Garde les sessions ouvertes, pour que visuel.mjs parcoure les mêmes données. Comptes d'essai seulement.
+const SESSIONS = process.env.FORENSICX_ESSAI_SESSIONS;
 assert(MOT_DE_PASSE, "FORENSICX_ESSAI_MOT_DE_PASSE est requis");
-if (IMAGES) mkdirSync(IMAGES, { recursive: true });
+for (const dossier of [IMAGES, SESSIONS]) if (dossier) mkdirSync(dossier, { recursive: true });
 
 const reference = `ESSAI-${randomBytes(3).toString("hex")}`;
 // FORENSICX_ESSAI_FICHIER : un gros fichier fictif, pour mesurer au lieu du petit par défaut.
@@ -96,6 +98,7 @@ async function connecter(nom) {
   await arrivee.or(nouveau).first().waitFor();
   if (await nouveau.count()) await changer();
   await arrivee.waitFor();
+  if (SESSIONS) await contexte.storageState({ path: `${SESSIONS}/${nom}.json` });
   return { page, secret };
 }
 
@@ -119,8 +122,11 @@ async function ecran(page, nom) {
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   if (await menu.isVisible()) await menu.click();
   const affaire = page.getByRole("navigation", { name: "Affaire ouverte" });
-  if (!(await affaire.getByRole("link", lien).count())) await affaire.getByText("Vues détaillées").click();
-  await affaire.getByRole("link", lien).click();
+  // Quitter un écran détaillé referme ce groupe en douceur : ses liens se lisent encore un instant, sans se cliquer.
+  await affaire.getByRole("link", lien).click({ timeout: 1500 }).catch(async () => {
+    if ((await affaire.locator("details").getAttribute("open")) === null) await affaire.getByText("Vues détaillées").click();
+    await affaire.getByRole("link", lien).click();
+  });
 }
 
 /** L'écran Preuves montre la fiche d'une seule preuve : la dernière déposée, ou celle choisie ici. */
@@ -256,10 +262,10 @@ try {
     await motif(fatou, "Créer la copie", "Analyse des journaux");
     await preuve.getByRole("button", { name: "Analyser les journaux" }).click();
     await motif(fatou, "Lancer l'analyse", "Traces d'attaque");
-    await preuve.getByText("Hayabusa : analyse en cours").waitFor();
+    await preuve.getByText("Hayabusa : déjà demandée").waitFor();
     await preuve.getByRole("button", { name: "Dater les événements" }).click();
     await motif(fatou, "Lancer l'analyse", "Suite des événements");
-    await preuve.getByText("Plaso : analyse en cours").waitFor();
+    await preuve.getByText("Plaso : déjà demandée").waitFor();
     await ecran(fatou, "Analyses");
     const ligne = fatou.getByRole("listitem").filter({ hasText: "Hayabusa" });
     await ligne.getByRole("button", { name: "Voir les résultats" }).click({ timeout: 900_000 });
@@ -291,7 +297,7 @@ try {
     await ecran(fatou, "Preuves");
     await preuve.getByRole("button", { name: "Dater les événements" }).click();
     await motif(fatou, "Lancer l'analyse", "Suite des événements");
-    await preuve.getByText("Plaso : analyse en cours").waitFor();
+    await preuve.getByText("Plaso : déjà demandée").waitFor();
     await ecran(fatou, "Analyses");
     const dates = fatou.getByRole("listitem").filter({ hasText: "Plaso" })
       .filter({ hasNotText: "Annulée" });
@@ -734,6 +740,20 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
 
   for (const p of [awa, moussa, fatou, chef, ibra]) assert.deepEqual(p.erreurs, []);
   console.log("Parcours réussi.");
+  if (SESSIONS) {
+    // Les essais de connexion ont fermé la session gardée. Un code ne sert qu'une fois : attendre un code neuf.
+    const contexte = await navigateur.newContext({ ignoreHTTPSErrors: true, locale: "fr-FR" });
+    const page = await contexte.newPage();
+    await page.waitForTimeout(61_000);
+    await page.goto(URL_SITE);
+    await page.fill("#username", "fatou");
+    await page.fill("#password", MOT_DE_PASSE);
+    await page.click("[type=submit]");
+    await page.fill("#otp", codeUnique(secret));
+    await page.click("[type=submit]");
+    await page.getByRole("button", { name: "Se déconnecter" }).waitFor();
+    await contexte.storageState({ path: `${SESSIONS}/fatou.json` });
+  }
 } catch (e) {
   for (const [i, c] of navigateur.contexts().entries())
     // Une photo ratée ne doit pas cacher l'erreur d'origine.

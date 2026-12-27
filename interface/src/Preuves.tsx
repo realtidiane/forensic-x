@@ -1,7 +1,7 @@
 import { Check, CircleAlert, ShieldCheck, Upload } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { dernieres, nommerOutil } from "./Analyses";
-import { Champ, type DemandeMotif, Erreur, EtatAnalyse, Icone, Pastille, valeurs } from "./composants";
+import { Champ, type DemandeMotif, Erreur, EtatAnalyse, Etapes, Icone, Pastille, valeurs } from "./composants";
 import { formaterAvance, formaterDate, formaterJour, formaterTaille, nommerAction } from "./format";
 import { Etiquette, Trace, Vignette } from "./Sceau";
 import {
@@ -154,13 +154,12 @@ export function ListeDesPreuves(props: {
         const altere = dernierControle(journal, p.id)?.action === "incident_integrite";
         return (
           <a key={p.id} href={`#${affaire.id}/${props.vers}/${p.id}`} aria-current={p === props.choisie || undefined}>
-            <Vignette nature={p.nature} />
+            <Trace sha256={p.sha256} />
             <span>
               <span className="mono">{p.nom}</span>
               <small>
                 {p.nature}, {formaterTaille(p.taille)}
               </small>
-              <Trace sha256={p.sha256} />
               <span className="etats">
                 <Pastille ton={altere ? "incident" : "succes"} icone={altere ? CircleAlert : ShieldCheck}>
                   {altere ? "Altéré" : "Conforme"}
@@ -501,7 +500,7 @@ function ParcoursDeLaPreuve(props: {
                           (a.finie_le ? `finie le ${formaterDate(a.finie_le)}` : `demandée le ${formaterDate(a.demandee_le)}`)}
                       </small>
                     </span>
-                    <EtatAnalyse analyse={a} />
+                    {a.finie_le || a.annulee_le ? <EtatAnalyse analyse={a} /> : <Etapes etat={a.etat} />}
                   </div>
                 </li>
               ))}
@@ -516,12 +515,12 @@ function ParcoursDeLaPreuve(props: {
               {adaptees.map((outil) =>
                 occupee(copie, outil) ? (
                   <Pastille key={outil} ton="vif">
-                    <span role="status">{nommerOutil(outil)} : analyse en cours</span>
+                    <span role="status">{nommerOutil(outil)} : déjà demandée</span>
                   </Pastille>
                 ) : (
                   <button
                     key={outil}
-                    className={analyses.some((a) => a.outil === outil) ? "discret" : undefined}
+                    className={analyses.length ? "discret" : undefined}
                     disabled={!!enCours}
                     onClick={() => analyser(copie, outil)}
                   >

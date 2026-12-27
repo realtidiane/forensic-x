@@ -149,6 +149,10 @@ type Element =
   | { cle: string; genre: "piste"; piste: Piste }
   | { cle: string; genre: "lien"; lien: Lien };
 
+let demandee: string | undefined;
+/** Le prochain écran d'investigation s'ouvrira sur cette règle : on arrive sur l'alerte qu'on a touchée. */
+export const ouvrirSur = (regle: Regle) => void (demandee = cleDeRegle(regle));
+
 /** Étape 2 : la frise en haut, la liste à gauche, ce qu'on a choisi à droite. Rien ne change de page. */
 export function Enquete(props: {
   affaire: Affaire;
@@ -163,7 +167,8 @@ export function Enquete(props: {
   const { affaire, analyses } = props;
   const vue = vues.some(([code]) => code === props.vue) ? (props.vue ?? "") : "";
   const [question, setQuestion] = useState(false);
-  const [choisi, setChoisi] = useState<string>();
+  const [choisi, setChoisi] = useState(() => demandee);
+  useEffect(() => void (demandee = undefined), []);
   const [periode, setPeriode] = useState<Periode>();
   const [pistes, setPistes] = useState<Piste[]>();
   const [erreurPistes, setErreurPistes] = useState<string>();

@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { annoncer, type DemandeMotif, DialogueMotif } from "../composants";
+import { annoncer, type DemandeMotif, DialogueMotif, useFenetre } from "../composants";
 import { appeler } from "../service";
 import type { Compte, Suite } from "./types";
 
@@ -33,11 +33,10 @@ export function useLecture<T>(chemin: string, intervalle?: number) {
 
 /** Montre une seule fois un mot de passe provisoire : il n'est gardé nulle part. */
 export function MotDePasse(props: { identifiant: string; valeur: string; fermer: () => void }) {
-  const boite = useRef<HTMLDialogElement>(null);
+  const { boite, onClose } = useFenetre(props.fermer);
   const [copie, setCopie] = useState(false);
-  useEffect(() => boite.current?.showModal(), []);
   return (
-    <dialog ref={boite} onClose={props.fermer} aria-labelledby="provisoire-titre">
+    <dialog ref={boite} onClose={onClose} aria-labelledby="provisoire-titre">
       <h2 id="provisoire-titre">Mot de passe provisoire de {props.identifiant}</h2>
       <code className="provisoire">{props.valeur}</code>
       <p className="aide">

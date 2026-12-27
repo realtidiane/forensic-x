@@ -7,6 +7,7 @@ import { Avis } from "./administration/Avis";
 import { PageJournal } from "./administration/Journal";
 import { useActivite } from "./activite";
 import { Cadre, type Etape } from "./Cadre";
+import { glisser } from "./mouvement";
 import { DossierAffaire, onglets } from "./DossierAffaire";
 import { Champ, Erreur, Icone, Titre, valeurs } from "./composants";
 import { PageAffaires, PageAnalyses, PagePreuves } from "./Listes";
@@ -60,7 +61,7 @@ export function Application({ moi }: { moi: Moi }) {
   const finies = suivi.activite?.recentes.filter((a) => a.finie_le).length;
   useEffect(() => void charger(), [charger, finies]);
   useEffect(() => {
-    const suivre = () => setAncre(lireAncre());
+    const suivre = () => glisser(() => setAncre(lireAncre()));
     const raccourci = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && !document.querySelector("dialog[open]")) {
         e.preventDefault();

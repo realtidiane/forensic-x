@@ -1,4 +1,4 @@
-import "@fontsource-variable/geist";
+import "@fontsource-variable/mona-sans/wdth.css";
 import "@fontsource-variable/jetbrains-mono";
 import "./style.css";
 import { StrictMode } from "react";

@@ -249,6 +249,11 @@ outils/verification/verifier.sh plaso noyau   # une partie
 outils/verification/verifier.sh               # tout : plus d'une heure
 ```
 
+Pour un changement d'interface, les règles visuelles et les contrôles sont écrits dans deux Skills de Claude Code :
+[`forensicx-design-review`](.claude/skills/forensicx-design-review/SKILL.md) et
+[`forensicx-visual-qa`](.claude/skills/forensicx-visual-qa/SKILL.md). Le second ouvre chaque écran dans les deux
+thèmes et trois tailles.
+
 Sur GitHub, les essais courts suivent chaque envoi. Les longs attendent l'étiquette `avant-fusion`.
 
 ## Licences et crédits

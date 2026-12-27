@@ -1,7 +1,8 @@
 import {
-  Check, CircleAlert, CircleSlash, Clock, Dot, type LucideIcon, OctagonAlert, TriangleAlert, X,
+  ArrowDown, ArrowUp, Check, CircleAlert, CircleSlash, Clock, Dot, type LucideIcon, OctagonAlert, TriangleAlert, X,
 } from "lucide-react";
 import {
+  type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
   useEffect,
@@ -11,6 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { formaterAttente } from "./format";
+import { glisser } from "./mouvement";
 import type { Analyse } from "./service";
 
 export function valeurs(formulaire: HTMLFormElement): Record<string, string> {
@@ -77,13 +79,50 @@ export interface DemandeMotif {
   suite: (motif: string, saisie: Record<string, string>) => void;
 }
 
+/** Le temps que met une fenêtre à s'effacer, comme dans la feuille de style. */
+const SORTIE = 180;
+
+/** Une fenêtre qui se referme avant de disparaître. `cle` : ce qu'elle montre ; en changer la rouvre, même
+ * pendant qu'elle se referme. */
+export function useFenetre(fermer: () => void, cle?: unknown) {
+  const boite = useRef<HTMLDialogElement>(null);
+  const sortie = useRef(0);
+  const finir = useRef(fermer);
+  finir.current = fermer;
+  const annuler = () => {
+    clearTimeout(sortie.current);
+    sortie.current = 0;
+  };
+  useEffect(() => {
+    annuler();
+    if (!boite.current?.open) boite.current?.showModal();
+  }, [cle]);
+  // Changer d'écran pendant la sortie la termine : sinon la fenêtre se rouvrirait, vide, sur le nouvel écran.
+  useEffect(
+    () => () => {
+      if (!sortie.current) return;
+      annuler();
+      finir.current();
+    },
+    [],
+  );
+  const onClose = () => {
+    if (boite.current?.open) return;
+    annuler();
+    sortie.current = window.setTimeout(() => {
+      sortie.current = 0;
+      finir.current();
+    }, SORTIE);
+  };
+  return { boite, onClose };
+}
+
 /** Le motif est inscrit au journal : aucune de ces actions ne part sans lui. */
 export function DialogueMotif({ demande, fermer }: { demande: DemandeMotif; fermer: () => void }) {
-  const boite = useRef<HTMLDialogElement>(null);
+  const { boite, onClose } = useFenetre(fermer, demande);
   const [erreur, setErreur] = useState<string>();
-  useEffect(() => boite.current?.showModal(), []);
   return (
-    <dialog ref={boite} onClose={fermer} aria-labelledby="motif-question">
+    <dialog ref={boite} onClose={onClose} aria-labelledby="motif-question">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -233,6 +272,59 @@ export function EtatAnalyse({ analyse: a }: { analyse: Pick<Analyse, "etat" | "a
   );
 }
 
+/** Les étapes que la plateforme connaît vraiment. Un moteur ne dit pas où il en est : l'écran non plus. */
+export function Etapes({ etat }: { etat: Analyse["etat"] }) {
+  const ici = etat === "en_attente" ? 0 : 1;
+  return (
+    <ol className={`etapes-analyse ${etat}`}>
+      {["En attente", "En cours", "Résultats"].map((nom, i) => (
+        <li key={nom} className={i < ici ? "faite" : i === ici ? "ici" : undefined} aria-current={i === ici ? "step" : undefined}>
+          {nom}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** Au-delà, les lignes déborderaient de leur cadre pendant qu'elles changent de place. */
+const LIGNES_MOBILES = 14;
+
+/** Un tableau entier que la personne trie par colonne. Un tableau lu par pages n'y a pas droit : trier une
+ * page ferait croire que toute la liste l'est. `cles` : ce qui classe chaque colonne. */
+export function useTri<T extends { id: string }>(lignes: T[], cles: Record<string, (ligne: T) => string | number>) {
+  const [tri, setTri] = useState<{ cle: string; sens: 1 | -1 }>();
+  const lire = tri && cles[tri.cle];
+  const triees = lire
+    ? [...lignes].sort((a, b) => {
+        const [x, y] = [lire(a), lire(b)];
+        return tri.sens * (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "fr"));
+      })
+    : lignes;
+  const colonne = (cle: string, nom: string, nombre?: boolean) => {
+    const sens = tri?.cle === cle ? tri.sens : undefined;
+    // Un nombre ou une date se cherche d'abord par le plus grand, un nom par la première lettre.
+    const premier = nombre ? -1 : 1;
+    return (
+      <th
+        scope="col"
+        className={nombre ? "nombre" : undefined}
+        aria-sort={sens ? (sens === 1 ? "ascending" : "descending") : "none"}
+      >
+        <button
+          className="tri"
+          onClick={() => glisser(() => setTri({ cle, sens: sens ? (-sens as 1 | -1) : premier }), "tri")}
+        >
+          {nom}
+          <Icone de={sens === 1 ? ArrowUp : ArrowDown} />
+        </button>
+      </th>
+    );
+  };
+  /** Garde la trace d'une ligne, pour qu'elle glisse vers sa nouvelle place. */
+  const place = (id: string) => (lignes.length <= LIGNES_MOBILES ? ({ "--place": `ligne-${id}` } as CSSProperties) : undefined);
+  return { triees, colonne, place };
+}
+
 /** Le temps écoulé depuis un instant, qui avance à l'écran. */
 export function Depuis({ instant }: { instant: string }) {
   const [, battre] = useState(0);
@@ -333,3 +425,6 @@ export function Annonces() {
     </div>
   );
 }
+
+/** La place d'un élément dans une suite : le style en tire le moment où il paraît. */
+export const rang = (i: number) => ({ "--i": i }) as CSSProperties;

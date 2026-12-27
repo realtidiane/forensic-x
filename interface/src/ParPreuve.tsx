@@ -82,7 +82,7 @@ function Contenu({ affaire, preuve, analyses }: { affaire: Affaire; preuve: Preu
             <a href={`#${affaire.id}/preuves/${preuve.id}`}>Préparer son analyse</a>
           </p>
         </section>
-        <div className="v-detail">
+        <div className="v-detail" tabIndex={0} role="region" aria-label="Détail">
           <Etiquette preuve={preuve} reference={affaire.reference} />
         </div>
       </>
@@ -167,7 +167,7 @@ function Contenu({ affaire, preuve, analyses }: { affaire: Affaire; preuve: Preu
           </>
         )}
       </section>
-      <div className="v-detail">
+      <div className="v-detail" tabIndex={0} role="region" aria-label="Détail">
         {lu ? (
           <DetailConstat constat={lu} preuve={preuve.nom} fermer={() => setLu(undefined)} />
         ) : (

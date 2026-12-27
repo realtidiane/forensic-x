@@ -1,7 +1,7 @@
 import { Check, CircleAlert, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { nommerOutil } from "../Analyses";
-import { Panneau, Depuis, Erreur, Icone, Pastille, Tuile } from "../composants";
+import { Depuis, Erreur, Icone, Pastille, Tuile } from "../composants";
 import { formaterDate, formaterTaille } from "../format";
 import { Entrees } from "./Journal";
 import { accorder, useLecture } from "./outils";
@@ -127,26 +127,73 @@ export function Tableau() {
   const attente = e.moteurs?.reduce((n, m) => n + m.en_attente, 0) ?? 0;
   const actives = e.moteurs?.reduce((n, m) => n + m.en_cours, 0) ?? 0;
   const { memoire_totale, memoire_disponible, charge, coeurs } = e.machine;
+  const grave = points.some((p) => p.grave);
   return (
-    <>
-      <div className="titre">
-        <h1>Tableau de bord</h1>
-        <Pastille ton={erreur ? "incident" : "calme"} icone={erreur ? CircleAlert : Check}>
-          {erreur ? "Relevé interrompu depuis " : "Relevé il y a "}
-          <Depuis instant={e.releve_le} />
-        </Pastille>
-      </div>
+    <div className="console regie-bord">
+      <h1 className="cache">Tableau de bord</h1>
       <Erreur message={erreur} />
+      <div className="etat-general">
+        <section className={grave ? "constat-general incident" : points.length ? "constat-general attention" : "constat-general"} aria-label="À surveiller">
+          <p>
+            {erreur ? "Relevé interrompu depuis " : "Relevé il y a "}
+            <Depuis instant={e.releve_le} />
+          </p>
+          <h2>
+            {points.length === 0 ? "Tout fonctionne" : grave ? "La plateforme demande une action" : accorder(points.length, "point à surveiller", "points à surveiller")}
+          </h2>
+          {points.length === 0 ? (
+            <p>Services, moteurs et disques répondent. Rien ne demande d'action.</p>
+          ) : (
+            <ul>
+              {points.map((p) => (
+                <li key={p.texte} className={p.grave ? "" : "attention"}>
+                  <Icone de={p.grave ? CircleAlert : TriangleAlert} />
+                  <span>
+                    {p.texte} {p.vers && <a href={p.vers}>{p.vers === "#comptes" ? "Voir les comptes" : "En créer un second"}</a>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section aria-label="Serveur">
+          <ul className="jauges">
+            <Jauge
+              nom="Mémoire"
+              part={1 - memoire_disponible / memoire_totale}
+              detail={`${formaterTaille(memoire_disponible)} disponibles sur ${formaterTaille(memoire_totale)}`}
+            />
+            <Jauge
+              nom="Processeur"
+              passagere
+              part={Math.min(1, charge / coeurs)}
+              detail={`charge moyenne ${charge.toLocaleString("fr")} pour ${accorder(coeurs, "cœur")}, sur une minute`}
+            />
+            {e.disques.map((d) =>
+              d.total && d.libre !== null ? (
+                <Jauge
+                  key={d.contenu.join()}
+                  nom="Disque"
+                  part={1 - d.libre / d.total}
+                  detail={`${formaterTaille(d.libre)} libres. ${d.contenu.join(", ")}`}
+                />
+              ) : (
+                <li key={d.contenu.join()} className="erreur">{d.contenu.join(", ")} : dossier introuvable.</li>
+              ),
+            )}
+          </ul>
+        </section>
+      </div>
       <div className="tuiles">
         {e.comptes && (
           <>
             <Tuile
               libelle="Comptes actifs"
               valeur={e.comptes.actifs}
-              detail={e.comptes.desactives ? accorder(e.comptes.desactives, "désactivé") : undefined}
+              detail={e.comptes.desactives ? accorder(e.comptes.desactives, "désactivé") : "aucun désactivé"}
               vers="#comptes"
             />
-            <Tuile libelle="Sessions ouvertes" valeur={e.comptes.sessions} vers="#sessions" />
+            <Tuile libelle="Sessions ouvertes" valeur={e.comptes.sessions} detail="en ce moment" vers="#sessions" />
             <Tuile
               libelle="Échecs de connexion"
               valeur={e.comptes.echecs_24h}
@@ -171,127 +218,71 @@ export function Tableau() {
           />
         )}
       </div>
-      <section className="panneau surveiller" aria-label="À surveiller">
-        <header>
-          <h2>À surveiller</h2>
-        </header>
-        <div className="corps">
-        {points.length === 0 ? (
-          <Pastille ton="succes" icone={Check}>
-            Tout fonctionne, rien ne demande d'action
-          </Pastille>
-        ) : (
-          <ul>
-            {points.map((p) => (
-              <li key={p.texte} className={p.grave ? "" : "attention"}>
-                <Icone de={p.grave ? CircleAlert : TriangleAlert} />
-                <span>
-                  {p.texte} {p.vers && <a href={p.vers}>{p.vers === "#comptes" ? "Voir les comptes" : "En créer un second"}</a>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        </div>
-      </section>
-      <div className="grille">
-        <div className="pile">
-          {e.registre && (
-            <Panneau titre="Activité du registre" action={<small>{accorder(e.registre.entrees, "entrée")} au journal</small>}>
-              <Jours jours={e.registre.activite} />
-            </Panneau>
-          )}
-          {e.moteurs && (
-            <Panneau titre="Moteurs d'analyse" nu>
-              <div className="defilement serre" tabIndex={0} role="region" aria-label="État des moteurs">
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Moteur, dernière fin</th>
-                      <th scope="col">État</th>
-                      <th scope="col" className="nombre">Attente</th>
-                      <th scope="col" className="nombre">Réussies</th>
-                      <th scope="col" className="nombre">Échecs</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {e.moteurs.map((m) => (
-                      <tr key={m.outil}>
-                        <td>
-                          {nommerOutil(m.outil)}
-                          {m.derniere_fin && <small className="lignes">{formaterDate(m.derniere_fin)}</small>}
-                        </td>
-                        <td>
-                          <Pastille
-                            ton={vies[m.vie][1]}
-                            icone={m.vie === "pret" ? Check : m.vie === "muet" ? CircleAlert : undefined}
-                          >
-                            {vies[m.vie][0]}
-                          </Pastille>
-                        </td>
-                        <td className="nombre">{m.en_attente}</td>
-                        <td className="nombre">{m.terminees}</td>
-                        <td className="nombre">{m.echouees}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Panneau>
-          )}
-          <Panneau titre="Dernières actions" action={<a href="#journal">Tout le journal</a>}>
-            {entrees?.length ? (
-              <Entrees entrees={entrees.slice(0, 5)} courte />
-            ) : (
-              <p className="aide">Aucune action sur les comptes.</p>
-            )}
-          </Panneau>
-        </div>
-        <div className="pile">
-          <Panneau titre="Serveur">
-            <ul className="jauges">
-              <Jauge
-                nom="Mémoire"
-                part={1 - memoire_disponible / memoire_totale}
-                detail={`${formaterTaille(memoire_disponible)} disponibles sur ${formaterTaille(memoire_totale)}`}
-              />
-              <Jauge
-                nom="Processeur"
-                passagere
-                part={Math.min(1, charge / coeurs)}
-                detail={`charge moyenne ${charge.toLocaleString("fr")} pour ${accorder(coeurs, "cœur")}, sur une minute`}
-              />
-              {e.disques.map((d) =>
-                d.total && d.libre !== null ? (
-                  <Jauge
-                    key={d.contenu.join()}
-                    nom="Disque"
-                    part={1 - d.libre / d.total}
-                    detail={`${formaterTaille(d.libre)} libres. ${d.contenu.join(", ")}`}
-                  />
-                ) : (
-                  <li key={d.contenu.join()} className="erreur">{d.contenu.join(", ")} : dossier introuvable.</li>
-                ),
-              )}
+      <div className="atelier">
+        {e.moteurs && (
+          <section className="bloc" aria-label="État des moteurs">
+            <header>
+              <h2>Moteurs d'analyse</h2>
+              <small>{accorder(e.moteurs.filter((m) => m.vie !== "muet").length, "répond", "répondent")} sur {e.moteurs.length}</small>
+            </header>
+            <ul className="matrice">
+              {e.moteurs.map((m) => (
+                <li key={m.outil} className={m.vie}>
+                  <strong>{nommerOutil(m.outil)}</strong>
+                  <Pastille ton={vies[m.vie][1]} icone={m.vie === "pret" ? Check : m.vie === "muet" ? CircleAlert : undefined}>
+                    {vies[m.vie][0]}
+                  </Pastille>
+                  <small>
+                    {accorder(m.terminees, "réussie")}, {accorder(m.echouees, "échec")}
+                    {m.en_attente > 0 && `, ${m.en_attente} en attente`}
+                  </small>
+                  <small>{m.derniere_fin ? <>dernière fin le {formaterDate(m.derniere_fin)}</> : "aucune analyse finie"}</small>
+                </li>
+              ))}
             </ul>
-            {e.registre?.dernier_scelle && (
-              <p className="aide pied">Dernier scellé : {formaterDate(e.registre.dernier_scelle)}</p>
+          </section>
+        )}
+        {e.registre && (
+          <section className="bloc" aria-label="Activité du registre">
+            <header>
+              <h2>Activité du registre</h2>
+              <small>{accorder(e.registre.entrees, "entrée")} au journal</small>
+            </header>
+            <Jours jours={e.registre.activite} />
+            {e.registre.dernier_scelle && (
+              <p className="aide">Dernier scellé : {formaterDate(e.registre.dernier_scelle)}</p>
             )}
-          </Panneau>
-          {!!e.comptes?.derniers_echecs.length && (
-            <Panneau titre="Derniers échecs de connexion">
-              <ul className="passages">
-                {e.comptes.derniers_echecs.map((c) => (
-                  <li key={c.date_utc + c.identifiant}>
-                    <span>{c.identifiant ?? "Identifiant non donné"}</span>
-                    <small>{formaterDate(c.date_utc)}, depuis {c.adresse}</small>
-                  </li>
-                ))}
-              </ul>
-            </Panneau>
-          )}
-        </div>
+          </section>
+        )}
       </div>
-    </>
+      <div className="atelier">
+        <section className="bloc" aria-label="Dernières actions">
+          <header>
+            <h2>Dernières actions sur les comptes</h2>
+            <a href="#journal">Tout le journal</a>
+          </header>
+          {entrees?.length ? (
+            <Entrees entrees={entrees.slice(0, 5)} courte />
+          ) : (
+            <p className="aide">Aucune action sur les comptes.</p>
+          )}
+        </section>
+        {!!e.comptes?.derniers_echecs.length && (
+          <section className="bloc" aria-label="Derniers échecs de connexion">
+            <header>
+              <h2>Derniers échecs de connexion</h2>
+            </header>
+            <ul className="passages">
+              {e.comptes.derniers_echecs.map((c) => (
+                <li key={c.date_utc + c.identifiant}>
+                  <span>{c.identifiant ?? "Identifiant non donné"}</span>
+                  <small>{formaterDate(c.date_utc)}, depuis {c.adresse}</small>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </div>
   );
 }

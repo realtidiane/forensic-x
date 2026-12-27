@@ -1,0 +1,539 @@
+/* Page de connexion de FORENSIC-X. Mêmes couleurs et mêmes polices que interface/src/style.css.
+ * La nuit, l'empreinte fluoresce sous la lampe ; le jour, elle est relevée à la poudre noire sur une fiche.
+ * Son dessin est l'empreinte SHA-256 du mot « FORENSIC-X » (interface/outils/releve.ts). */
+@font-face {
+  font-family: "Mona Sans Variable";
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url("../fonts/mona-sans-latin-ext-wdth-normal.woff2") format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1E9F;
+}
+@font-face {
+  font-family: "Mona Sans Variable";
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url("../fonts/mona-sans-latin-wdth-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-weight: 100 800;
+  font-display: swap;
+  src: url("../fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+}
+
+:root.pf-v5-theme-dark {
+  color-scheme: dark;
+  --releve: url("../img/releve-nuit-4.svg");
+  --lueur: url("../img/lueur-nuit-4.svg");
+  --fond: #0a0b0d;
+  --lampe: rgb(214 140 52 / 0.13);
+  --papier: #131518;
+  --papier-haut: #1a1d21;
+  --creux: #0c0e10;
+  --survol: #1d2125;
+  --trait: #2a2f35;
+  --arete: rgb(255 255 255 / 0.16);
+  --bord-champ: #6b747e;
+  --encre: #eef0f2;
+  --encre-douce: #a3abb3;
+  --action: #8fd3e4;
+  --plein: #edf1f3;
+  --plein-vif: #fff;
+  --sur-plein: #101316;
+  --preuve: #f2b25a;
+  --incident: #ff9288;
+  --incident-fond: #2b1716;
+  --attention: #f2a35c;
+  --ombre: 0 40px 90px -20px rgb(0 0 0 / 0.85), 0 12px 30px -12px rgb(0 0 0 / 0.6);
+}
+@media (prefers-color-scheme: light) {
+  :root.pf-v5-theme-dark {
+    color-scheme: light;
+    --releve: url("../img/releve-jour-4.svg");
+    --lueur: url("../img/lueur-jour-4.svg");
+    --fond: #e6eaec;
+    --lampe: rgb(255 255 255 / 0.95);
+    --papier: #fff;
+    --papier-haut: #fff;
+    --creux: #f4f6f7;
+    --survol: #e9edef;
+    --trait: #cfd6da;
+    --arete: #fff;
+    --bord-champ: #727d86;
+    --encre: #14191d;
+    --encre-douce: #4c565f;
+    --action: #0a5c75;
+    --plein: #17222b;
+    --plein-vif: #25333e;
+    --sur-plein: #fff;
+    --preuve: #7d4c08;
+    --incident: #a8211c;
+    --incident-fond: #fbeceb;
+    --attention: #934100;
+    --ombre: 0 40px 80px -32px rgb(26 38 48 / 0.45), 0 2px 5px rgb(26 38 48 / 0.08);
+  }
+}
+:root.pf-v5-theme-dark {
+  --elan: cubic-bezier(0.2, 0.75, 0.2, 1);
+  --pf-v5-global--FontFamily--text: "Mona Sans Variable", sans-serif;
+  --pf-v5-global--FontFamily--heading: "Mona Sans Variable", sans-serif;
+  --pf-v5-global--Color--100: var(--encre);
+  --pf-v5-global--Color--200: var(--encre-douce);
+  --pf-v5-global--BackgroundColor--100: var(--papier);
+  --pf-v5-global--BorderColor--100: var(--trait);
+  --pf-v5-global--primary-color--100: var(--action);
+  --pf-v5-global--link--Color: var(--action);
+  --pf-v5-global--link--Color--hover: var(--encre);
+  --pf-v5-global--danger-color--100: var(--incident);
+  --pf-v5-global--warning-color--100: var(--attention);
+  --pf-v5-global--warning-color--200: var(--attention);
+}
+
+/* ---- La scène ---- */
+.login-pf body {
+  min-height: 100vh;
+  color: var(--encre);
+  background: radial-gradient(60rem 46rem at 36% 50%, var(--lampe), transparent 70%) var(--fond);
+}
+.login-pf body::before,
+.login-pf body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--releve) center / cover no-repeat;
+}
+/* La même empreinte, éclairée : elle ne se voit que sous la bande de lumière qui la parcourt. */
+.login-pf body::after {
+  background-image: var(--lueur);
+  mask: linear-gradient(97deg, transparent 38%, rgb(0 0 0 / 0.55) 47%, #000 50%, transparent 51.5%) 100% 0 / 300% 100% no-repeat;
+}
+.pf-v5-c-login {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template: 1fr auto auto / minmax(0, 1fr) 25.5rem;
+  column-gap: 3rem;
+  min-height: 100vh;
+  /* L'empreinte s'efface sous la phrase. */
+  background: radial-gradient(48rem 27rem at 2% 94%, var(--fond) 48%, transparent 76%);
+  padding: 2rem clamp(2rem, 6.5vw, 7rem) 2rem clamp(1.75rem, 3.5vw, 3.5rem);
+}
+.pf-v5-c-login::before {
+  content: "Chaque preuve garde son empreinte.";
+  grid-area: 2 / 1;
+  max-width: 13ch;
+  font-size: clamp(2.25rem, 4.1vw, 4rem);
+  font-weight: 640;
+  font-stretch: 116%;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+.pf-v5-c-login::after {
+  content: "Dessin tiré du SHA-256 de « FORENSIC-X »";
+  content: "Dessin tiré du SHA-256 de « FORENSIC-X »" / "";
+  grid-area: 3 / 1;
+  margin-top: 1rem;
+  font-size: 0.844rem;
+  color: var(--encre-douce);
+}
+.pf-v5-c-login__container {
+  display: block;
+  grid-area: 1 / 2 / -1 / 3;
+  align-self: center;
+  width: 100%;
+  max-width: none;
+  padding: 0;
+}
+.pf-v5-c-login__header {
+  position: absolute;
+  top: 2rem;
+  left: clamp(1.75rem, 3.5vw, 3.5rem);
+  margin: 0;
+  padding: 0;
+}
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-stretch: 122%;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  white-space: nowrap;
+  color: var(--encre) !important;
+}
+#kc-header-wrapper::before {
+  content: "";
+  width: 1.9rem;
+  height: 1.9rem;
+  background: url("../img/icone-4.svg") center / contain no-repeat;
+}
+
+/* ---- La fiche ---- */
+.pf-v5-c-login__main {
+  position: relative;
+  margin: 0;
+  color: var(--encre);
+  background: linear-gradient(170deg, var(--papier-haut), var(--papier) 45%);
+  border: 0;
+  border-radius: 5px 18px 18px 5px;
+  box-shadow: inset 0 1px 0 var(--arete), 0 0 0 1px var(--trait), var(--ombre);
+}
+/* La réglette graduée posée à côté d'une trace pour en donner l'échelle, sur la photo d'un relevé. */
+.pf-v5-c-login__main::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 14px;
+  background:
+    repeating-linear-gradient(var(--encre-douce) 0 1px, transparent 1px 50px) 0 24px / 12px 100% no-repeat,
+    repeating-linear-gradient(var(--encre-douce) 0 1px, transparent 1px 10px) 0 24px / 6px 100% no-repeat;
+  opacity: 0.6;
+  mask: linear-gradient(transparent 20px, #000 60px calc(100% - 60px), transparent calc(100% - 20px));
+}
+/* Le bord s'éclaire quand la lumière arrive à la fiche. */
+.pf-v5-c-login__main::after {
+  content: "";
+  position: absolute;
+  inset: 8% auto 8% -1px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(transparent, var(--preuve) 30% 70%, transparent);
+  opacity: 0;
+}
+.pf-v5-c-login__main-header {
+  padding: 2.1rem 2.25rem 0;
+  border: 0;
+}
+.pf-v5-c-login__main-header .pf-v5-c-title {
+  font-size: 1.625rem;
+  font-weight: 620;
+  font-stretch: 112%;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+}
+.pf-v5-c-login__main-body {
+  padding: 1.4rem 2.25rem 2.25rem;
+}
+.pf-v5-c-login__main-footer:not(:has(*)) {
+  display: none;
+}
+.pf-v5-c-form {
+  gap: 1.15rem;
+}
+.pf-v5-c-form__label-text {
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+/* ---- Champs et boutons ---- */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--BackgroundColor: transparent;
+  --pf-v5-c-form-control--Color: var(--encre);
+  --pf-v5-c-form-control--FontSize: 1rem;
+  background: var(--creux);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--bord-champ), inset 0 2px 4px rgb(0 0 0 / 0.12);
+}
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  border: 0;
+}
+.pf-v5-c-form-control > input {
+  min-height: 2.9rem;
+  padding-inline: 0.9rem;
+  caret-color: var(--preuve);
+}
+.pf-v5-c-form-control > input:-webkit-autofill {
+  -webkit-text-fill-color: var(--encre);
+  box-shadow: inset 0 0 0 100px var(--survol);
+  border-radius: 8px;
+}
+.pf-v5-c-form-control:hover {
+  box-shadow: inset 0 0 0 1px var(--encre-douce);
+}
+.pf-v5-c-form-control:focus-within {
+  box-shadow: inset 0 0 0 2px var(--action), 0 0 0 4px color-mix(in srgb, var(--action) 22%, transparent);
+}
+.pf-v5-c-form-control > :is(input, select):focus-visible {
+  outline: none;
+}
+.pf-v5-c-form-control.pf-m-error {
+  box-shadow: inset 0 0 0 2px var(--incident);
+}
+.pf-v5-c-form-control.pf-m-readonly {
+  background: var(--survol);
+}
+/* Le mot de passe et son œil ne font qu'un seul champ. */
+.pf-v5-c-input-group {
+  position: relative;
+}
+.pf-v5-c-input-group .pf-v5-c-form-control > input {
+  padding-right: 3.25rem;
+}
+.pf-v5-c-input-group__item:has(> .pf-v5-c-button) {
+  position: absolute;
+  inset: 0.3rem 0.3rem 0.3rem auto;
+  border: 0;
+  z-index: 1;
+}
+.pf-v5-c-button,
+.pf-v5-c-button::after,
+.pf-v5-c-input-group .pf-v5-c-button,
+.pf-v5-c-input-group .pf-v5-c-button::after {
+  border-radius: 8px;
+}
+.pf-v5-c-button.pf-m-control {
+  width: 2.3rem;
+  height: 100%;
+  padding: 0;
+  color: var(--encre-douce);
+  background: none;
+  border-radius: 6px !important;
+}
+.pf-v5-c-button.pf-m-control::after {
+  border: 0;
+}
+.pf-v5-c-button.pf-m-control:hover {
+  color: var(--encre);
+  background: var(--survol);
+}
+.pf-v5-c-button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.pf-v5-c-button.pf-m-primary {
+  position: relative;
+  min-height: 3rem;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 640;
+  color: var(--sur-plein);
+  background: var(--plein);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 6px 18px -8px rgb(0 0 0 / 0.6);
+}
+.pf-v5-c-button.pf-m-primary:hover {
+  background: var(--plein-vif);
+}
+/* Keycloak désactive le bouton pendant l'envoi : l'attente est vraie, et ne promet aucune durée. */
+.pf-v5-c-button.pf-m-primary:disabled {
+  color: var(--encre);
+  background: var(--survol);
+  opacity: 1;
+}
+.pf-v5-c-button.pf-m-primary:disabled::before {
+  content: "";
+  position: absolute;
+  inset: auto auto 0 0;
+  width: 35%;
+  height: 3px;
+  background: var(--preuve);
+}
+.pf-v5-c-button.pf-m-secondary {
+  color: var(--action);
+}
+.pf-v5-c-helper-text__item-text.pf-m-error,
+.pf-v5-c-form__label-required {
+  color: var(--incident);
+}
+.pf-v5-c-alert {
+  color: var(--encre);
+  background: var(--survol);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+}
+.pf-v5-c-alert.pf-m-danger {
+  background: var(--incident-fond);
+}
+/* Toute la ligne se clique : la case est petite, son texte peut tenir sur deux lignes. */
+.pf-v5-c-check,
+label.pf-v5-c-check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.65rem;
+  align-items: start;
+  cursor: pointer;
+}
+div.pf-v5-c-check {
+  display: block;
+}
+.pf-v5-c-check__input {
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.1rem 0 0;
+  background: var(--creux);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--bord-champ);
+  cursor: pointer;
+}
+.pf-v5-c-check__input::before {
+  content: "";
+  width: 0.75rem;
+  height: 0.75rem;
+  background: var(--sur-plein);
+  clip-path: polygon(12% 48%, 0 62%, 38% 98%, 100% 20%, 87% 8%, 37% 70%);
+  transform: scale(0);
+}
+.pf-v5-c-check__input:checked {
+  background: var(--plein);
+  box-shadow: none;
+}
+.pf-v5-c-check__input:checked::before {
+  transform: none;
+}
+.pf-v5-c-check__input:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.pf-v5-c-check:hover .pf-v5-c-check__input:not(:checked) {
+  box-shadow: inset 0 0 0 1px var(--encre-douce);
+}
+div.pf-v5-c-check + .pf-v5-c-helper-text {
+  margin-top: 0.4rem;
+  padding-left: 1.9rem;
+}
+.pf-v5-c-check__label {
+  font-size: 0.875rem;
+  line-height: 1.55;
+  text-wrap: balance;
+  color: var(--encre);
+}
+
+/* ---- Fenêtre étroite : l'empreinte passe au-dessus de la fiche ---- */
+@media (max-width: 56rem) {
+  .login-pf body {
+    background: radial-gradient(30rem 20rem at 50% 6rem, var(--lampe), transparent 75%) var(--fond);
+  }
+  .login-pf body::before,
+  .login-pf body::after {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 21rem;
+    background-position: 36% 50%;
+    background-size: auto 150%;
+  }
+  .login-pf body::before {
+    mask-image: linear-gradient(#000 45%, transparent);
+  }
+  .pf-v5-c-login {
+    grid-template: auto auto 1fr / minmax(0, 27rem);
+    justify-content: center;
+    align-content: start;
+    background: none;
+    padding: 6.5rem 1rem 2rem;
+  }
+  .pf-v5-c-login::before {
+    grid-area: 1 / 1;
+    margin-bottom: 1.5rem;
+    font-size: 1.9rem;
+  }
+  .pf-v5-c-login::after {
+    grid-area: 3 / 1;
+    justify-self: center;
+  }
+  .pf-v5-c-login__container {
+    grid-area: 2 / 1;
+  }
+  .pf-v5-c-login__header {
+    top: 1.5rem;
+    left: 1.25rem;
+  }
+  .pf-v5-c-login__main-header {
+    padding: 1.6rem 1.5rem 0 1.75rem;
+  }
+  .pf-v5-c-login__main-body {
+    padding: 1.2rem 1.5rem 1.6rem 1.75rem;
+  }
+}
+/* Une fenêtre basse garde sa hauteur pour les champs. */
+@media (max-width: 56rem) and (max-height: 42rem) {
+  .pf-v5-c-login {
+    padding-top: 4.5rem;
+  }
+  .pf-v5-c-login::before {
+    display: none;
+  }
+}
+
+/* ---- Mouvement ----
+ * L'empreinte se révèle depuis son cœur, une fois. Ensuite une lampe la parcourt lentement ; sa lumière suit
+ * les lignes jusqu'à la fiche. C'est un décor : aucun mot, aucun chiffre n'y annonce un travail en cours. */
+@media (prefers-reduced-motion: reduce) {
+  .login-pf body::after {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-pf body::before {
+    mask: radial-gradient(closest-side, #000 72%, transparent) 36% 50% / 260vmax 260vmax no-repeat;
+    animation: reveler 2200ms 120ms cubic-bezier(0.3, 0.1, 0.2, 1) backwards;
+  }
+  .login-pf body::after {
+    animation: eclairer 9s 1500ms linear infinite backwards;
+  }
+  .pf-v5-c-login__main::after {
+    animation: arriver 9s 1500ms linear infinite backwards;
+  }
+  .pf-v5-c-login::before,
+  .pf-v5-c-login::after,
+  .pf-v5-c-login__header {
+    animation: paraitre 700ms 500ms ease-out backwards;
+  }
+  .pf-v5-c-login__main {
+    animation: poser 800ms 260ms var(--elan) backwards;
+  }
+  .pf-v5-c-form-control,
+  .pf-v5-c-button {
+    transition: background 160ms, color 160ms, box-shadow 200ms var(--elan), transform 120ms;
+  }
+  .pf-v5-c-check__input,
+  .pf-v5-c-check__input::before {
+    transition: background 160ms, box-shadow 160ms, transform 200ms var(--elan);
+  }
+  .pf-v5-c-button:active {
+    transform: scale(0.985);
+  }
+  .pf-v5-c-button [class*="fa-eye"] {
+    animation: cligner 220ms var(--elan);
+  }
+  .pf-v5-c-button.pf-m-primary:disabled::before {
+    animation: patienter 1100ms ease-in-out infinite;
+  }
+  .pf-v5-c-form-control.pf-m-error {
+    animation: refuser 380ms 300ms;
+  }
+  /* Après un refus, la page revient sans rejouer son entrée. */
+  body:has(.pf-m-error)::before,
+  body:has(.pf-m-error) :is(.pf-v5-c-login__main, .pf-v5-c-login__header) {
+    animation: none;
+  }
+}
+@keyframes reveler { from { mask-size: 0 0; } }
+@keyframes eclairer {
+  0% { mask-position: 100% 0; }
+  62%, 100% { mask-position: 0 0; }
+}
+@keyframes arriver {
+  0%, 38% { opacity: 0; }
+  46% { opacity: 1; }
+  64%, 100% { opacity: 0; }
+}
+@keyframes paraitre { from { opacity: 0; } }
+@keyframes poser { from { opacity: 0; transform: perspective(70rem) translateY(26px) rotateX(5deg); } }
+@keyframes cligner { from { transform: scaleY(0.15); } }
+@keyframes patienter { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+@keyframes refuser { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
