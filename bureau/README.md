@@ -32,7 +32,8 @@ installée.** Paramètres > Applications retire la fenêtre ; la plateforme et s
 - **Une plateforme arrêtée exprès n'est pas relancée seule.** Une sauvegarde de migration laisse l'ancien serveur
   arrêté : le relancer sans le vouloir donnerait deux registres différents. La fenêtre demande d'abord.
 - **C'est un nouvel appareil pour la connexion.** La première fois, le code du téléphone est demandé ; cochez
-  « Faire confiance à cet appareil » pour ne plus le taper. La session n'est pas partagée avec le navigateur.
+  « Faire confiance à cet appareil » pour ne plus le taper. La session n'est pas partagée avec
+  le navigateur, et fermer la fenêtre la termine : le mot de passe est redemandé.
 - **Pas d'avertissement de certificat.** La fenêtre lit dans Docker le certificat public de la passerelle et n'accepte
   que lui. Un autre programme qui prendrait la même adresse est refusé. Rien n'est ajouté aux certificats de Windows.
 - **Rien ne part chez Microsoft depuis la fenêtre** par SmartScreen ni par les rapports de panne : les deux sont
@@ -41,7 +42,7 @@ installée.** Paramètres > Applications retire la fenêtre ; la plateforme et s
 - **Le programme n'est pas signé.** Téléchargé, Windows le signale : « Informations complémentaires », puis
   « Exécuter quand même ». Si « Smart App Control » est activé sur le PC, Windows le bloque sans choix possible.
 
-La session, l'appareil de confiance et la place de la fenêtre sont dans `%LOCALAPPDATA%\FORENSIC-X`.
+L'appareil de confiance et la place de la fenêtre sont dans `%LOCALAPPDATA%\FORENSIC-X`.
 
 La plateforme installée par la fenêtre est dans le volume Docker `forensicx-installation`, et ses bases dans les volumes
 `forensicx_*`. **« Reset to factory defaults » ou « Clean / Purge data » dans Docker Desktop effacent tout, preuves
