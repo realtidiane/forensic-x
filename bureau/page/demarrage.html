@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'" />
+    <title>FORENSIC-X</title>
+    <link rel="stylesheet" href="demarrage.css" />
+  </head>
+  <body>
+    <main>
+      <p class="nom"><img src="icone-4.svg" alt="" />FORENSIC-X</p>
+      <h1 id="titre" aria-live="polite">Ouverture</h1>
+      <p id="conseil">Après un redémarrage du PC, comptez une à trois minutes.</p>
+      <ol id="etapes">
+        <li><span>Docker</span><small></small></li>
+        <li><span>Services de la plateforme</span><small></small></li>
+        <li><span>Page de connexion</span><small></small></li>
+      </ol>
+      <pre id="detail" hidden></pre>
+      <button id="action" type="button" hidden></button>
+    </main>
+    <script src="demarrage.js"></script>
+  </body>
+</html>

@@ -150,6 +150,7 @@ Pour analyser une mémoire, il faut aussi les
 <details>
 <summary><strong>Précautions sous Windows</strong></summary>
 
+- L'[application de bureau](bureau/README.md) ouvre FORENSIC-X d'un double-clic et lance Docker Desktop si besoin.
 - Lancez les commandes dans le terminal Ubuntu de WSL, et gardez le code et les données dans le disque
   d'Ubuntu (`~/…`), pas sous `/mnt/c`.
 - Limitez la taille du disque de WSL. La plateforme lit la place libre de ce disque virtuel, pas celle de
@@ -232,6 +233,7 @@ Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md
 | `interface/` | Interface web, en React et TypeScript |
 | `moteurs/` | Un dossier par moteur, tous au [même format d'échange](docs/format-analyses.md) |
 | [`deploiement/`](deploiement/README.md) | Installation, sauvegarde et essai complet |
+| [`bureau/`](bureau/README.md) | Fenêtre Windows qui démarre et affiche la plateforme |
 | `outils/` | Contrôle du dépôt, vérifications sans GitHub, bancs de mesure |
 | [`docs/`](docs/decisions.md) | Décisions, plans de chaque phase et mesures |
 

@@ -1,0 +1,131 @@
+/* Mêmes couleurs, polices et empreinte que la page de connexion, qui suit cet écran. */
+@font-face {
+  font-family: "Mona Sans Variable";
+  font-weight: 200 900;
+  font-stretch: 75% 125%;
+  src: url("mona-sans-latin-wdth-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "JetBrains Mono Variable";
+  font-weight: 100 800;
+  src: url("jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+}
+:root {
+  color-scheme: dark;
+  --releve: url("releve-nuit-4.svg");
+  --fond: #0a0b0d;
+  --lampe: rgb(214 140 52 / 0.13);
+  --papier: #131518;
+  --creux: #0c0e10;
+  --ombre: 0 40px 90px -20px rgb(0 0 0 / 0.85), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --trait: #2a2f35;
+  --encre: #eef0f2;
+  --encre-douce: #a3abb3;
+  --action: #8fd3e4;
+  --plein: #edf1f3;
+  --plein-vif: #fff;
+  --sur-plein: #101316;
+  --preuve: #f2b25a;
+  --incident: #ff9288;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --releve: url("releve-jour-4.svg");
+    --fond: #e6eaec;
+    --lampe: rgb(255 255 255 / 0.95);
+    --papier: #fff;
+    --creux: #f4f6f7;
+    --ombre: 0 40px 80px -32px rgb(26 38 48 / 0.45), 0 2px 5px rgb(26 38 48 / 0.08);
+    --trait: #cfd6da;
+    --encre: #14191d;
+    --encre-douce: #4c565f;
+    --action: #0a5c75;
+    --plein: #17222b;
+    --plein-vif: #25333e;
+    --sur-plein: #fff;
+    --preuve: #7d4c08;
+    --incident: #a8211c;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  align-items: center;
+  justify-items: end;
+  padding: 1rem clamp(2rem, 9vw, 9rem);
+  font: 1rem/1.5 "Mona Sans Variable", sans-serif;
+  color: var(--encre);
+  background:
+    var(--releve) left center / auto 118vh no-repeat,
+    radial-gradient(60vw 80vh at 24% 48%, var(--lampe), transparent 70%),
+    var(--fond);
+}
+main {
+  width: min(29rem, 100%);
+  padding: 2rem 2.25rem;
+  border-radius: 4px 14px 14px 4px;
+  background: var(--papier);
+  box-shadow: var(--ombre);
+}
+.nom { display: flex; align-items: center; gap: 0.6rem; margin: 0; font-weight: 640; font-stretch: 112%; }
+.nom img { width: 1.6rem; }
+h1 { margin: 1.5rem 0 0.5rem; font-size: 1.9rem; line-height: 1.15; font-weight: 640; font-stretch: 116%; text-wrap: balance; }
+.blocage h1 { color: var(--incident); }
+#conseil { margin: 0; color: var(--encre-douce); }
+ol { list-style: none; margin: 1.5rem 0 0; padding: 0; }
+li {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--trait);
+  color: var(--encre-douce);
+}
+li::before {
+  content: "";
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  opacity: 0.6;
+}
+li small { margin-left: auto; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.faite, .encours { color: var(--encre); }
+.faite::before { background: var(--preuve); border-color: var(--preuve); opacity: 1; }
+.encours { font-weight: 600; }
+.encours small { font-weight: 400; color: var(--encre-douce); }
+.encours::before { border-color: var(--action); border-right-color: transparent; opacity: 1; animation: tourner 1s linear infinite; }
+pre {
+  max-height: 9rem;
+  margin: 1.5rem 0 0;
+  padding: 0.75rem 0.9rem;
+  overflow: auto;
+  border-left: 2px solid var(--trait);
+  background: var(--creux);
+  font: 0.8125rem/1.5 "JetBrains Mono Variable", monospace;
+  color: var(--encre-douce);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+button {
+  margin-top: 1.5rem;
+  padding: 0.75rem 1.4rem;
+  border: 0;
+  border-radius: 7px;
+  font: inherit;
+  font-weight: 620;
+  color: var(--sur-plein);
+  background: var(--plein);
+  cursor: pointer;
+  transition: background 150ms;
+}
+button:hover { background: var(--plein-vif); }
+button:disabled { opacity: 0.55; cursor: default; }
+button:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+@keyframes tourner { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .encours::before { animation: none; border-right-color: var(--action); } }

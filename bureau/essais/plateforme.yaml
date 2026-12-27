@@ -1,0 +1,16 @@
+# Une fausse plateforme : la vraie passerelle, mais des réponses fixes.
+name: forensicx-bureau-essai
+services:
+  comptes:
+    image: caddy:2-alpine
+    command: [sleep, infinity]
+    init: true
+    restart: unless-stopped
+  passerelle:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["127.0.0.1:18443:8443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificats:/data"]
+    depends_on: [comptes]
+volumes:
+  certificats:

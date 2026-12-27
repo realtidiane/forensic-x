@@ -1,0 +1,7 @@
+*
+!bureau
+!deploiement/comptes/theme/forensicx/login/resources
+**/bin
+**/obj
+bureau/sortie
+bureau/essais

@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET Framework 4.8 est livré avec Windows 10 et 11 : rien à installer sur le PC. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>FORENSIC-X</AssemblyName>
+    <RootNamespace>ForensicX</RootNamespace>
+    <AssemblyTitle>FORENSIC-X</AssemblyTitle>
+    <Product>FORENSIC-X</Product>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationIcon>icone.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src/*.cs" />
+    <None Include="app.config" />
+    <EmbeddedResource Include="icone.ico" LogicalName="icone.ico" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+    <Reference Include="System.Web.Extensions" />
+  </ItemGroup>
+  <!-- L'écran de démarrage prend les polices et l'empreinte de la page de connexion : une seule source. -->
+  <PropertyGroup>
+    <Connexion>../deploiement/comptes/theme/forensicx/login/resources</Connexion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="page/*" LinkBase="page" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(Connexion)/fonts/*.woff2;$(Connexion)/fonts/LICENSE" LinkBase="page" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="$(Connexion)/img/*.svg" LinkBase="page" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <!-- La bibliothèque apporte aussi sa version WPF, inutile ici. -->
+  <Target Name="SansWpf" AfterTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf' or '%(Extension)' == '.xml'" />
+    </ItemGroup>
+  </Target>
+</Project>
