@@ -122,8 +122,11 @@ async function ecran(page, nom) {
   const menu = page.getByRole("button", { name: "Menu", exact: true });
   if (await menu.isVisible()) await menu.click();
   const affaire = page.getByRole("navigation", { name: "Affaire ouverte" });
-  if (!(await affaire.getByRole("link", lien).count())) await affaire.getByText("Vues détaillées").click();
-  await affaire.getByRole("link", lien).click();
+  // Quitter un écran détaillé referme ce groupe en douceur : ses liens se lisent encore un instant, sans se cliquer.
+  await affaire.getByRole("link", lien).click({ timeout: 1500 }).catch(async () => {
+    if ((await affaire.locator("details").getAttribute("open")) === null) await affaire.getByText("Vues détaillées").click();
+    await affaire.getByRole("link", lien).click();
+  });
 }
 
 /** L'écran Preuves montre la fiche d'une seule preuve : la dernière déposée, ou celle choisie ici. */
@@ -784,6 +787,20 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
 
   for (const p of [awa, moussa, fatou, chef, ibra]) assert.deepEqual(p.erreurs, []);
   console.log("Parcours réussi.");
+  if (SESSIONS) {
+    // Les essais de connexion ont fermé la session gardée. Un code ne sert qu'une fois : attendre un code neuf.
+    const contexte = await navigateur.newContext({ ignoreHTTPSErrors: true, locale: "fr-FR" });
+    const page = await contexte.newPage();
+    await page.waitForTimeout(61_000);
+    await page.goto(URL_SITE);
+    await page.fill("#username", "fatou");
+    await page.fill("#password", MOT_DE_PASSE);
+    await page.click("[type=submit]");
+    await page.fill("#otp", codeUnique(secret));
+    await page.click("[type=submit]");
+    await page.getByRole("button", { name: "Se déconnecter" }).waitFor();
+    await contexte.storageState({ path: `${SESSIONS}/fatou.json` });
+  }
 } catch (e) {
   for (const [i, c] of navigateur.contexts().entries())
     // Une photo ratée ne doit pas cacher l'erreur d'origine.
