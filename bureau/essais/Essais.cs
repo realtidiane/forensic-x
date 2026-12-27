@@ -152,7 +152,7 @@ async Task EssayerInstallation()
         Verifier($"compte refusé : {i.Trim()} {p} {c}", new PremierCompte(i, p, "N", c).Erreur != null);
 
     Compose("down");
-    var b = await Refus(() => Nouvelle(vrai).Installer(compte, false, default));
+    var b = await Refus(() => Nouvelle(vrai).Installer(compte, false, null, default));
     Verifier("bases d'une autre installation : refuse, sans rien écrire",
         b?.Message == "Des données de FORENSIC-X existent déjà" && !Nouvelle(vrai).Interrompue);
     Nettoyer();
@@ -165,11 +165,11 @@ async Task EssayerInstallation()
     {
         var installation = new Installation(vrai, Projet, Volume, adresse.Port, paquet, donnees,
             (e, _) => { if (e == EtapeInstallation.Programmes) coupure.CancelAfter(700); });
-        try { await installation.Installer(compte, true, coupure.Token); Verifier("coupure", false); }
+        try { await installation.Installer(compte, true, null, coupure.Token); Verifier("coupure", false); }
         catch (OperationCanceledException) { Verifier("coupée : l'installation reste à reprendre", installation.Interrompue); }
     }
     vues.Clear();
-    var (identifiant, motDePasse, sansTables) = await Nouvelle(vrai).Installer(null, false, default);
+    var (identifiant, motDePasse, sansTables) = await Nouvelle(vrai).Installer(null, false, null, default);
     Verifier("reprise sans rien redemander", identifiant == "awa.admin" && motDePasse == "PREMIER");
     Verifier("étapes dans l'ordre", vues.SequenceEqual([EtapeInstallation.Preparation, EtapeInstallation.Programmes, EtapeInstallation.Services, EtapeInstallation.Symboles, EtapeInstallation.Compte]));
     Verifier("tables de Windows impossibles : le reste est installé, et c'est dit", sansTables != "");
@@ -178,18 +178,40 @@ async Task EssayerInstallation()
     var cles = Path.Combine(dossier, "cles.tar");
     Verifier("clés : dossier impossible, le dit", await Refus(() => Nouvelle(vrai).CopierCles("/absent/cles.tar", default)) != null && Nouvelle(vrai).Interrompue);
 
-    (_, motDePasse, _) = await Nouvelle(vrai).Installer(null, false, default);
+    (_, motDePasse, _) = await Nouvelle(vrai).Installer(null, false, null, default);
     Verifier("fermée avant la copie des clés : reprend avec un nouveau mot de passe", motDePasse == "SECOND");
     await Nouvelle(vrai).CopierCles(cles, default);
     var premieres = File.ReadAllBytes(cles);
     Verifier("clés copiées : installation finie", premieres.Length > 2048 && !Nouvelle(vrai).Interrompue);
 
     Compose("down");
-    await Nouvelle(vrai).Installer(compte, false, default);
+    await Nouvelle(vrai).Installer(compte, false, null, default);
     await Nouvelle(vrai).CopierCles(cles, default);
     Verifier("conteneurs supprimés : réinstalle avec les mêmes clés", File.ReadAllBytes(cles).SequenceEqual(premieres));
+    // Un PC neuf qui reprend les clés de l'ancien.
+    Nettoyer();
+    var abimee = Path.Combine(dossier, "abimee.tar");
+    var octets = File.ReadAllBytes(cles);
+    octets[600] ^= 0xff;
+    File.WriteAllBytes(abimee, octets);
+    b = await Refus(() => Nouvelle(vrai).Installer(compte, false, abimee, default));
+    Verifier("copie des clés abîmée : refusée, rien à reprendre", b != null && !Nouvelle(vrai).Interrompue);
+    b = await Refus(() => Nouvelle(vrai).Installer(compte, false, Path.Combine(dossier, "absente.tar"), default));
+    Verifier("copie des clés absente : refusée", b?.Message == "La copie des clés est illisible" && !Nouvelle(vrai).Interrompue);
+    Verifier("reconnaît une copie des clés", Installation.SontDesCles(cles) && !Installation.SontDesCles(Path.Combine(paquet, "outil.py")));
+    await Nouvelle(vrai).Installer(compte, false, cles, default);
+    var reprises = Path.Combine(dossier, "reprises.tar");
+    await Nouvelle(vrai).CopierCles(reprises, default);
+    Verifier("clés de l'ancien PC reprises", Cle(reprises).SequenceEqual(Cle(cles)));
     var retenu = await new Commande("docker", $"volume rm {Volume}").Lancer(30, default);
     Verifier("Docker refuse de supprimer les preuves", retenu.Code != 0);
+    byte[] Cle(string archive)
+    {
+        using var tar = new System.Formats.Tar.TarReader(File.OpenRead(archive));
+        while (tar.GetNextEntry() is { } e)
+            if (e.Name == "prive/cles/coffre.cle") { var c = new byte[32]; e.DataStream!.ReadExactly(c); return c; }
+        return [];
+    }
     X509Certificate2 autre() => AutoriteEtServeur("localhost", DateTimeOffset.UtcNow.AddDays(1)).serveur;
 }
 

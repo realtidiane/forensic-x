@@ -127,6 +127,9 @@ button {
 button:hover { background: var(--plein-vif); }
 .second { color: var(--encre); background: transparent; box-shadow: inset 0 0 0 1px var(--trait); }
 .second:hover { background: var(--creux); }
+.simple { margin: 0; padding: 0; border-radius: 2px; font-weight: 560; color: var(--action); background: none; text-decoration: underline; text-underline-offset: 3px; }
+.simple:hover { background: none; }
+#reprises { grid-column: 1 / -1; margin: 0; font-size: 0.875rem; color: var(--encre-douce); overflow-wrap: anywhere; }
 #choix { display: flex; flex-wrap: wrap; column-gap: 0.75rem; }
 #choix #lien { order: -1; }
 #champs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1rem; margin-top: 1.25rem; }
@@ -161,6 +164,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--action); ou
   #conseil, #compte p, .avis { font-size: 0.9375rem; }
   ol, #champs, dl { margin-top: 0.75rem; }
   li { padding: 0.55rem 0; }
+  #champs { row-gap: 0.45rem; }
+  input { padding-block: 0.3rem; }
   dl { padding: 0.5rem 0; }
   #compte p, .avis { margin-top: 0.6rem; }
   button { margin-top: 1rem; padding: 0.6rem 1.2rem; }

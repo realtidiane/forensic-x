@@ -8,17 +8,19 @@ const etats = {
   arretee: [{ etat: "blocage", arretee: true, titre: "FORENSIC-X est arrêté", conseil: "Quelqu'un l'a arrêté, ou une opération est en cours : sauvegarde, restauration, changement de serveur. Si vous l'avez déplacé sur un autre serveur, ne le relancez pas ici.", detail: "Services arrêtés : administration, base-comptes, base-noyau, base-registre, comptes, extraction, hayabusa, noyau, passerelle, plaso, programme, registre, sleuthkit, suricata, volatility, web, zeek" }],
   blocage: [{ etat: "blocage", arretee: false, titre: "Docker Desktop ne démarre pas", conseil: "Ouvrez Docker Desktop : il affiche peut-être un message à valider. Puis réessayez.", detail: "" }],
 };
-const grille = { etat: "installer", reserves: "", erreur: "", reprise: false };
+const grille = { etat: "installer", reserves: "", erreur: "", reprise: false, cles: "" };
 Object.assign(etats, {
   docker: [{ etat: "blocage", arretee: false, lien: true, titre: "Docker Desktop n'est pas installé", conseil: "FORENSIC-X fonctionne dans Docker Desktop. Installez-le, ouvrez-le une fois, puis réessayez.", detail: "" }],
   installer: [{ ...grille, reserves: "Il reste 12 Go sur ce disque. Prévoyez 30 Go, et la place de vos preuves. Docker dispose de 6,1 Go de mémoire. Il en faut 8 pour analyser." }],
   refus: [grille, { ...grille, erreur: "L'identifiant a de 3 à 40 caractères : lettres minuscules sans accent, chiffres, point ou tiret." }],
   reprise: [{ ...grille, reprise: true }],
+  ancien: [{ ...grille, cles: "forensicx-cles-ancien-pc-du-laboratoire.tar" }],
   installation: [{ etat: "installation", etape: 0, detail: "" }, { etat: "installation", etape: 1, detail: "4 sur 14" }],
   compte: [{ etat: "compte", identifiant: "awa.admin", motDePasse: "x7Kq-2mP_vT9wLrA", erreur: "", sansTables: true }],
   cles: [{ etat: "compte", identifiant: "awa.admin", motDePasse: "x7Kq-2mP_vT9wLrA", erreur: "Les clés n'ont pas pu être copiées. Choisissez un autre dossier, puis réessayez. L'accès au chemin d'accès « E:\\forensicx-cles.tar » est refusé." }],
 });
 const gestes = {
+  ancien: [["#choisir"], "choisir-cles"],
   arretee: [["#action"], "relancer"],
   docker: [["#lien", "#action"], "lien,reessayer"],
   reprise: [["#lancer"], 'installer:{"symboles":false}'],

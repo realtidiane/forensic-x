@@ -35,6 +35,7 @@ public sealed class PremierCompte(string identifiant, string prenom, string nom,
 public sealed class Installation(Docker docker, string projet, string volume, int port, string paquet, string donnees,
     Action<EtapeInstallation, string> avancer)
 {
+    private const string AttendCles = "cles";
     private readonly string outil = volume + "-outil";
     /// <summary>Le compte demandé, gardé tant que l'installation n'est pas finie.</summary>
     private readonly string enCours = Path.Combine(donnees, "installation-en-cours");
@@ -76,24 +77,44 @@ public sealed class Installation(Docker docker, string projet, string volume, in
             + (memoire is > 0 and < 7.5 ? $"Docker dispose de {memoire:0.#} Go de mémoire. Il en faut 8 pour analyser." : "");
     }
 
-    /// <summary>Installe, ou reprend avec le compte donné la première fois.</summary>
+    /// <summary>Vrai si le fichier ressemble à une copie des clés. L'outil la relit ensuite en entier.</summary>
+    public static bool SontDesCles(string fichier)
+    {
+        var info = new FileInfo(fichier);
+        return info.Exists && info.Length is >= 2048 and < 10_000_000 && Entiere(File.ReadAllBytes(fichier));
+    }
+
+    // Une archive tar finit par deux blocs de zéros, et la clé du coffre doit y être nommée.
+    private static bool Entiere(byte[] copie) =>
+        copie.Length >= 2048 && copie.Skip(copie.Length - 1024).All(o => o == 0)
+        && Encoding.ASCII.GetString(copie).Contains("prive/cles/coffre.cle");
+
+    /// <summary>Installe, ou reprend avec le compte donné la première fois. <paramref name="cles"/> : la copie des clés d'une ancienne
+    /// installation, pour pouvoir y restaurer ses sauvegardes.</summary>
     /// <returns>L'identifiant du premier administrateur, son mot de passe provisoire, et pourquoi les tables de Windows
     /// manquent, ou une chaîne vide.</returns>
-    public async Task<(string Identifiant, string MotDePasse, string SansTables)> Installer(PremierCompte? compte, bool symboles, CancellationToken arret)
+    public async Task<(string Identifiant, string MotDePasse, string SansTables)> Installer(PremierCompte? compte, bool symboles, string? cles, CancellationToken arret)
     {
         if (!Interrompue)
         {
             if (compte == null) throw new ArgumentNullException(nameof(compte));
             await Verifier(arret);
-            File.WriteAllText(enCours, $"{compte.Identifiant}\n{compte.Json}\n{symboles}");
+            File.WriteAllText(enCours, $"{compte.Identifiant}\n{compte.Json}\n{symboles}\n{(cles != null ? AttendCles : "")}");
         }
         var demande = File.ReadAllText(enCours).Split('\n');
+        if (cles == null && demande.Length > 3 && demande[3] == AttendCles)
+        {
+            // Coupée avant la reprise des clés : continuer en créerait de nouvelles sans le dire.
+            File.Delete(enCours);
+            throw new Blocage("Les anciennes clés n'ont pas été reprises", "Réessayez, et choisissez de nouveau leur copie.");
+        }
         avancer(EtapeInstallation.Preparation, "");
         // Un outil laissé par une coupure travaillerait en même temps que celui-ci.
         await docker.Commande($"rm -f {outil}").Lancer(60, arret);
         Exiger(await docker.Commande($"build -q -t {outil} \"{paquet}\"").Lancer(1800, arret));
         Exiger(await docker.Commande($"volume create {volume}").Lancer(60, arret));
         await Garder(arret);
+        if (cles != null) await ReprendreCles(cles, arret);
         await Outil("installer", "", EtapeInstallation.Programmes, 4 * 3600, arret);
         var sansTables = "";
         if (demande[2] == bool.TrueString)
@@ -116,10 +137,7 @@ public sealed class Installation(Docker docker, string projet, string volume, in
                 copie.Vers = vers;
                 Exiger(await copie.Lancer(60, arret), "Les clés n'ont pas pu être copiées", conseil);
             }
-            // Une archive tar finit par deux blocs de zéros, et la clé du coffre doit y être nommée.
-            var relue = File.ReadAllBytes(fichier);
-            if (relue.Length < 2048 || relue.Skip(relue.Length - 1024).Any(o => o != 0)
-                || !Encoding.ASCII.GetString(relue).Contains("prive/cles/coffre.cle"))
+            if (!Entiere(File.ReadAllBytes(fichier)))
                 throw new Blocage("La copie des clés est incomplète", conseil);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -127,6 +145,25 @@ public sealed class Installation(Docker docker, string projet, string volume, in
             throw new Blocage("Les clés n'ont pas pu être copiées", conseil, e.Message);
         }
         File.Delete(enCours);
+    }
+
+    /// <summary>Avant tout le reste. En cas de refus, rien n'est installé : la personne choisit un autre fichier.</summary>
+    private async Task ReprendreCles(string fichier, CancellationToken arret)
+    {
+        try
+        {
+            var reprise = await Preparer("reprendre-cles", arret);
+            using var lecture = File.OpenRead(fichier);
+            reprise.Entree = lecture;
+            Exiger(await reprise.Lancer(120, arret), "Les anciennes clés n'ont pas été reprises",
+                "Rien n'est installé. Réessayez avec un autre fichier.");
+        }
+        catch (Exception e) when (e is Blocage or IOException or UnauthorizedAccessException)
+        {
+            File.Delete(enCours);
+            throw e as Blocage ?? new Blocage("La copie des clés est illisible", "Rien n'est installé. Vérifiez le fichier, puis réessayez.", e.Message);
+        }
+        File.WriteAllLines(enCours, File.ReadAllLines(enCours).Take(3));
     }
 
     /// <summary>Les services montent des dossiers du volume, pas le volume : Docker le croirait inutilisé et le laisserait

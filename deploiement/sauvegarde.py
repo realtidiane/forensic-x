@@ -18,6 +18,7 @@ from pathlib import Path
 
 from gerer import ICI, PRIVE, commande_docker, docker
 
+INSTALLEUR = "FORENSICX_BASE" in os.environ
 BASES = {
     "registre": ("base-registre", "postgres"),
     "comptes": ("base-comptes", "comptes"),
@@ -37,6 +38,19 @@ OUTILS = (
 # Tout ce qui peut écrire dans une base ou dans un résultat.
 ECRIVAINS = ("registre", "comptes", "noyau", *(f"moteur-{outil}" for outil in OUTILS))
 BLOC = 4 * 1024 * 1024
+# Lancé dans l'image du registre. Réussit si la clé installée ici a signé un des scellés reçus.
+MEMES_CLES = """import base64, json, os, sys
+from pathlib import Path
+from forensicx_registre import cles, scelles
+cle = cles.lire_cle_scelle(Path(os.environ["FORENSICX_CLE_SCELLE"])).public_key()
+for s in json.load(sys.stdin):
+    try:
+        cle.verify(base64.b64decode(s["signature"]),
+                   scelles._message(s["sequence"], s["empreinte"], s["cree_le"]))
+        sys.exit(0)
+    except Exception:
+        pass
+sys.exit(3)"""
 
 
 def reglages() -> dict[str, str]:
@@ -244,7 +258,9 @@ def creer(a: argparse.Namespace) -> int:
     partiel.rename(partiel.with_suffix(""))
     synchroniser(support / "etats")
     print(f"Sauvegarde {nom} : {len(originaux)} originaux, dont {ajoutes} nouveaux.")
-    print(f"Les clés n'y sont pas. Vérifiez que vous gardez ailleurs une copie de {PRIVE}.")
+    # L'application Windows installe dans un volume Docker : ce chemin n'y dirait rien à personne.
+    ou = "la copie des clés faite à l'installation" if INSTALLEUR else f"une copie de {PRIVE}"
+    print(f"Les clés n'y sont pas. Vérifiez que vous gardez ailleurs {ou}.")
     if a.migration:
         print(
             "Ce serveur reste arrêté : ne le relancez que si vous renoncez à migrer"
@@ -260,6 +276,29 @@ def sql(service: str, compte: str, base: str, requete: str) -> str:
                   "-v", "ON_ERROR_STOP=1", "-Atc", requete, capture=True).strip()  # fmt: skip
 
 
+def exiger_memes_cles(dossier: Path) -> None:
+    """Sans les clés d'origine, tout paraîtrait restauré et aucune preuve ne serait lisible."""
+    recus = []
+    for fichier in dossier.glob("scelle-*.json"):
+        try:
+            recus.append(json.loads(fichier.read_text()))
+        except (OSError, ValueError):
+            continue  # Abîmé : le contrôle final le dira.
+    if not recus:
+        return
+    fini = subprocess.run(  # noqa: S603
+        [*commande_docker(), "compose", "run", "--rm", "-T", "--no-deps", "registre",
+         "python3", "-c", MEMES_CLES],
+        cwd=ICI, input=json.dumps(recus), text=True)  # fmt: skip
+    if fini.returncode == 3:
+        sys.exit(
+            "Les clés installées ici ne sont pas celles de cette sauvegarde : aucune preuve ne"
+            " serait lisible. Rien n'a été restauré. Réinstallez en reprenant votre copie des clés."
+        )
+    if fini.returncode:
+        sys.exit("Les clés n'ont pas pu être comparées à la sauvegarde. Rien n'a été restauré.")
+
+
 def restaurer(a: argparse.Namespace) -> int:
     e = reglages()
     support = a.support.resolve()
@@ -273,6 +312,7 @@ def restaurer(a: argparse.Namespace) -> int:
     for base, attendue in manifeste["bases"].items():
         if empreinte(etats[nom].parent / f"{base}.dump") != attendue:
             sys.exit(f"La sauvegarde de la base {base} est abîmée.")
+    exiger_memes_cles(support / "scelles")
 
     # Une restauration ne remplace jamais un registre qui contient déjà quelque chose.
     docker("compose", "up", "-d", "--wait", "base-registre", "base-comptes", "base-noyau")
