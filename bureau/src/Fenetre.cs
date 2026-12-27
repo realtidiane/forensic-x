@@ -41,6 +41,7 @@ internal sealed class Fenetre : Form
     private bool enDemarrage;
     private bool surPlateforme;
     private bool enInstallation;
+    private bool repasserDevant;
     private string? lien;
     private Dictionary<string, object>? compte;
     private bool fermer;
@@ -116,8 +117,7 @@ internal sealed class Fenetre : Form
         if (enDemarrage) return;
         enDemarrage = true;
         surPlateforme = false;
-        // Docker Desktop montre sa fenêtre en démarrant : elle ne doit pas passer devant celle-ci.
-        LockSetForegroundWindow(1); // LSFW_LOCK
+        repasserDevant = true;
         try
         {
             var programme = Docker.Trouver();
@@ -149,11 +149,7 @@ internal sealed class Fenetre : Form
             Dire(new Blocage("FORENSIC-X n'a pas pu démarrer",
                 "Réessayez. Si cela recommence, transmettez le détail ci-dessous.", x.Message));
         }
-        finally
-        {
-            LockSetForegroundWindow(2); // LSFW_UNLOCK
-            enDemarrage = false;
-        }
+        finally { enDemarrage = false; }
     }
 
     private Installation Installation(Docker docker) => new(docker, Programme.Projet, Programme.Volume, Programme.Adresse.Port,
@@ -353,6 +349,28 @@ internal sealed class Fenetre : Form
         Abandonner();
     }
 
+    /// <summary>Docker Desktop montre sa fenêtre en démarrant. Celle-ci repasse devant, une seule fois : la personne peut
+    /// ensuite aller lire Docker Desktop, et aucune autre application n'est recouverte.</summary>
+    protected override async void OnDeactivate(EventArgs e)
+    {
+        base.OnDeactivate(e);
+        if (!enDemarrage || !repasserDevant) return;
+        await Task.Delay(500); // la fenêtre qui arrive n'est pas encore connue
+        if (IsDisposed || !repasserDevant) return;
+        GetWindowThreadProcessId(GetForegroundWindow(), out var processus);
+        try
+        {
+            using var p = Process.GetProcessById(processus);
+            if (p.ProcessName != "Docker Desktop") return;
+        }
+        catch (ArgumentException) { return; }
+        repasserDevant = false;
+        // Windows refuse le premier plan à un programme en retrait, mais lui laisse changer sa place dans la pile.
+        SetWindowPos(Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x13); // HWND_TOPMOST, sans bouger ni activer
+        SetWindowPos(Handle, (IntPtr)(-2), 0, 0, 0, 0, 0x13); // HWND_NOTOPMOST
+        SetForegroundWindow(Handle);
+    }
+
     private void Abandonner()
     {
         fermer = true;
@@ -417,6 +435,8 @@ internal sealed class Fenetre : Form
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr fenetre, int attribut, ref int valeur, int taille);
     [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint etat);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr fenetre);
-    [DllImport("user32.dll")] private static extern bool LockSetForegroundWindow(uint verrou);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr fenetre, out int processus);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr fenetre, IntPtr apres, int x, int y, int l, int h, uint options);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr fenetre, int commande);
 }
