@@ -285,6 +285,9 @@ def exiger_memes_cles(dossier: Path) -> None:
         except (OSError, ValueError):
             continue  # Abîmé : le contrôle final le dira.
     if not recus:
+        print(
+            "Aucun scellé dans la sauvegarde : ses clés n'ont pas pu être comparées à celles d'ici."
+        )
         return
     fini = subprocess.run(  # noqa: S603
         [*commande_docker(), "compose", "run", "--rm", "-T", "--no-deps", "registre",

@@ -75,7 +75,8 @@ Il faut une sauvegarde **et** la copie des clés de l'ancien PC. L'une sans l'au
    ```
 
 Les comptes de l'ancien PC remplacent alors celui de l'installation. La commande refuse une sauvegarde faite avec d'autres
-clés, et un registre qui contient déjà quelque chose. L'ancien PC ne doit plus servir : deux registres divergeraient.
+clés, et un registre qui contient déjà quelque chose. Les copies de travail ne sont pas dans la sauvegarde : avant de
+relancer une analyse, détruisez celle qui s'affiche encore, puis « Copier et analyser ». L'ancien PC ne doit plus servir : deux registres divergeraient.
 
 ## Construire l'installeur
 
