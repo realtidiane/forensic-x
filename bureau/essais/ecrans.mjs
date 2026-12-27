@@ -8,6 +8,22 @@ const etats = {
   arretee: [{ etat: "blocage", arretee: true, titre: "FORENSIC-X est arrêté", conseil: "Quelqu'un l'a arrêté, ou une opération est en cours : sauvegarde, restauration, changement de serveur. Si vous l'avez déplacé sur un autre serveur, ne le relancez pas ici.", detail: "Services arrêtés : administration, base-comptes, base-noyau, base-registre, comptes, extraction, hayabusa, noyau, passerelle, plaso, programme, registre, sleuthkit, suricata, volatility, web, zeek" }],
   blocage: [{ etat: "blocage", arretee: false, titre: "Docker Desktop ne démarre pas", conseil: "Ouvrez Docker Desktop : il affiche peut-être un message à valider. Puis réessayez.", detail: "" }],
 };
+const grille = { etat: "installer", reserves: "", erreur: "", reprise: false };
+Object.assign(etats, {
+  docker: [{ etat: "blocage", arretee: false, lien: true, titre: "Docker Desktop n'est pas installé", conseil: "FORENSIC-X fonctionne dans Docker Desktop. Installez-le, ouvrez-le une fois, puis réessayez.", detail: "" }],
+  installer: [{ ...grille, reserves: "Il reste 12 Go sur ce disque. Prévoyez 30 Go, et la place de vos preuves. Docker dispose de 6,1 Go de mémoire. Il en faut 8 pour analyser." }],
+  refus: [grille, { ...grille, erreur: "L'identifiant a de 3 à 40 caractères : lettres minuscules sans accent, chiffres, point ou tiret." }],
+  reprise: [{ ...grille, reprise: true }],
+  installation: [{ etat: "installation", etape: 0, detail: "" }, { etat: "installation", etape: 1, detail: "4 sur 14" }],
+  compte: [{ etat: "compte", identifiant: "awa.admin", motDePasse: "x7Kq-2mP_vT9wLrA", erreur: "" }],
+  cles: [{ etat: "compte", identifiant: "awa.admin", motDePasse: "x7Kq-2mP_vT9wLrA", erreur: "Les clés n'ont pas pu être copiées. Choisissez un autre dossier, puis réessayez. L'accès au chemin d'accès « E:\\forensicx-cles.tar » est refusé." }],
+});
+const gestes = {
+  arretee: [["#action"], "relancer"],
+  docker: [["#lien", "#action"], "lien,reessayer"],
+  reprise: [["#lancer"], 'installer:{"symboles":false}'],
+  compte: [["#cles"], "cles"],
+};
 const navigateur = await chromium.launch({ args: ["--allow-file-access-from-files"] });
 let defauts = 0;
 for (const theme of ["dark", "light"])
@@ -29,10 +45,16 @@ for (const theme of ["dark", "light"])
         console.error(`déborde : ${nom} ${theme} ${largeur}`); defauts++;
       }
       await page.screenshot({ path: `${sortie}/${nom}-${theme}-${largeur}.png` });
-      if (nom === "arretee") {
-        await page.click("#action");
-        if ((await page.evaluate(() => envoyes.join())) !== "pret,relancer") { console.error("bouton muet"); defauts++; }
+      if (nom === "installer") {
+        await page.click("#lancer");
+        for (const [champ, valeur] of [["prenom", "Awa"], ["nom", "N\"Diaye"], ["identifiant", "awa.admin"], ["courriel", "awa@exemple.sn"]])
+          await page.fill(`[name=${champ}]`, valeur);
       }
+      const [boutons, attendu] = gestes[nom] ?? (nom === "installer"
+        ? [["#lancer"], 'installer:{"prenom":"Awa","nom":"N\\"Diaye","identifiant":"awa.admin","courriel":"awa@exemple.sn","symboles":true}'] : [[], ""]);
+      for (const b of boutons) await page.click(b);
+      const recu = (await page.evaluate(() => envoyes)).slice(1).join();
+      if (recu !== attendu) { console.error(`${nom} : reçu ${recu}`); defauts++; }
       await page.close();
     }
 await navigateur.close();

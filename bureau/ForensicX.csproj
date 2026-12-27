@@ -22,6 +22,10 @@
     <EnableDefaultItems>false</EnableDefaultItems>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
+  <!-- -p:Essai=true : voir README.md, « Essais ». -->
+  <PropertyGroup Condition="'$(Essai)' == 'true'">
+    <DefineConstants>$(DefineConstants);ESSAI</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/*.cs" />
     <None Include="app.config" />

@@ -8,18 +8,24 @@ namespace ForensicX;
 
 internal static class Programme
 {
-    public const string Nom = "FORENSIC-X";
+#if ESSAI
+    // Une version à part, pour essayer l'installation sans toucher à la plateforme du PC (README.md, « Essais »).
+    public const string Nom = "FORENSIC-X-essai", Projet = "forensicx-bureau-essai", Volume = "forensicx-bureau-essai-installation";
+    public static readonly Uri Adresse = new("https://localhost:18443");
+#else
+    public const string Nom = "FORENSIC-X", Projet = "forensicx", Volume = "forensicx-installation";
     public static readonly Uri Adresse = new("https://localhost:8443");
+#endif
     public static readonly string Donnees = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Nom);
 
     /// <summary>Le message par lequel un second lancement demande à la fenêtre ouverte de se montrer.</summary>
-    public static readonly int Montrer = RegisterWindowMessage("FORENSIC-X.Montrer");
+    public static readonly int Montrer = RegisterWindowMessage(Nom + ".Montrer");
 
     [STAThread]
     private static void Main()
     {
-        using var seule = new Mutex(true, @"Local\FORENSIC-X", out var premiere);
+        using var seule = new Mutex(true, @"Local\" + Nom, out var premiere);
         if (!premiere)
         {
             AllowSetForegroundWindow(-1);

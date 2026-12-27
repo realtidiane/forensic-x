@@ -11,14 +11,36 @@
     <main>
       <p class="nom"><img src="icone-4.svg" alt="" />FORENSIC-X</p>
       <h1 id="titre" aria-live="polite">Ouverture</h1>
-      <p id="conseil">Après un redémarrage du PC, comptez une à trois minutes.</p>
-      <ol id="etapes">
-        <li><span>Docker</span><small></small></li>
-        <li><span>Services de la plateforme</span><small></small></li>
-        <li><span>Page de connexion</span><small></small></li>
-      </ol>
+      <p id="conseil"></p>
+      <ol id="etapes"></ol>
+      <form id="installer" hidden>
+        <p id="reserves" class="avis" hidden></p>
+        <div id="champs">
+          <label>Prénom<input name="prenom" required maxlength="80" autocomplete="off" /></label>
+          <label>Nom<input name="nom" required maxlength="80" autocomplete="off" /></label>
+          <label>Identifiant<input name="identifiant" required maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="awa.admin" /></label>
+          <label>Courriel<input name="courriel" required maxlength="200" autocomplete="off" spellcheck="false" /></label>
+          <label class="case"><input name="symboles" type="checkbox" checked /><span>Analyser aussi la mémoire de PC Windows (800 Mo à télécharger)</span></label>
+        </div>
+        <p id="erreur" class="avis" role="alert" hidden></p>
+        <button id="lancer">Installer</button>
+      </form>
+      <section id="compte" hidden>
+        <dl>
+          <dt>Identifiant</dt><dd id="identifiant"></dd>
+          <dt>Mot de passe provisoire</dt><dd id="motdepasse"></dd>
+        </dl>
+        <p>Notez-les : ce mot de passe n'est montré qu'ici. Vous choisirez le vôtre à la première connexion.</p>
+        <p>Enregistrez ensuite la copie des clés sur une clé USB. Sans elle, une panne de ce PC rendrait toutes les
+          preuves illisibles. Qui la possède peut les lire : ne l'envoyez à personne.</p>
+        <p id="erreur-cles" class="avis" role="alert" hidden></p>
+        <button id="cles" type="button">Enregistrer la copie des clés</button>
+      </section>
       <pre id="detail" hidden></pre>
-      <button id="action" type="button" hidden></button>
+      <div id="choix" hidden>
+        <button id="action" type="button"></button>
+        <button id="lien" type="button">Télécharger Docker</button>
+      </div>
     </main>
     <script src="demarrage.js"></script>
   </body>

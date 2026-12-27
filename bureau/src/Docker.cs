@@ -3,18 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace ForensicX;
-
-public sealed class Resultat(int code, string sortie, string erreur)
-{
-    public int Code { get; } = code;
-    public string Sortie { get; } = sortie;
-    public string Erreur { get; } = erreur;
-}
 
 public sealed class Conteneur(string id, string service, string etat)
 {
@@ -26,7 +18,8 @@ public sealed class Conteneur(string id, string service, string etat)
     public bool Arrete => Etat is "exited" or "created" or "dead";
 }
 
-/// <summary>Les seules commandes Docker de l'application. Aucune ne crée, ne construit ni ne supprime.</summary>
+/// <summary>Le Docker du PC. Ouvrir la plateforme ne crée, ne construit ni ne supprime rien :
+/// seule <see cref="Installation"/> le fait, à la demande de la personne.</summary>
 public class Docker(string programme, string projet)
 {
     /// <summary>Le docker.exe de Docker Desktop, ou null s'il n'est pas installé.</summary>
@@ -70,39 +63,8 @@ public class Docker(string programme, string projet)
         return r.Code == 0 ? r.Sortie : null;
     }
 
-    protected virtual async Task<Resultat> Executer(string arguments, int secondes, CancellationToken arret)
-    {
-        using var p = new Process
-        {
-            StartInfo = new ProcessStartInfo(programme, arguments)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8,
-                // Un compose.yaml du dossier courant serait lu à la place du projet installé.
-                WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
-            },
-            EnableRaisingEvents = true,
-        };
-        var fini = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        p.Exited += (_, _) => fini.TrySetResult(true);
-        p.Start();
-        var sortie = p.StandardOutput.ReadToEndAsync();
-        var erreur = p.StandardError.ReadToEndAsync();
-        using var limite = CancellationTokenSource.CreateLinkedTokenSource(arret);
-        limite.CancelAfter(TimeSpan.FromSeconds(secondes));
-        using (limite.Token.Register(() => fini.TrySetResult(false)))
-        {
-            if (!await fini.Task)
-            {
-                try { p.Kill(); } catch (InvalidOperationException) { /* fini entre-temps */ }
-                arret.ThrowIfCancellationRequested();
-                return new Resultat(-1, "", $"docker {arguments.Split(' ')[0]} : pas de réponse en {secondes} s");
-            }
-        }
-        return new Resultat(p.ExitCode, await sortie, (await erreur).Trim());
-    }
+    protected virtual Task<Resultat> Executer(string arguments, int secondes, CancellationToken arret) =>
+        Commande(arguments).Lancer(secondes, arret);
+
+    public Commande Commande(string arguments) => new(programme, arguments);
 }

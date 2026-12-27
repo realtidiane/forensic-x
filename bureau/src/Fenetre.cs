@@ -40,6 +40,9 @@ internal sealed class Fenetre : Form
     private string etat = "";
     private bool enDemarrage;
     private bool surPlateforme;
+    private bool enInstallation;
+    private string? lien;
+    private Dictionary<string, object>? compte;
     private bool fermer;
     private bool demandeFermeture;
     private DateTime ouverte = DateTime.MinValue;
@@ -118,10 +121,23 @@ internal sealed class Fenetre : Form
         try
         {
             var programme = Docker.Trouver();
-            var demarrage = new Demarrage(programme == null ? null : new Docker(programme, "forensicx"),
-                Programme.Adresse, Path.Combine(Programme.Donnees, "passerelle.crt"),
-                (etape, detail) => Dire(new Dictionary<string, object> { ["etat"] = "etape", ["etape"] = (int)etape, ["detail"] = detail }));
-            racine = await demarrage.Lancer(relancer, fermeture.Token);
+            var docker = programme == null ? null : new Docker(programme, Programme.Projet);
+            var demarrage = new Demarrage(docker, Programme.Adresse, Path.Combine(Programme.Donnees, "passerelle.crt"),
+                (etape, detail) => DireEtape("etape", (int)etape, detail));
+            var installation = docker == null ? null : Installation(docker);
+            if (installation is { Interrompue: true })
+            {
+                await demarrage.AttendreMoteur(fermeture.Token);
+                Proposer("", "", reprise: true);
+                return;
+            }
+            try { racine = await demarrage.Lancer(relancer, fermeture.Token); }
+            catch (Blocage b) when (b.Absente && installation != null)
+            {
+                await installation.Verifier(fermeture.Token);
+                Proposer(await installation.Reserves(fermeture.Token), "", reprise: false);
+                return;
+            }
             surPlateforme = true;
             ouverte = DateTime.UtcNow;
             vue.CoreWebView2.Navigate(Programme.Adresse.AbsoluteUri);
@@ -140,10 +156,92 @@ internal sealed class Fenetre : Form
         }
     }
 
-    private void Dire(Blocage b) => Dire(new Dictionary<string, object>
+    private Installation Installation(Docker docker) => new(docker, Programme.Projet, Programme.Volume, Programme.Adresse.Port,
+        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plateforme"), Programme.Donnees,
+        (etape, detail) => DireEtape("installation", (int)etape, detail));
+
+    private void Proposer(string reserves, string erreur, bool reprise) => Dire(new Dictionary<string, object>
     {
-        ["etat"] = "blocage", ["titre"] = b.Message, ["conseil"] = b.Conseil, ["detail"] = b.Detail, ["arretee"] = b.Arretee,
+        ["etat"] = "installer", ["reserves"] = reserves, ["erreur"] = erreur, ["reprise"] = reprise,
     });
+
+    /// <summary>Installe la plateforme. <paramref name="demande"/> : les champs de l'écran, ignorés pour une reprise.</summary>
+    private async Task Installer(string demande)
+    {
+        if (enDemarrage || Docker.Trouver() is not { } programme) return;
+        var installation = Installation(new Docker(programme, Programme.Projet));
+        PremierCompte? premier = null;
+        var symboles = false;
+        if (!installation.Interrompue)
+        {
+            var champs = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(demande);
+            string Lire(string nom) => champs[nom].ToString().Trim();
+            premier = new PremierCompte(Lire("identifiant"), Lire("prenom"), Lire("nom"), Lire("courriel"));
+            symboles = champs["symboles"] is true;
+            if (premier.Erreur is { } erreur)
+            {
+                Proposer("", erreur, reprise: false);
+                return;
+            }
+        }
+        enDemarrage = enInstallation = true;
+        // Le PC ne doit pas se mettre en veille au milieu ; l'écran, lui, peut s'éteindre.
+        SetThreadExecutionState(0x80000001);
+        try
+        {
+            var (identifiant, motDePasse) = await installation.Installer(premier, symboles, fermeture.Token);
+            compte = new Dictionary<string, object>
+            {
+                ["etat"] = "compte", ["identifiant"] = identifiant, ["motDePasse"] = motDePasse, ["erreur"] = "",
+            };
+            Dire(compte);
+        }
+        catch (OperationCanceledException) { /* la fenêtre se ferme */ }
+        catch (Blocage b) { Dire(b); }
+        catch (Exception x) when (!fermer)
+        {
+            Dire(new Blocage("L'installation s'est arrêtée", "Réessayez : ce qui est fait n'est pas à refaire.", x.Message));
+        }
+        finally
+        {
+            SetThreadExecutionState(0x80000000);
+            enDemarrage = enInstallation = false;
+        }
+    }
+
+    private async Task CopierCles()
+    {
+        if (compte is not { } montre || Docker.Trouver() is not { } programme) return;
+        using var choix = new SaveFileDialog
+        {
+            Title = "Copie des clés de FORENSIC-X", FileName = "forensicx-cles.tar", Filter = "Archive|*.tar",
+        };
+        montre["erreur"] = "";
+        if (choix.ShowDialog(this) == DialogResult.OK)
+            try
+            {
+                await Installation(new Docker(programme, Programme.Projet)).CopierCles(choix.FileName, fermeture.Token);
+                compte = null;
+                await Demarrer(relancer: false);
+                return;
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Blocage b) { montre["erreur"] = $"{b.Message}. {b.Conseil} {b.Detail}"; }
+        Dire(montre);
+    }
+
+    private void DireEtape(string etat, int etape, string detail) =>
+        Dire(new Dictionary<string, object> { ["etat"] = etat, ["etape"] = etape, ["detail"] = detail });
+
+    private void Dire(Blocage b)
+    {
+        lien = b.Lien;
+        Dire(new Dictionary<string, object>
+        {
+            ["etat"] = "blocage", ["titre"] = b.Message, ["conseil"] = b.Conseil, ["detail"] = b.Detail, ["arretee"] = b.Arretee,
+            ["lien"] = b.Lien != null,
+        });
+    }
 
     /// <summary>Montre un état sur l'écran de démarrage, en l'ouvrant s'il ne l'est pas encore.</summary>
     private void Dire(Dictionary<string, object> message)
@@ -196,6 +294,9 @@ internal sealed class Fenetre : Form
         if (message is "theme:jour" or "theme:nuit") Peindre(message == "theme:jour");
         else if (!EstAccueil(e.Source)) return;
         else if (message == "pret") vue.CoreWebView2.PostWebMessageAsJson(etat);
+        else if (message.StartsWith("installer:", StringComparison.Ordinal)) await Installer(message.Substring(10));
+        else if (message == "cles") await CopierCles();
+        else if (message == "lien" && lien != null) Process.Start(new ProcessStartInfo(lien) { UseShellExecute = true });
         else if (message is "reessayer" or "relancer") await Demarrer(relancer: message == "relancer");
     }
 
@@ -221,6 +322,13 @@ internal sealed class Fenetre : Form
     protected override async void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
+        if (enInstallation && !fermer && e.CloseReason == CloseReason.UserClosing && MessageBox.Show(this,
+                "L'installation n'est pas finie. Elle reprendra à la prochaine ouverture.\n\nFermer quand même ?",
+                Programme.Nom, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        {
+            e.Cancel = true;
+            return;
+        }
         if (fermer || e.CloseReason != CloseReason.UserClosing || !surPlateforme || vue.CoreWebView2 == null)
         {
             RetenirPlace();
@@ -306,6 +414,7 @@ internal sealed class Fenetre : Form
         @"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is not 0;
 
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr fenetre, int attribut, ref int valeur, int taille);
+    [DllImport("kernel32.dll")] private static extern uint SetThreadExecutionState(uint etat);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr fenetre);
     [DllImport("user32.dll")] private static extern bool LockSetForegroundWindow(uint verrou);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr fenetre, int commande);

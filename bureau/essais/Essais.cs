@@ -13,7 +13,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using ForensicX;
 
-const string Projet = "forensicx-bureau-essai";
+const string Projet = "forensicx-bureau-essai", Volume = Projet + "-installation";
 var adresse = new Uri("https://localhost:18443");
 var dossier = Directory.CreateTempSubdirectory("bureau-").FullName;
 var fichier = Path.Combine(dossier, "racine.crt");
@@ -27,7 +27,7 @@ void Verifier(string quoi, bool vrai)
 
 string Compose(string arguments)
 {
-    using var p = Process.Start(new ProcessStartInfo("docker", $"compose -f plateforme.yaml {arguments}") { RedirectStandardOutput = true })!;
+    using var p = Process.Start(new ProcessStartInfo("docker", $"compose -f plateforme/deploiement/compose.yaml {arguments}") { RedirectStandardOutput = true })!;
     var sortie = p.StandardOutput.ReadToEnd();
     p.WaitForExit();
     if (p.ExitCode != 0) throw new InvalidOperationException("compose " + arguments);
@@ -49,7 +49,7 @@ async Task<(Certificat?, Blocage?, List<Etape>)> Essayer(Docker? docker, bool re
 }
 
 var vrai = new Docker("docker", Projet);
-Compose("down -v");
+Nettoyer();
 try
 {
     var (_, b, e) = await Essayer(null);
@@ -100,6 +100,8 @@ try
         Verifier("port pris : message avec le détail de Docker", b?.Message == "FORENSIC-X n'a pas pu démarrer" && b.Detail.Contains("18443"));
     }
 
+    await EssayerInstallation();
+
     // La vérification du certificat, seule.
     var a = Certificat.Lire(autre.racine.ExportCertificatePem());
     Verifier("certificat de la bonne autorité accepté", a.Signe(autre.serveur, []));
@@ -116,11 +118,79 @@ try
 }
 finally
 {
-    Compose("down -v");
+    Nettoyer();
     Directory.Delete(dossier, true);
 }
 Console.WriteLine(echecs == 0 ? "Tout est réussi." : $"{echecs} échec(s).");
 return echecs == 0 ? 0 : 1;
+
+void Lancer(string arguments) => new Commande("docker", arguments).Lancer(120, CancellationToken.None).GetAwaiter().GetResult();
+
+void Nettoyer()
+{
+    Compose("down -v");
+    Lancer($"rm -f {Volume}-garde {Volume}-outil");
+    Lancer($"volume rm {Volume}");
+}
+
+async Task EssayerInstallation()
+{
+    var donnees = Path.Combine(dossier, "donnees");
+    Directory.CreateDirectory(donnees);
+    var paquet = args.Length > 0 ? args[0] : throw new ArgumentException("Donnez le dossier de l'installeur d'essai (README.md).");
+    var vues = new List<EtapeInstallation>();
+    Installation Nouvelle(Docker d) => new(d, Projet, Volume, adresse.Port, paquet, donnees,
+        (e, _) => { if (vues.LastOrDefault((EtapeInstallation)(-1)) != e) vues.Add(e); });
+    async Task<Blocage?> Refus(Func<Task> action)
+    {
+        try { await action(); return null; } catch (Blocage b) { return b; }
+    }
+    var compte = new PremierCompte("awa.admin", "Awa \"É\"", "N'Diaye $HOME", "awa@exemple.sn");
+    Verifier("compte valable accepté", compte.Erreur == null);
+    foreach (var (i, p, c) in new[] { ("Awa", "A", "a@b.sn"), ("-awa", "A", "a@b.sn"), ("awa\n", "A", "a@b.sn"), ("awa", " ", "a@b.sn"),
+        ("awa", "--x", "a@b.sn"), ("awa", "A", "a@b"), ("awa", "A", "-a@b.sn") })
+        Verifier($"compte refusé : {i.Trim()} {p} {c}", new PremierCompte(i, p, "N", c).Erreur != null);
+
+    Compose("down");
+    var b = await Refus(() => Nouvelle(vrai).Installer(compte, false, default));
+    Verifier("bases d'une autre installation : refuse, sans rien écrire",
+        b?.Message == "Des données de FORENSIC-X existent déjà" && !Nouvelle(vrai).Interrompue);
+    Nettoyer();
+    using (new Imposteur(18443, autre()))
+        Verifier("port pris : le dit avant de commencer",
+            (await Refus(() => Nouvelle(vrai).Verifier(default)))?.Message == "Le port 18443 est déjà pris");
+
+    // Coupure au milieu : l'outil est arrêté pendant la construction.
+    using (var coupure = new CancellationTokenSource())
+    {
+        var installation = new Installation(vrai, Projet, Volume, adresse.Port, paquet, donnees,
+            (e, _) => { if (e == EtapeInstallation.Programmes) coupure.CancelAfter(700); });
+        try { await installation.Installer(compte, false, coupure.Token); Verifier("coupure", false); }
+        catch (OperationCanceledException) { Verifier("coupée : l'installation reste à reprendre", installation.Interrompue); }
+    }
+    vues.Clear();
+    var (identifiant, motDePasse) = await Nouvelle(vrai).Installer(null, false, default);
+    Verifier("reprise sans rien redemander", identifiant == "awa.admin" && motDePasse == "PREMIER");
+    Verifier("étapes dans l'ordre", vues.SequenceEqual([EtapeInstallation.Preparation, EtapeInstallation.Programmes, EtapeInstallation.Services, EtapeInstallation.Compte]));
+    var (racine, _, _) = await Essayer(vrai);
+    Verifier("la plateforme installée répond", racine != null);
+    var cles = Path.Combine(dossier, "cles.tar");
+    Verifier("clés : dossier impossible, le dit", await Refus(() => Nouvelle(vrai).CopierCles("/absent/cles.tar", default)) != null && Nouvelle(vrai).Interrompue);
+
+    (_, motDePasse) = await Nouvelle(vrai).Installer(null, false, default);
+    Verifier("fermée avant la copie des clés : reprend avec un nouveau mot de passe", motDePasse == "SECOND");
+    await Nouvelle(vrai).CopierCles(cles, default);
+    var premieres = File.ReadAllBytes(cles);
+    Verifier("clés copiées : installation finie", premieres.Length > 2048 && !Nouvelle(vrai).Interrompue);
+
+    Compose("down");
+    await Nouvelle(vrai).Installer(compte, false, default);
+    await Nouvelle(vrai).CopierCles(cles, default);
+    Verifier("conteneurs supprimés : réinstalle avec les mêmes clés", File.ReadAllBytes(cles).SequenceEqual(premieres));
+    var retenu = await new Commande("docker", $"volume rm {Volume}").Lancer(30, default);
+    Verifier("Docker refuse de supprimer les preuves", retenu.Code != 0);
+    X509Certificate2 autre() => AutoriteEtServeur("localhost", DateTimeOffset.UtcNow.AddDays(1)).serveur;
+}
 
 static (X509Certificate2 racine, X509Certificate2 serveur) AutoriteEtServeur(string nom, DateTimeOffset fin)
 {
