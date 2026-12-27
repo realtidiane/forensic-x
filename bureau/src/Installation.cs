@@ -77,8 +77,9 @@ public sealed class Installation(Docker docker, string projet, string volume, in
     }
 
     /// <summary>Installe, ou reprend avec le compte donné la première fois.</summary>
-    /// <returns>L'identifiant du premier administrateur et son mot de passe provisoire.</returns>
-    public async Task<(string Identifiant, string MotDePasse)> Installer(PremierCompte? compte, bool symboles, CancellationToken arret)
+    /// <returns>L'identifiant du premier administrateur, son mot de passe provisoire, et pourquoi les tables de Windows
+    /// manquent, ou une chaîne vide.</returns>
+    public async Task<(string Identifiant, string MotDePasse, string SansTables)> Installer(PremierCompte? compte, bool symboles, CancellationToken arret)
     {
         if (!Interrompue)
         {
@@ -94,9 +95,13 @@ public sealed class Installation(Docker docker, string projet, string volume, in
         Exiger(await docker.Commande($"volume create {volume}").Lancer(60, arret));
         await Garder(arret);
         await Outil("installer", "", EtapeInstallation.Programmes, 4 * 3600, arret);
-        if (demande[2] == bool.TrueString) await Outil("symboles", "", EtapeInstallation.Symboles, 4 * 3600, arret);
+        var sansTables = "";
+        if (demande[2] == bool.TrueString)
+            // Elles viennent d'un site extérieur et ne servent qu'à la mémoire : leur absence ne bloque pas le reste.
+            try { await Outil("symboles", "", EtapeInstallation.Symboles, 4 * 3600, arret); }
+            catch (Blocage b) { sansTables = b.Detail; }
         var sortie = await Outil("compte", demande[1], EtapeInstallation.Compte, 600, arret);
-        return (demande[0], sortie.Split('\n').Last(l => l.StartsWith("provisoire:", StringComparison.Ordinal)).Substring(11).Trim());
+        return (demande[0], sortie.Split('\n').Last(l => l.StartsWith("provisoire:", StringComparison.Ordinal)).Substring(11).Trim(), sansTables);
     }
 
     /// <summary>Copie les clés hors de Docker, puis relit la copie. Finit l'installation.</summary>
@@ -158,6 +163,7 @@ public sealed class Installation(Docker docker, string projet, string volume, in
     }
 
     private static Resultat Exiger(Resultat r, string titre = "L'installation s'est arrêtée",
-        string conseil = "Vérifiez la connexion à Internet, puis réessayez : ce qui est fait n'est pas à refaire.") =>
+        string conseil = "Réessayez : ce qui est fait n'est pas à refaire. Si l'arrêt se répète, vérifiez Internet, puis transmettez le "
+            + "détail ci-dessous.") =>
         r.Code == 0 ? r : throw new Blocage(titre, conseil, r.Erreur == "" ? r.Sortie : r.Erreur);
 }

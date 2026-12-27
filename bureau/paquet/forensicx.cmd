@@ -8,6 +8,8 @@ set LANCER=docker run --rm -it -v /var/run/docker.sock:/var/run/docker.sock -v %
 if /i "%~1"=="gerer" goto gerer
 if /i "%~1"=="sauvegarde" if not "%~3"=="" goto sauvegarde
 echo forensicx gerer COMMANDE...
+if /i "%~1"=="symboles" goto gerer
+echo forensicx symboles
 echo forensicx sauvegarde creer DOSSIER
 echo forensicx sauvegarde restaurer DOSSIER
 exit /b 2

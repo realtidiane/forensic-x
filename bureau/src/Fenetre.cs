@@ -189,10 +189,11 @@ internal sealed class Fenetre : Form
         SetThreadExecutionState(0x80000001);
         try
         {
-            var (identifiant, motDePasse) = await installation.Installer(premier, symboles, fermeture.Token);
+            var (identifiant, motDePasse, sansTables) = await installation.Installer(premier, symboles, fermeture.Token);
             compte = new Dictionary<string, object>
             {
                 ["etat"] = "compte", ["identifiant"] = identifiant, ["motDePasse"] = motDePasse, ["erreur"] = "",
+                ["sansTables"] = sansTables != "",
             };
             Dire(compte);
         }

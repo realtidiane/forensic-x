@@ -15,7 +15,7 @@ Object.assign(etats, {
   refus: [grille, { ...grille, erreur: "L'identifiant a de 3 à 40 caractères : lettres minuscules sans accent, chiffres, point ou tiret." }],
   reprise: [{ ...grille, reprise: true }],
   installation: [{ etat: "installation", etape: 0, detail: "" }, { etat: "installation", etape: 1, detail: "4 sur 14" }],
-  compte: [{ etat: "compte", identifiant: "awa.admin", motDePasse: "x7Kq-2mP_vT9wLrA", erreur: "" }],
+  compte: [{ etat: "compte", identifiant: "awa.admin", motDePasse: "x7Kq-2mP_vT9wLrA", erreur: "", sansTables: true }],
   cles: [{ etat: "compte", identifiant: "awa.admin", motDePasse: "x7Kq-2mP_vT9wLrA", erreur: "Les clés n'ont pas pu être copiées. Choisissez un autre dossier, puis réessayez. L'accès au chemin d'accès « E:\\forensicx-cles.tar » est refusé." }],
 });
 const gestes = {

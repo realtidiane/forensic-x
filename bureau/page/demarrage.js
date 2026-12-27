@@ -93,6 +93,7 @@ const ecrans = {
     $("compte").hidden = false;
     $("identifiant").textContent = m.identifiant;
     $("motdepasse").textContent = m.motDePasse;
+    $("sans-tables").hidden = !m.sansTables;
     avis("erreur-cles", m.erreur);
     $("cles").disabled = false;
     return { titre: "FORENSIC-X est installé", conseil: "Il reste deux choses à garder." };

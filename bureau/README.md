@@ -52,10 +52,12 @@ Dans une invite de commandes, avec la fenêtre installée :
 cd %LOCALAPPDATA%\Programs\FORENSIC-X
 forensicx sauvegarde creer E:\sauvegarde
 forensicx gerer lister-comptes
+forensicx symboles
 ```
 
 `gerer` et `sauvegarde` sont les commandes décrites dans l'[installation](../deploiement/README.md). La copie des clés
-n'est pas dans la sauvegarde.
+n'est pas dans la sauvegarde. `symboles` télécharge les tables de Windows, si l'installation n'a pas pu le faire : sans
+elles, la mémoire d'un PC ne s'analyse pas.
 
 ## Construire l'installeur
 

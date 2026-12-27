@@ -165,19 +165,20 @@ async Task EssayerInstallation()
     {
         var installation = new Installation(vrai, Projet, Volume, adresse.Port, paquet, donnees,
             (e, _) => { if (e == EtapeInstallation.Programmes) coupure.CancelAfter(700); });
-        try { await installation.Installer(compte, false, coupure.Token); Verifier("coupure", false); }
+        try { await installation.Installer(compte, true, coupure.Token); Verifier("coupure", false); }
         catch (OperationCanceledException) { Verifier("coupée : l'installation reste à reprendre", installation.Interrompue); }
     }
     vues.Clear();
-    var (identifiant, motDePasse) = await Nouvelle(vrai).Installer(null, false, default);
+    var (identifiant, motDePasse, sansTables) = await Nouvelle(vrai).Installer(null, false, default);
     Verifier("reprise sans rien redemander", identifiant == "awa.admin" && motDePasse == "PREMIER");
-    Verifier("étapes dans l'ordre", vues.SequenceEqual([EtapeInstallation.Preparation, EtapeInstallation.Programmes, EtapeInstallation.Services, EtapeInstallation.Compte]));
+    Verifier("étapes dans l'ordre", vues.SequenceEqual([EtapeInstallation.Preparation, EtapeInstallation.Programmes, EtapeInstallation.Services, EtapeInstallation.Symboles, EtapeInstallation.Compte]));
+    Verifier("tables de Windows impossibles : le reste est installé, et c'est dit", sansTables != "");
     var (racine, _, _) = await Essayer(vrai);
     Verifier("la plateforme installée répond", racine != null);
     var cles = Path.Combine(dossier, "cles.tar");
     Verifier("clés : dossier impossible, le dit", await Refus(() => Nouvelle(vrai).CopierCles("/absent/cles.tar", default)) != null && Nouvelle(vrai).Interrompue);
 
-    (_, motDePasse) = await Nouvelle(vrai).Installer(null, false, default);
+    (_, motDePasse, _) = await Nouvelle(vrai).Installer(null, false, default);
     Verifier("fermée avant la copie des clés : reprend avec un nouveau mot de passe", motDePasse == "SECOND");
     await Nouvelle(vrai).CopierCles(cles, default);
     var premieres = File.ReadAllBytes(cles);

@@ -61,8 +61,8 @@ def construire() -> None:
     reglages = {
         f"FORENSICX_{n}": "/tmp" for n in ("COFFRE", "COPIES", "SCELLES", "ANALYSES", "SYMBOLES")
     }
-    reglages |= {f"FORENSICX_{n}": "1" for n in ("UID", "GID", "URL", "HOTE", "ECOUTE")}
-    env = os.environ | reglages
+    reglages |= {f"FORENSICX_{n}": "1" for n in ("UID", "GID", "URL", "HOTE")}
+    env = os.environ | reglages | {"FORENSICX_ECOUTE": "127.0.0.1"}
     projet = json.loads(
         lancer(
             "docker", "compose", "config", "--format", "json", env=env, stdout=subprocess.PIPE
