@@ -60,7 +60,7 @@ def construire() -> None:
     # un échec ne laisse alors ni clé ni service.
     reglages = {
         f"FORENSICX_{n}": "/tmp" for n in ("COFFRE", "COPIES", "SCELLES", "ANALYSES", "SYMBOLES")
-    }  # noqa: S108
+    }
     reglages |= {f"FORENSICX_{n}": "1" for n in ("UID", "GID", "URL", "HOTE", "ECOUTE")}
     env = os.environ | reglages
     projet = json.loads(
@@ -125,7 +125,7 @@ def symboles(_: dict) -> None:
     if cible.exists():
         return
     partiel = cible.with_suffix(".partiel")
-    with urllib.request.urlopen(SYMBOLES, timeout=60) as r, partiel.open("wb") as f:  # noqa: S310
+    with urllib.request.urlopen(SYMBOLES, timeout=60) as r, partiel.open("wb") as f:
         taille, lu = int(r.headers.get("Content-Length") or 0), 0
         while bloc := r.read(4 * 1024 * 1024):
             f.write(bloc)
