@@ -14,7 +14,8 @@ administrations : voyez ses conditions.
 1. Téléchargez `FORENSIC-X-…-installation.exe` depuis les versions publiées du dépôt, et ouvrez-le. Il ne demande pas
    de droits d'administrateur.
 2. À la première ouverture, donnez le nom du premier administrateur. La fenêtre construit la plateforme dans Docker :
-   Internet est nécessaire à ce moment, et seulement là. Une installation coupée reprend où elle en était.
+   Internet est nécessaire à ce moment, et seulement là. Comptez 25 minutes avec une bonne connexion, une heure sinon.
+   Une installation coupée reprend où elle en était.
 3. Notez le mot de passe provisoire, puis enregistrez la copie des clés hors du PC. Sans elle, une panne du PC rend les
    preuves illisibles.
 
