@@ -10,7 +10,7 @@
     <RootNamespace>ForensicX</RootNamespace>
     <AssemblyTitle>FORENSIC-X</AssemblyTitle>
     <Product>FORENSIC-X</Product>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>icone.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>

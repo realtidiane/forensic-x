@@ -20,9 +20,11 @@ def main() -> None:
         if os.getuid() == 0 or (ICI / ".env").exists():
             sys.exit("Refusé, comme le vrai.")
         for d in ("prive/cles", "donnees/copies"):
-            (ICI / d).mkdir(mode=0o700, parents=True)
+            (ICI / d).mkdir(mode=0o700, parents=True, exist_ok=True)
         # Sans dossier « symboles », le téléchargement des tables échoue : c'est le cas à essayer.
-        (ICI / "prive/cles/coffre.cle").write_bytes(os.urandom(32))
+        if not (ICI / "prive/cles/coffre.cle").exists():
+            for n in ("coffre.cle", "scelle.cle", "scelle.pub"):
+                (ICI / "prive/cles" / n).write_bytes(os.urandom(32))
         (ICI / ".env").write_text(
             f"FORENSICX_UID={os.getuid()}\nFORENSICX_COPIES={ICI}/donnees/copies\n"
         )

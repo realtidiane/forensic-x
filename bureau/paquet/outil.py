@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.request
 from pathlib import Path
 
@@ -120,6 +121,36 @@ def compte(demande: dict) -> None:
     dire("provisoire:" + fini.stdout.split()[-1])
 
 
+def reprendre_cles(_: dict) -> None:
+    """Remet la copie des clés d'une ancienne installation, avant que celle-ci n'en crée de nouvelles."""
+    DEPLOIEMENT.mkdir(parents=True, exist_ok=True)
+    recues = BASE / "cles-recues"
+    shutil.rmtree(recues, ignore_errors=True)
+    recues.mkdir()
+    try:
+        with tarfile.open(fileobj=sys.stdin.buffer, mode="r|*") as archive:
+            archive.extractall(recues, filter="data")
+        placer_cles(recues / "prive", DEPLOIEMENT / "prive")
+    except tarfile.TarError as e:
+        sys.exit(f"Ce fichier n'est pas une copie des clés : {e}")
+    finally:
+        shutil.rmtree(recues, ignore_errors=True)
+
+
+def placer_cles(prive: Path, ici: Path) -> None:
+    if not all((prive / "cles" / n).is_file() for n in ("coffre.cle", "scelle.cle", "scelle.pub")):
+        sys.exit("Ce fichier ne contient pas les clés de FORENSIC-X.")
+    for f in prive.rglob("*"):
+        if f.is_symlink() or not (f.is_dir() or f.is_file()):
+            sys.exit("Ce fichier n'est pas une copie des clés.")
+        f.chmod(0o700 if f.is_dir() else 0o444 if f.parent.name == "mots-de-passe" else 0o600)
+    prive.chmod(0o700)
+    if not ici.exists():
+        prive.rename(ici)
+    elif (ici / "cles/coffre.cle").read_bytes() != (prive / "cles/coffre.cle").read_bytes():
+        sys.exit("FORENSIC-X a déjà d'autres clés sur ce PC. Elles ne sont jamais remplacées.")
+
+
 def symboles(_: dict) -> None:
     cible = DEPLOIEMENT / "donnees" / "symboles" / "windows.zip"
     if cible.exists():
@@ -149,6 +180,7 @@ def commande(programme: str) -> None:
 ACTIONS = {
     "installer": installer,
     "compte": compte,
+    "reprendre-cles": reprendre_cles,
     "symboles": symboles,
     "cles": cles,
     "gerer": lambda _: commande("gerer.py"),

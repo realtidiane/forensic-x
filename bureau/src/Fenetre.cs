@@ -43,6 +43,7 @@ internal sealed class Fenetre : Form
     private bool enInstallation;
     private bool repasserDevant;
     private string? lien;
+    private string? clesReprises;
     private Dictionary<string, object>? compte;
     private bool fermer;
     private bool demandeFermeture;
@@ -159,7 +160,20 @@ internal sealed class Fenetre : Form
     private void Proposer(string reserves, string erreur, bool reprise) => Dire(new Dictionary<string, object>
     {
         ["etat"] = "installer", ["reserves"] = reserves, ["erreur"] = erreur, ["reprise"] = reprise,
+        ["cles"] = clesReprises == null ? "" : Path.GetFileName(clesReprises),
     });
+
+    private void ChoisirCles()
+    {
+        using var choix = new OpenFileDialog
+        {
+            Title = "Copie des clés d'une ancienne installation de FORENSIC-X", Filter = "Archive|*.tar",
+        };
+        clesReprises = choix.ShowDialog(this) == DialogResult.OK ? choix.FileName : null;
+        var bonnes = clesReprises == null || ForensicX.Installation.SontDesCles(clesReprises);
+        if (!bonnes) clesReprises = null;
+        Proposer("", bonnes ? "" : "Ce fichier n'est pas une copie des clés de FORENSIC-X.", reprise: false);
+    }
 
     /// <summary>Installe la plateforme. <paramref name="demande"/> : les champs de l'écran, ignorés pour une reprise.</summary>
     private async Task Installer(string demande)
@@ -185,7 +199,8 @@ internal sealed class Fenetre : Form
         SetThreadExecutionState(0x80000001);
         try
         {
-            var (identifiant, motDePasse, sansTables) = await installation.Installer(premier, symboles, fermeture.Token);
+            var (identifiant, motDePasse, sansTables) = await installation.Installer(premier, symboles, premier == null ? null : clesReprises, fermeture.Token);
+            clesReprises = null;
             compte = new Dictionary<string, object>
             {
                 ["etat"] = "compte", ["identifiant"] = identifiant, ["motDePasse"] = motDePasse, ["erreur"] = "",
@@ -292,6 +307,7 @@ internal sealed class Fenetre : Form
         else if (!EstAccueil(e.Source)) return;
         else if (message == "pret") vue.CoreWebView2.PostWebMessageAsJson(etat);
         else if (message.StartsWith("installer:", StringComparison.Ordinal)) await Installer(message.Substring(10));
+        else if (message == "choisir-cles") ChoisirCles();
         else if (message == "cles") await CopierCles();
         else if (message == "lien" && lien != null) Process.Start(new ProcessStartInfo(lien) { UseShellExecute = true });
         else if (message is "reessayer" or "relancer") await Demarrer(relancer: message == "relancer");

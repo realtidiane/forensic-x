@@ -61,6 +61,23 @@ forensicx symboles
 n'est pas dans la sauvegarde. `symboles` télécharge les tables de Windows, si l'installation n'a pas pu le faire : sans
 elles, la mémoire d'un PC ne s'analyse pas.
 
+## Remplacer un PC
+
+Il faut une sauvegarde **et** la copie des clés de l'ancien PC. L'une sans l'autre ne rend aucune preuve.
+
+1. Installez FORENSIC-X sur le nouveau PC. Sur l'écran où vous donnez le nom de l'administrateur, choisissez « Reprendre
+   ses clés » et ouvrez la copie (`forensicx-cles.tar`).
+2. Avant d'ouvrir la moindre affaire, dans une invite de commandes :
+
+   ```bat
+   cd %LOCALAPPDATA%\Programs\FORENSIC-X
+   forensicx sauvegarde restaurer E:\sauvegarde
+   ```
+
+Les comptes de l'ancien PC remplacent alors celui de l'installation. La commande refuse une sauvegarde faite avec d'autres
+clés, et un registre qui contient déjà quelque chose. Les copies de travail ne sont pas dans la sauvegarde : avant de
+relancer une analyse, détruisez celle qui s'affiche encore, puis « Copier et analyser ». L'ancien PC ne doit plus servir : deux registres divergeraient.
+
 ## Construire l'installeur
 
 À la racine du dépôt, avec Docker :

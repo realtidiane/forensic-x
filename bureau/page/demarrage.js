@@ -80,11 +80,13 @@ const ecrans = {
     $("installer").hidden = false;
     $("champs").hidden = $("champs").inert = m.reprise;
     for (const champ of $("champs").querySelectorAll("input")) champ.disabled = m.reprise;
+    $("reprises").firstChild.textContent = m.cles ? `Anciennes clés : ${m.cles}. ` : "Vous remplacez un PC ? ";
+    $("choisir").textContent = m.cles ? "Changer ou retirer" : "Reprendre ses clés";
     avis("reserves", m.reserves);
     avis("erreur", m.erreur);
     $("lancer").textContent = m.reprise ? "Reprendre" : "Installer";
     $("lancer").disabled = false;
-    if (!m.erreur) $("installer").elements[m.reprise ? "lancer" : "prenom"].focus();
+    if (!m.erreur && !$("installer").contains(document.activeElement)) $("installer").elements[m.reprise ? "lancer" : "prenom"].focus();
     return m.reprise
       ? { titre: "Installation à reprendre", conseil: "Elle s'est arrêtée avant la fin. Ce qui est fait n'est pas à refaire." }
       : { titre: "Installer FORENSIC-X", conseil: "Ce PC aura sa propre plateforme, avec ses comptes, ses preuves et ses clés. Voici le premier compte, celui de l'administrateur." };
@@ -118,6 +120,7 @@ for (const id of ["action", "cles"])
     envoyer(e.target.dataset.message ?? id);
   });
 $("lien").addEventListener("click", () => envoyer("lien"));
+$("choisir").addEventListener("click", () => envoyer("choisir-cles"));
 $("installer").addEventListener("submit", (e) => {
   e.preventDefault();
   $("lancer").disabled = true;

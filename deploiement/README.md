@@ -160,7 +160,7 @@ Pour restaurer sur une machine neuve, remettez votre copie de `prive/` dans `dep
 ./sauvegarde.py restaurer /media/odus/SAUVEGARDE
 ```
 
-La restauration refuse de remplacer un registre qui contient déjà quelque chose. Elle finit par
+La restauration refuse des clés qui ne sont pas celles de la sauvegarde, et un registre qui contient déjà quelque chose. Elle finit par
 relire tous les originaux. Si un scellé plus récent que l'état restauré existe, le contrôle le
 signale : c'est voulu, des entrées manquent.
 
