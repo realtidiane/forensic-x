@@ -112,6 +112,7 @@ class Comptes:
         blocage = self._lire(f"/attack-detection/brute-force/users/{sujet}")
         return {
             "code_enregistre": any(c["type"] == "otp" for c in moyens),
+            "telephones": [_telephone(c) for c in _codes(moyens)],
             "mot_de_passe_change_le": next(
                 (_date(c.get("createdDate")) for c in moyens if c["type"] == "password"), None
             ),
@@ -170,6 +171,9 @@ class Comptes:
 
     def changer_identite(self, sujet: str, *, prenom: str, nom: str, courriel: str) -> None:
         u = self._utilisateur(sujet) | {"firstName": prenom, "lastName": nom, "email": courriel}
+        # Non envoyés, ils ne changent pas : une désactivation faite au même instant reste en place.
+        for champ in ("enabled", "requiredActions"):
+            u.pop(champ, None)
         self._appeler("PUT", f"/users/{sujet}", json=u)
 
     def activer(self, sujet: str, actif: bool) -> None:
@@ -193,6 +197,13 @@ class Comptes:
         self._retirer_moyens(sujet, lambda c: c["type"] == APPAREIL)
         self.fermer_sessions(sujet)
 
+    def telephones(self, sujet: str) -> list[dict]:
+        """Le plus récent d'abord. Plusieurs seulement si un changement n'est pas fini."""
+        return [_telephone(c) for c in _codes(self._lire(f"/users/{sujet}/credentials"))]
+
+    def garder_telephone(self, sujet: str, garde: str) -> None:
+        self._retirer_moyens(sujet, lambda c: c["type"] == "otp" and c["id"] != garde)
+
     def _retirer_moyens(self, sujet: str, concerne: Callable[[dict], bool]) -> None:
         for c in self._lire(f"/users/{sujet}/credentials"):
             if concerne(c):
@@ -201,6 +212,16 @@ class Comptes:
 
 def _provisoire(mot_de_passe: str) -> dict:
     return {"type": "password", "value": mot_de_passe, "temporary": True}
+
+
+def _codes(moyens: list[dict]) -> list[dict]:
+    return sorted(
+        (c for c in moyens if c["type"] == "otp"), key=lambda c: c["createdDate"], reverse=True
+    )
+
+
+def _telephone(c: dict) -> dict:
+    return {"id": c["id"], "nom": c.get("userLabel") or None, "ajoute_le": _date(c["createdDate"])}
 
 
 def _appareils(moyens: list[dict]) -> list[dict]:

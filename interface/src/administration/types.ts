@@ -47,6 +47,8 @@ export interface Appareil {
 }
 export interface CompteDetail extends Compte {
   code_enregistre: boolean;
+  /** Le plus récent d'abord. Plusieurs seulement si un changement n'est pas fini. */
+  telephones: { id: string; nom: string | null; ajoute_le: string | null }[];
   mot_de_passe_change_le: string | null;
   appareils: Appareil[];
   bloque: boolean;

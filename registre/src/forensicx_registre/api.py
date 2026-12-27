@@ -558,7 +558,7 @@ def inscrire_action(corps: ActionCompte, ctx: Ctx, conn: Conn, p: ParAdministrat
         corps.details.get("action") if corps.action == "administration_echouee" else corps.action
     )
     sur_soi = (corps.sujet, corps.identifiant) == (p.sujet, p.identifiant)
-    if not (sur_soi and faite == administration.PERSONNELLE):
+    if not (sur_soi and faite in administration.PERSONNELLES):
         exiger_role(p, Role.ADMINISTRATEUR)
     administration.inscrire(conn, acteur=p.acteur, **corps.model_dump())
     return {"avertissement": _sceller(ctx, conn)}

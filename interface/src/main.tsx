@@ -25,12 +25,17 @@ function Arret({ message }: { message: string }) {
 
 try {
   await keycloak.init({ onLoad: "login-required", pkceMethod: "S256", checkLoginIframe: false });
-  const moi = await appeler<Moi>("GET", "/moi");
-  racine.render(
-    <StrictMode>
-      {moi.roles.includes("administrateur") ? <Administration moi={moi} /> : <Application moi={moi} />}
-    </StrictMode>,
-  );
+  const afficher = async () => {
+    const moi = await appeler<Moi>("GET", "/moi");
+    const Espace = moi.roles.includes("administrateur") ? Administration : Application;
+    racine.render(<StrictMode><Espace moi={moi} relireMoi={relireMoi} /></StrictMode>);
+  };
+  /** Le nom vient du jeton : après un changement, il en faut un neuf. */
+  const relireMoi = async () => {
+    await keycloak.updateToken(-1);
+    await afficher();
+  };
+  await afficher();
 } catch (e) {
   racine.render(
     <Arret message={e instanceof Error ? e.message : "Le service de connexion ne répond pas."} />,

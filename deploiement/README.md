@@ -39,7 +39,8 @@ Ce compte ouvre l'espace d'administration : comptes, sessions, moteurs, disques,
 Il n'a aucun autre rôle : une personne qui enquête aussi garde un second compte pour ses affaires.
 
 - Chaque action demande un motif et s'inscrit au journal avant d'être faite.
-- Personne ne modifie son propre compte. Il reste ainsi toujours un administrateur actif.
+- Personne ne change ses propres rôles ni ne désactive son propre compte. Il reste ainsi toujours un
+  administrateur actif.
 - Un compte se désactive, il ne se supprime pas : son nom est dans le journal.
 - Un administrateur pourrait réinitialiser un compte et entrer à la place de son titulaire, ou créer un
   auditeur. Il ne peut pas le faire sans trace : le titulaire voit un avis à sa connexion suivante, et
@@ -53,6 +54,19 @@ restauration : `./gerer.py relier-administration`.
 Autres commandes : `./gerer.py lister-comptes`, `desactiver-compte`, `reinitialiser-compte`
 (mot de passe ou téléphone perdu). L'administration de Keycloak n'est pas ouverte sur le réseau.
 
+## Mon compte
+
+Au bas du menu, sous son nom, chacun ouvre « Mon compte ». Il y change son prénom, son nom, son courriel, son
+mot de passe et son téléphone, et voit ses sessions et ses dernières connexions.
+
+- L'identifiant ne change jamais et les rôles restent à l'administrateur.
+- Un changement de nom, de courriel ou de téléphone est au journal des comptes. Celui du mot de passe est au
+  journal de Keycloak, et sa date est sur la fiche du compte.
+- Changer de mot de passe ou de téléphone demande le mot de passe et un code, même sur un appareil de
+  confiance. Un téléphone perdu demande donc une réinitialisation par l'administrateur.
+
+Sur une plateforme déjà installée, lancez une fois, après la mise à jour : `./gerer.py regler-connexion`.
+
 ## Appareil de confiance
 
 En tapant son code, chacun peut cocher « Faire confiance à cet appareil pendant 30 jours ». Dans ce
@@ -62,7 +76,7 @@ navigateur, seul le mot de passe est ensuite demandé.
 - Changer de mot de passe ou de téléphone, ou réinitialiser le compte, annule la confiance partout.
 - L'administrateur voit les appareils sur la fiche du compte et les retire tous d'un geste, par exemple
   après la perte d'un ordinateur. L'action est au journal.
-- Chacun retire lui-même tous ses appareils : au bas du menu, « Oublier mes appareils de confiance ».
+- Chacun retire lui-même tous ses appareils : dans « Mon compte », « Oublier mes appareils ».
   Il est déconnecté partout et le retrait est au journal.
 
 Keycloak n'a pas cette fonction : elle vient de `comptes/appareil`, un petit module compilé avec les

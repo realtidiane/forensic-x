@@ -10,7 +10,7 @@
 | 2026-12-22 | Mot de passe et code à usage unique exigés par le parcours de connexion de Keycloak | Le réglage d'origine n'exige plus de code si la personne supprime le sien |
 | 2026-12-22 | Administration de Keycloak fermée sur le réseau, comptes gérés par `gerer.py` sur le serveur | Le compte d'administration n'a pas de second facteur |
 | 2026-12-22 | Le journal garde le nom de la personne qui reçoit ou perd un accès | L'identifiant technique seul ne se lit pas dans un procès-verbal |
-| 2026-12-22 | Personne ne modifie son propre nom ni ne supprime son code | Le nom figure dans le journal ; la page de compte de Keycloak est fermée |
+| 2026-12-22 | Personne ne modifie son propre nom ni ne supprime son code (remplacé en partie le 2026-12-27) | Le nom figure dans le journal ; la page de compte de Keycloak est fermée |
 | 2026-12-22 | Le coffre reste en fichiers chiffrés ; SeaweedFS n'est pas retenu pour l'instant | Essai de la version 4.59, réglages d'origine : le verrou S3 refuse bien la suppression, mais le port interne du service efface l'original verrouillé en une requête. Le registre détecte déjà toute perte. À revoir avec un serveur dédié |
 | 2026-12-22 | Le registre se compare aux scellés à chaque démarrage et affiche une alerte | Un retour à un instantané de la machine doit se voir sans attendre un contrôle |
 | 2026-12-22 | L'ouverture d'une affaire crée aussi un scellé | Sans lui, un redémarrage avant le premier dépôt déclenchait une fausse alerte |
@@ -128,3 +128,6 @@
 | 2026-12-26 | Le code à usage unique n'est plus demandé pendant 30 jours sur un appareil choisi ; jamais pour l'administrateur | Demande d'odus. Le mot de passe reste exigé. Un ordinateur volé avec son mot de passe ouvrirait les affaires de la personne : la personne ou l'administrateur peut retirer ses appareils, et tout changement de mot de passe ou de code annule la confiance |
 | 2026-12-26 | L'appareil de confiance est un module Java écrit ici, compilé avec la version installée de Keycloak | Keycloak 26.8.4 ne le propose pas. L'extension publique connue n'a pas changé depuis juin 2024. Le module prolonge l'étape du code de Keycloak et demande le code au moindre doute |
 | 2026-12-26 | La connexion avec Google est abandonnée | Décision d'odus, avant tout code |
+| 2026-12-27 | Chacun change son prénom, son nom, son courriel, son mot de passe et son téléphone dans « Mon compte », l'administrateur aussi | Demande d'odus. Le journal désigne une personne par son identifiant, qui ne change jamais ; il garde l'ancienne et la nouvelle valeur. Les rôles restent à l'administrateur |
+| 2026-12-27 | Changer de mot de passe ou de téléphone se fait sur la page de Keycloak, après le mot de passe et un code, même sur un appareil de confiance | Aucun mot de passe ne passe par l'application. Une session laissée ouverte, ou un ordinateur volé avec son mot de passe, ne suffit pas à prendre le compte |
+| 2026-12-27 | Un nouveau téléphone retire l'ancien | Keycloak garderait les deux, et la page du code n'en vérifie qu'un |

@@ -20,6 +20,7 @@ import org.keycloak.common.util.Time;
 import org.keycloak.credential.CredentialModel;
 import org.keycloak.device.DeviceRepresentationProvider;
 import org.keycloak.forms.login.LoginFormsProvider;
+import org.keycloak.models.Constants;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.RoleModel;
 import org.keycloak.models.UserModel;
@@ -90,7 +91,10 @@ public class CodeOuAppareil extends OTPFormAuthenticator {
         UserModel personne = contexte.getUser();
         Cookie temoin =
                 contexte.getHttpRequest().getHttpHeaders().getCookies().get(nomTemoin(personne));
-        if (temoin == null || !permis(contexte) || !aUnCode(personne)) {
+        if (temoin == null
+                || changeUnAcces(contexte)
+                || !permis(contexte)
+                || !aUnCode(personne)) {
             return false;
         }
         String[] parties = temoin.getValue().split("\\.", 2);
@@ -112,6 +116,11 @@ public class CodeOuAppareil extends OTPFormAuthenticator {
             JOURNAL.warn("Appareil de confiance illisible : le code est demandé", e);
             return false;
         }
+    }
+
+    /** Changer de mot de passe ou de téléphone demande le code, même ici. */
+    private static boolean changeUnAcces(AuthenticationFlowContext contexte) {
+        return contexte.getAuthenticationSession().getClientNote(Constants.KC_ACTION) != null;
     }
 
     private static void retenir(AuthenticationFlowContext contexte) {

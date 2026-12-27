@@ -28,7 +28,8 @@ https://{$FORENSICX_HOTE}:8443 {
 		reverse_proxy registre:8000
 	}
 
-	# Personne ne change son propre nom : il figure dans le journal et les droits d'accès.
+	# La page de compte de Keycloak changerait un nom sans trace : « Mon compte » passe par le service
+	# d'administration, qui inscrit d'abord le changement au journal.
 	handle /realms/forensicx/account* {
 		respond 404
 	}
