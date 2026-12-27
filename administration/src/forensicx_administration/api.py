@@ -346,13 +346,18 @@ def creer_application(ouvrir: Callable[[], Contexte]) -> FastAPI:
     return app
 
 
+# Les services ferment une connexion inutilisée après 5 s, comme le client par défaut. La réutiliser
+# à cet instant échoue : on l'abandonne bien avant.
+CONNEXIONS = httpx2.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=2)
+
+
 def contexte_environnement() -> Contexte:
     e = os.environ
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("httpx2").setLevel(logging.WARNING)
 
     def client(variable: str) -> httpx2.Client:
-        return httpx2.Client(base_url=e[variable], timeout=30, trust_env=False)
+        return httpx2.Client(base_url=e[variable], timeout=30, trust_env=False, limits=CONNEXIONS)
 
     secret = Path(e["FORENSICX_SECRET_ADMINISTRATION"]).read_text().strip()
     return Contexte(
