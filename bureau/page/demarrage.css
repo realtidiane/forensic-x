@@ -125,7 +125,45 @@ button {
   transition: background 150ms;
 }
 button:hover { background: var(--plein-vif); }
+.second { color: var(--encre); background: transparent; box-shadow: inset 0 0 0 1px var(--trait); }
+.second:hover { background: var(--creux); }
+#choix { display: flex; flex-wrap: wrap; column-gap: 0.75rem; }
+#choix #lien { order: -1; }
+#champs { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem 1rem; margin-top: 1.25rem; }
+label { display: grid; gap: 0.25rem; font-size: 0.875rem; font-weight: 560; }
+input {
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--trait);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--encre);
+  background: var(--creux);
+}
+input::placeholder { color: var(--encre-douce); opacity: 1; }
+.case { grid-column: 1 / -1; grid-template-columns: auto 1fr; gap: 0.6rem; align-items: start; font-weight: 400; color: var(--encre-douce); }
+.case input { width: 1.05rem; height: 1.05rem; margin: 0.1rem 0 0; accent-color: var(--action); }
+.avis { margin: 1rem 0 0; padding-left: 0.8rem; border-left: 2px solid var(--incident); font-size: 0.9375rem; }
+#compte p { margin: 0.75rem 0 0; color: var(--encre-douce); }
+#compte .avis { color: var(--encre); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 0.4rem 1.25rem; margin: 1rem 0 0; padding: 0.8rem 0; border-block: 1px solid var(--trait); }
+dt { color: var(--encre-douce); }
+dd { margin: 0; font-family: "JetBrains Mono Variable", monospace; user-select: all; overflow-wrap: anywhere; }
 button:disabled { opacity: 0.55; cursor: default; }
-button:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--action); outline-offset: 3px; }
+/* La plus petite fenêtre, ou un écran agrandi. */
+@media (max-height: 640px) {
+  body { padding-block: 0.5rem; }
+  main { width: min(33rem, 100%); padding: 1.25rem 1.75rem; }
+  h1 { margin-top: 0.75rem; font-size: 1.6rem; }
+  #conseil, #compte p, .avis { font-size: 0.9375rem; }
+  ol, #champs, dl { margin-top: 0.75rem; }
+  li { padding: 0.55rem 0; }
+  dl { padding: 0.5rem 0; }
+  #compte p, .avis { margin-top: 0.6rem; }
+  button { margin-top: 1rem; padding: 0.6rem 1.2rem; }
+}
 @keyframes tourner { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .encours::before { animation: none; border-right-color: var(--action); } }

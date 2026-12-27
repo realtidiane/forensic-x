@@ -1,7 +1,24 @@
+# Seul ce qui est nommé ici entre dans l'installeur. Jamais une clé, une preuve ni un réglage de ce PC.
 *
 !bureau
-!deploiement/comptes/theme/forensicx/login/resources
-**/bin
-**/obj
+!registre
+!noyau
+!administration
+!moteurs
+!interface
+!deploiement
+deploiement/prive
+deploiement/donnees
 bureau/sortie
 bureau/essais
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.env
+**/*.cle
+**/*.pem
+**/__pycache__
+**/.venv
+**/.pytest_cache
+**/.ruff_cache

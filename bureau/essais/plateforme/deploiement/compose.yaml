@@ -2,10 +2,12 @@
 name: forensicx-bureau-essai
 services:
   comptes:
-    image: caddy:2-alpine
+    build: ./comptes
+    user: "${FORENSICX_UID:-0}"
     command: [sleep, infinity]
     init: true
     restart: unless-stopped
+    volumes: ["${FORENSICX_COPIES:-/tmp}:/copies"]
   passerelle:
     image: caddy:2-alpine
     restart: unless-stopped

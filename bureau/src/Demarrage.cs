@@ -9,9 +9,14 @@ namespace ForensicX;
 public enum Etape { Docker, Services, Connexion }
 
 /// <summary>Un démarrage qui ne peut pas continuer seul. <paramref name="arretee"/> : la plateforme a été
-/// arrêtée exprès, la personne doit confirmer avant de la relancer.</summary>
-public sealed class Blocage(string titre, string conseil, string detail = "", bool arretee = false) : Exception(titre)
+/// arrêtée exprès, la personne doit confirmer avant de la relancer. <paramref name="absente"/> : elle n'a jamais été
+/// installée ici.</summary>
+public sealed class Blocage(string titre, string conseil, string detail = "", bool arretee = false, bool absente = false,
+    string? lien = null) : Exception(titre)
 {
+    public bool Absente { get; } = absente;
+    /// <summary>La page à ouvrir dans le navigateur pour s'en sortir.</summary>
+    public string? Lien { get; } = lien;
     public string Conseil { get; } = conseil;
     public string Detail { get; } = detail;
     public bool Arretee { get; } = arretee;
@@ -31,17 +36,18 @@ public sealed class Demarrage(Docker? docker, Uri adresse, string fichierRacine,
     {
         // Le cas courant : tout tourne déjà, la fenêtre s'ouvre sans interroger Docker.
         if (LireRacine() is { } connue && await connue.Repond(adresse)) return connue;
-        if (docker == null)
-            throw new Blocage("Docker Desktop n'est pas installé",
-                "FORENSIC-X fonctionne dans Docker Desktop. Installez-le, puis réessayez.");
-        await AttendreMoteur(docker, arret);
-        return await AttendreServices(docker, relancer, arret);
+        return await AttendreServices(await AttendreMoteur(arret), relancer, arret);
     }
 
-    private async Task AttendreMoteur(Docker docker, CancellationToken arret)
+    /// <summary>Lance Docker Desktop s'il est fermé, et attend qu'il réponde.</summary>
+    public async Task<Docker> AttendreMoteur(CancellationToken arret)
     {
+        if (docker == null)
+            throw new Blocage("Docker Desktop n'est pas installé",
+                "FORENSIC-X fonctionne dans Docker Desktop. Installez-le, ouvrez-le une fois, puis réessayez.",
+                lien: "https://docs.docker.com/desktop/setup/install/windows-install/");
         avancer(Etape.Docker, "");
-        if (await docker.MoteurPret(arret)) return;
+        if (await docker.MoteurPret(arret)) return docker;
         docker.LancerMoteur();
         var fin = DateTime.UtcNow + LimiteMoteur;
         while (!await docker.MoteurPret(arret))
@@ -51,6 +57,7 @@ public sealed class Demarrage(Docker? docker, Uri adresse, string fichierRacine,
                     "Ouvrez Docker Desktop : il affiche peut-être un message à valider. Puis réessayez.");
             await Task.Delay(Pause, arret);
         }
+        return docker;
     }
 
     private async Task<Certificat> AttendreServices(Docker docker, bool relancer, CancellationToken arret)
@@ -67,7 +74,7 @@ public sealed class Demarrage(Docker? docker, Uri adresse, string fichierRacine,
             var enMarche = conteneurs.Count(c => c.Tourne);
             if (conteneurs.Count == 0)
                 throw new Blocage("FORENSIC-X n'est pas installé sur ce PC",
-                    "Docker fonctionne, mais la plateforme n'y est pas. Installez-la d'abord, puis réessayez.");
+                    "Docker fonctionne, mais la plateforme n'y est pas encore.", absente: true);
 
             avancer(enMarche == conteneurs.Count ? Etape.Connexion : Etape.Services, $"{enMarche} sur {conteneurs.Count}");
             if (conteneurs.FirstOrDefault(c => c.Service == "passerelle" && c.Tourne) is { } passerelle

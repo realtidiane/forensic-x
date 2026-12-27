@@ -1,29 +1,28 @@
 # Application de bureau
 
-Une fenêtre Windows pour la plateforme déjà installée sur ce PC. Un double-clic lance Docker Desktop s'il est
-fermé, attend que FORENSIC-X réponde, puis l'affiche. Le moteur, l'interface, les comptes et les preuves ne changent
-pas : <https://localhost:8443> marche toujours dans un navigateur.
+FORENSIC-X comme une application Windows : un installeur, une icône, une fenêtre. La fenêtre lance Docker Desktop s'il
+est fermé, attend que la plateforme réponde, puis l'affiche. Sur un PC neuf, elle installe d'abord la plateforme. Le
+moteur, l'interface, les comptes et les preuves sont les mêmes qu'avec l'[installation à la main](../deploiement/README.md),
+et <https://localhost:8443> marche toujours dans un navigateur.
 
-Il faut Windows 10 ou 11 et la plateforme installée dans Docker Desktop
-([installation](../deploiement/README.md)). Rien d'autre : .NET Framework 4.8 et WebView2 sont livrés avec Windows 11.
-L'application n'a pas besoin d'Internet.
+## Installer sur un PC
 
-## Construire et installer
+Il faut Windows 10 ou 11, [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), 30 Go libres
+en plus des preuves, et de préférence 16 Go de mémoire. Docker Desktop est payant pour les grandes entreprises et les
+administrations : voyez ses conditions.
 
-Dans le terminal Ubuntu de WSL, à la racine du dépôt. Internet ne sert qu'à cette étape.
+1. Téléchargez `FORENSIC-X-…-installation.exe` depuis les versions publiées du dépôt, et ouvrez-le. Il ne demande pas
+   de droits d'administrateur.
+2. À la première ouverture, donnez le nom du premier administrateur. La fenêtre construit la plateforme dans Docker :
+   Internet est nécessaire à ce moment, et seulement là. Une installation coupée reprend où elle en était.
+3. Notez le mot de passe provisoire, puis enregistrez la copie des clés hors du PC. Sans elle, une panne du PC rend les
+   preuves illisibles.
 
-```bash
-docker build -f bureau/Dockerfile -o bureau/sortie .
-```
+Chaque PC a sa propre plateforme : ses comptes, ses preuves, son registre, ses clés. L'installeur ne contient aucune clé.
+Si la plateforme est déjà installée depuis le dépôt, la fenêtre l'ouvre et ne l'installe pas.
 
-Copiez `bureau/sortie` dans un dossier de Windows, puis dans PowerShell, depuis ce dossier :
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\installer.ps1
-```
-
-L'icône est sur le Bureau et dans le menu Démarrer. La même commande installe une nouvelle version. Pour la retirer :
-Paramètres > Applications, ou `desinstaller.ps1`. La plateforme reste en place.
+Une version plus récente de l'installeur remplace la fenêtre. **Elle ne met pas encore à jour une plateforme déjà
+installée.** Paramètres > Applications retire la fenêtre ; la plateforme et ses preuves restent dans Docker.
 
 ## Ce qu'il faut savoir
 
@@ -38,18 +37,47 @@ Paramètres > Applications, ou `desinstaller.ps1`. La plateforme reste en place.
 - **Rien ne part chez Microsoft depuis la fenêtre** par SmartScreen ni par les rapports de panne : les deux sont
   coupés, car ils pourraient contenir l'empreinte d'un fichier exporté ou un nom d'affaire. L'antivirus de Windows garde
   ses propres réglages.
-- **Le programme n'est pas signé.** Construit sur le PC, il s'ouvre sans avertissement. Téléchargé d'ailleurs, Windows
-  le signalerait.
+- **Le programme n'est pas signé.** Téléchargé, Windows le signale : « Informations complémentaires », puis
+  « Exécuter quand même ». Si « Smart App Control » est activé sur le PC, Windows le bloque sans choix possible.
 
 La session, l'appareil de confiance et la place de la fenêtre sont dans `%LOCALAPPDATA%\FORENSIC-X`.
+
+La plateforme installée par la fenêtre est dans le volume Docker `forensicx-installation`, et ses bases dans les volumes
+`forensicx_*`. **« Reset to factory defaults » ou « Clean / Purge data » dans Docker Desktop effacent tout, preuves
+comprises.** Les scellés y sont aussi : pour une affaire réelle, gardez-en une copie ailleurs avec une sauvegarde.
+
+Dans une invite de commandes, avec la fenêtre installée :
+
+```bat
+cd %LOCALAPPDATA%\Programs\FORENSIC-X
+forensicx sauvegarde creer E:\sauvegarde
+forensicx gerer lister-comptes
+```
+
+`gerer` et `sauvegarde` sont les commandes décrites dans l'[installation](../deploiement/README.md). La copie des clés
+n'est pas dans la sauvegarde.
+
+## Construire l'installeur
+
+À la racine du dépôt, avec Docker :
+
+```bash
+docker build -f bureau/Dockerfile -o bureau/sortie .
+```
+
+`Dockerfile.dockerignore` et `paquet/assembler.sh` écartent les clés, les réglages et les données de ce PC. Construisez
+quand même une version à publier depuis un clone neuf.
 
 ## Essais
 
 ```bash
-cd bureau/essais
-dotnet run                                       # démarrage, arrêts et certificats, avec un vrai Docker
-dotnet build -c Release ../ForensicX.csproj && node ecrans.mjs ../bin/Release/net48 /tmp   # écran de démarrage
+cd bureau
+paquet/assembler.sh /tmp/essai essais/plateforme       # version d'essai : fausse plateforme, port 18443
+cd essais
+dotnet run -- /tmp/essai/contenu/plateforme            # démarrage, installation, coupures, certificats
+node ecrans.mjs /tmp/essai/contenu /tmp                # les écrans, sans Windows
 ```
 
-La fenêtre elle-même ne s'essaie que sous Windows : ouverture à froid et à chaud, connexion, téléchargement d'un
-export, fermeture pendant un dépôt, second double-clic, Docker fermé pendant l'utilisation.
+La version d'essai (`/tmp/essai/contenu/FORENSIC-X.exe`) s'installe sous Windows à côté de la vraie plateforme sans y
+toucher : autre projet, autre port, autre dossier. À essayer aussi sous Windows : ouverture à froid et à chaud, connexion,
+téléchargement d'un export, fermeture pendant un dépôt, second double-clic, Docker fermé pendant l'utilisation.
