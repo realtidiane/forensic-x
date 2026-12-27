@@ -53,6 +53,29 @@ restauration : `./gerer.py relier-administration`.
 Autres commandes : `./gerer.py lister-comptes`, `desactiver-compte`, `reinitialiser-compte`
 (mot de passe ou téléphone perdu). L'administration de Keycloak n'est pas ouverte sur le réseau.
 
+## Appareil de confiance
+
+En tapant son code, chacun peut cocher « Faire confiance à cet appareil pendant 30 jours ». Dans ce
+navigateur, seul le mot de passe est ensuite demandé.
+
+- Jamais pour un administrateur : le code lui est demandé à chaque connexion.
+- Changer de mot de passe ou de téléphone, ou réinitialiser le compte, annule la confiance partout.
+- L'administrateur voit les appareils sur la fiche du compte et les retire tous d'un geste, par exemple
+  après la perte d'un ordinateur. L'action est au journal.
+- Chacun retire lui-même tous ses appareils : au bas du menu, « Oublier mes appareils de confiance ».
+  Il est déconnecté partout et le retrait est au journal.
+
+Keycloak n'a pas cette fonction : elle vient de `comptes/appareil`, un petit module compilé avec les
+bibliothèques de la version installée. Si une nouvelle version de Keycloak ne lui convient plus, la
+construction de l'image échoue et la plateforme en service ne change pas.
+
+Sur une plateforme installée avant cette fonction, lancez une fois, après la mise à jour :
+`./gerer.py regler-connexion`. Une sauvegarde plus ancienne, une fois restaurée, le demande aussi.
+
+Avant de revenir à une version sans cette fonction, lancez `./gerer.py regler-connexion --retour`, puis
+seulement après reprenez l'ancien code et reconstruisez. Dans l'autre ordre, Keycloak chercherait un
+module absent et plus personne ne pourrait se connecter.
+
 ## Analyse de la mémoire
 
 Volatility 3 a besoin de la table de symboles de la version exacte de Windows. Il ne la télécharge

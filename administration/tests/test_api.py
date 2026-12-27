@@ -2,6 +2,7 @@
 
 import json
 import re
+import time
 from uuid import uuid4
 
 import httpx2
@@ -16,6 +17,22 @@ from forensicx_administration.plateforme import Noyau, Registre
 class FauxKeycloak:
     def __init__(self):
         self.comptes, self.roles, self.appels, self.panne = {}, {}, [], None
+        maintenant = int(time.time() * 1000)
+
+        def appareil(cle, cree, expire):
+            confiance = {"nom": "Chrome sur Windows", "expire": maintenant + expire, "acces": "x"}
+            return {
+                "id": cle, "type": "forensicx-appareil", "createdDate": maintenant + cree,
+                "credentialData": json.dumps(confiance),
+            }  # fmt: skip
+
+        self.moyens = [
+            {"id": "c1", "type": "otp", "createdDate": maintenant - 5000},
+            {"id": "c2", "type": "password", "createdDate": maintenant - 4000},
+            appareil("a1", -1000, 60_000),
+            appareil("perime", -1000, -1),
+            appareil("avant-le-mot-de-passe", -4500, 60_000),
+        ]
         self.chef = self.ajouter("chef", "administrateur")
         self.awa = self.ajouter("awa", "analyste")
         self.service = self.ajouter("service-account-forensicx-administration")
@@ -73,7 +90,7 @@ class FauxKeycloak:
                 self.comptes[sujet] = corps
                 return ok()
             case ("GET", "users", _, "credentials"):
-                return ok([{"id": "c1", "type": "otp"}, {"id": "c2", "type": "password"}])
+                return ok(self.moyens)
             case ("GET", "users", _, "sessions"):
                 return ok([])
             case ("GET", "users", sujet, "role-mappings", "realm"):
@@ -166,6 +183,7 @@ FICHE = {
 MOTIF = {"motif": "départ"}
 ACTIONS = (
     "desactivation", "reactivation", "reinitialisation", "deverrouillage", "fermeture-sessions",
+    "retrait-appareils",
 )  # fmt: skip
 
 
@@ -261,6 +279,36 @@ def test_reinitialiser(chef, keycloak):
     faits = [f"{m} {c.rsplit('/', 2)[-1]}" for m, c, _ in keycloak.appels]
     assert faits[:3] == ["POST logout", "PUT reset-password", "DELETE c1"]
     assert not any(c.endswith("/c2") for _, c, _ in keycloak.appels)
+    assert any(c.endswith("/a1") for _, c, _ in keycloak.appels), "la confiance ne survit pas"
+
+
+def test_appareils_de_confiance(chef, keycloak, registre):
+    fiche = chef("GET", f"/comptes/{keycloak.awa}", 200)
+    assert [(a["id"], a["nom"]) for a in fiche["appareils"]] == [("a1", "Chrome sur Windows")]
+    chef("POST", f"/comptes/{keycloak.awa}/retrait-appareils", 200, MOTIF)
+    faits = [f"{m} {c.rsplit('/', 1)[-1]}" for m, c, _ in keycloak.appels]
+    assert faits == ["DELETE a1", "DELETE perime", "DELETE avant-le-mot-de-passe", "POST logout"]
+    assert registre.journal[0]["action"] == "appareils_retires"
+
+
+def test_chacun_retire_ses_propres_appareils(client, keycloak, registre):
+    chemin = "/api/administration/mon-compte/retrait-appareils"
+    assert client.post(chemin).status_code == 401
+    assert client.post(chemin, headers={"Authorization": "Bearer faux"}).status_code == 401
+    awa = {"Authorization": "Bearer awa"}
+    # Un autre compte nommé dans la demande est ignoré : seul le jeton dit de qui il s'agit.
+    r = client.post(chemin, headers=awa, json={"sujet": keycloak.chef})
+    assert r.status_code == 200 and r.json() == {"avertissement": None}
+    assert {c.split("/")[2] for _, c, _ in keycloak.appels} == {keycloak.awa}
+    assert keycloak.appels[-1][1].endswith("/logout")
+    entree = registre.journal[0]
+    assert (entree["action"], entree["identifiant"]) == ("appareils_oublies", "awa")
+    assert entree["sujet"] == keycloak.awa and entree["appels"] == 0
+
+    keycloak.appels.clear()
+    registre.code = 503
+    assert client.post(chemin, headers=awa).status_code == 503
+    assert keycloak.appels == []
 
 
 @pytest.mark.parametrize("action", ACTIONS)

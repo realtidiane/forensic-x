@@ -66,7 +66,8 @@ export type Action =
   | "reactivation"
   | "reinitialisation"
   | "deverrouillage"
-  | "fermeture-sessions";
+  | "fermeture-sessions"
+  | "retrait-appareils";
 
 const textes: Record<Action, (nom: string) => Omit<DemandeMotif, "suite"> & { fait: string }> = {
   desactivation: (nom) => ({
@@ -101,11 +102,18 @@ const textes: Record<Action, (nom: string) => Omit<DemandeMotif, "suite"> & { fa
     bouton: "Fermer les sessions",
     fait: `Les sessions de ${nom} sont fermées.`,
   }),
+  "retrait-appareils": (nom) => ({
+    question: `Retirer les appareils de confiance de ${nom} ?`,
+    consequence:
+      "Pour un ordinateur perdu ou prêté. La personne est déconnectée, et le code de son téléphone sera demandé partout à la prochaine connexion.",
+    bouton: "Retirer les appareils",
+    fait: `${nom} n'a plus d'appareil de confiance.`,
+  }),
 };
 
 /** Pose la question, demande le motif, agit, puis relit l'écran. */
 export function useActions(apres: () => Promise<unknown>): [ReactNode, (a: Action, c: Cible) => void] {
-  const [demande, setDemande] = useState<{ action: Action; cible: Cible }>();
+  const [demande, setDemande] = useState<DemandeMotif>();
   const [provisoire, setProvisoire] = useState<{ identifiant: string; valeur: string }>();
   async function agir(action: Action, cible: Cible, motif: string) {
     try {
@@ -120,17 +128,14 @@ export function useActions(apres: () => Promise<unknown>): [ReactNode, (a: Actio
   }
   return [
     <>
-      {demande && (
-        <DialogueMotif
-          demande={{
-            ...textes[demande.action](demande.cible.identifiant),
-            suite: (motif) => void agir(demande.action, demande.cible, motif),
-          }}
-          fermer={() => setDemande(undefined)}
-        />
-      )}
+      {demande && <DialogueMotif demande={demande} fermer={() => setDemande(undefined)} />}
       {provisoire && <MotDePasse {...provisoire} fermer={() => setProvisoire(undefined)} />}
     </>,
-    (action, cible) => setDemande({ action, cible }),
+    // Construite une seule fois : une demande refaite à chaque rendu rouvrirait la fenêtre qui se ferme.
+    (action, cible) =>
+      setDemande({
+        ...textes[action](cible.identifiant),
+        suite: (motif) => void agir(action, cible, motif),
+      }),
   ];
 }

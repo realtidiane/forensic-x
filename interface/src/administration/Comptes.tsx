@@ -1,5 +1,5 @@
 import {
-  ArrowLeft, Ban, Check, CircleAlert, KeyRound, LockOpen, LogOut, RotateCcw, UserPlus,
+  ArrowLeft, Ban, Check, CircleAlert, KeyRound, LockOpen, LogOut, MonitorOff, RotateCcw, UserPlus,
 } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { annoncer, Panneau, Champ, Depuis, Erreur, Icone, Pastille, useTri, valeurs } from "../composants";
@@ -289,6 +289,25 @@ export function FicheCompte({ sujet, moi, annoncerNom }: {
                   <li key={s.id}>
                     Depuis {s.adresse}
                     <small className="lignes">ouverte {formaterDate(s.debut)}, active il y a <Depuis instant={s.derniere_activite} /></small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panneau>
+          <Panneau
+            titre="Appareils de confiance"
+            action={!soi && c.appareils.length > 0 && (
+              <button className="discret" onClick={() => demander("retrait-appareils", c)}>
+                <Icone de={MonitorOff} />Retirer
+              </button>
+            )}
+          >
+            {c.appareils.length === 0 ? <p className="aide">Aucun : le code est demandé à chaque connexion.</p> : (
+              <ul className="passages">
+                {c.appareils.map((x) => (
+                  <li key={x.id}>
+                    {x.nom}
+                    <small className="lignes">ajouté {formaterDate(x.ajoute_le)}, sans code jusqu'au {formaterDate(x.expire_le)}</small>
                   </li>
                 ))}
               </ul>

@@ -68,8 +68,8 @@
   ],
   "authenticationFlows": [
     {
-      "alias": "connexion-forensicx",
-      "description": "Mot de passe et code à usage unique, toujours exigés",
+      "alias": "connexion-forensicx-2",
+      "description": "Mot de passe, puis code à usage unique sauf sur un appareil de confiance",
       "providerId": "basic-flow",
       "topLevel": true,
       "builtIn": false,
@@ -77,25 +77,25 @@
         { "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10 },
         {
           "authenticatorFlow": true,
-          "flowAlias": "connexion-forensicx-formulaires",
+          "flowAlias": "connexion-forensicx-2-formulaires",
           "requirement": "ALTERNATIVE",
           "priority": 20
         }
       ]
     },
     {
-      "alias": "connexion-forensicx-formulaires",
+      "alias": "connexion-forensicx-2-formulaires",
       "description": "Aucune étape n'est facultative",
       "providerId": "basic-flow",
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
         { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 10 },
-        { "authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 20 }
+        { "authenticator": "forensicx-code-ou-appareil", "requirement": "REQUIRED", "priority": 20 }
       ]
     }
   ],
-  "browserFlow": "connexion-forensicx",
+  "browserFlow": "connexion-forensicx-2",
   "requiredActions": [
     {
       "alias": "CONFIGURE_TOTP",
