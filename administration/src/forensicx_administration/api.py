@@ -13,12 +13,14 @@ from typing import Annotated, Literal
 import httpx2
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
-from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 from .comptes import Comptes
 from .plateforme import Noyau, Refus, Registre
 
 ADMINISTRATEUR = "administrateur"
+# Le motif inscrit quand une personne agit sur son propre compte.
+DEMANDE = "À la demande de la personne"
 journal_technique = logging.getLogger("forensicx.administration")
 
 Texte = Annotated[
@@ -67,6 +69,15 @@ class Identite(AvecMotif):
     roles: Roles
 
 
+class MonIdentite(BaseModel):
+    """Ni identifiant ni rôle : un champ de plus est refusé, pas ignoré."""
+
+    model_config = ConfigDict(extra="forbid")
+    prenom: Texte
+    nom: Texte
+    courriel: Courriel
+
+
 class NouveauCompte(Identite):
     identifiant: Identifiant
 
@@ -103,6 +114,17 @@ def _moi(ctx: Contexte, autorisation: str) -> dict:
 
 def connecte(ctx: Ctx, authorization: Annotated[str, Header()] = "") -> Connecte:
     return Connecte(_moi(ctx, authorization)["sujet"], authorization)
+
+
+def titulaire(ctx: Ctx, c: Annotated[Connecte, Depends(connecte)]) -> tuple[Connecte, dict]:
+    """La personne et sa fiche. Un compte désactivé garde un jeton valable quelques minutes."""
+    fiche = ctx.comptes.lire(c.sujet)
+    if not fiche["actif"]:
+        raise HTTPException(403, "Ce compte est désactivé.")
+    return c, fiche
+
+
+Titulaire = Annotated[tuple[Connecte, dict], Depends(titulaire)]
 
 
 def administrateur(ctx: Ctx, authorization: Annotated[str, Header()] = "") -> Administrateur:
@@ -162,6 +184,15 @@ def _agir(
     return {"avertissement": avertissement}
 
 
+def _ecarts(fiche: dict, identite: dict[str, str]) -> dict[str, str | None]:
+    """Ce qui change, avec la valeur d'avant : le journal garde les deux."""
+    details = {}
+    for champ, valeur in identite.items():
+        if valeur != fiche[champ]:
+            details |= {champ: valeur, f"{champ}_avant": fiche[champ] or None}
+    return details
+
+
 def _liste(roles) -> str:
     return ", ".join(sorted(roles))
 
@@ -200,10 +231,7 @@ def lire(sujet: Sujet, ctx: Ctx, _: Admin) -> dict:
 def modifier(sujet: Sujet, corps: Identite, ctx: Ctx, a: Admin) -> dict:
     fiche = _cible(ctx, a, sujet)
     identite = corps.model_dump(include={"prenom", "nom", "courriel"})
-    details = {}
-    for champ, valeur in identite.items():
-        if valeur != fiche[champ]:
-            details |= {champ: valeur, f"{champ}_avant": fiche[champ] or None}
+    details = _ecarts(fiche, identite)
     avant, apres = set(fiche["roles"]), set(corps.roles)
     if avant != apres:
         details |= {"roles": _liste(apres), "roles_avant": _liste(avant) or None}
@@ -284,12 +312,48 @@ def retirer_appareils(sujet: Sujet, corps: AvecMotif, ctx: Ctx, a: Admin) -> dic
     )  # fmt: skip
 
 
-@personnel.post("/retrait-appareils")
-def oublier_mes_appareils(ctx: Ctx, c: Annotated[Connecte, Depends(connecte)]) -> dict:
-    """Sans risque pour le compte : le code est redemandé partout."""
+@personnel.get("")
+def lire_mon_compte(ctx: Ctx, t: Titulaire) -> dict:
+    c, fiche = t
+    return fiche | ctx.comptes.detail(c.sujet)
+
+
+@personnel.patch("")
+def modifier_mon_compte(corps: MonIdentite, ctx: Ctx, t: Titulaire) -> dict:
+    """L'identifiant, qui figure au journal des preuves, et les rôles restent hors de portée."""
+    c, fiche = t
+    identite = corps.model_dump()
+    details = _ecarts(fiche, identite)
+    if not details:
+        raise HTTPException(409, "Rien n'a changé.")
+    if "courriel" in details:
+        ctx.comptes.verifier_libre(courriel=corps.courriel)
     return _agir(
-        ctx, c, "appareils_oublies", "À la demande de la personne",
-        ctx.comptes.lire(c.sujet)["identifiant"], c.sujet,
+        ctx, c, "fiche_modifiee", DEMANDE, fiche["identifiant"], c.sujet,
+        lambda: ctx.comptes.changer_identite(c.sujet, **identite), details,
+    )  # fmt: skip
+
+
+@personnel.post("/remplacement-telephone")
+def remplacer_mon_telephone(ctx: Ctx, t: Titulaire) -> dict:
+    """Le nouveau est déjà enregistré par Keycloak ; l'ancien cesse ici de donner des codes."""
+    c, fiche = t
+    telephones = ctx.comptes.telephones(c.sujet)
+    if len(telephones) < 2:
+        raise HTTPException(409, "Un seul téléphone est enregistré : il n'y a rien à remplacer.")
+    garde = telephones[0]["id"]
+    return _agir(
+        ctx, c, "telephone_remplace", DEMANDE, fiche["identifiant"], c.sujet,
+        lambda: ctx.comptes.garder_telephone(c.sujet, garde),
+    )  # fmt: skip
+
+
+@personnel.post("/retrait-appareils")
+def oublier_mes_appareils(ctx: Ctx, t: Titulaire) -> dict:
+    """Sans risque pour le compte : le code est redemandé partout."""
+    c, fiche = t
+    return _agir(
+        ctx, c, "appareils_oublies", DEMANDE, fiche["identifiant"], c.sujet,
         lambda: ctx.comptes.oublier_appareils(c.sujet),
     )  # fmt: skip
 

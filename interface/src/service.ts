@@ -291,6 +291,22 @@ export const keycloak = new Keycloak({
   clientId: "forensicx-interface",
 });
 
+/** Ce que la page de connexion répond après un changement de mot de passe ou de téléphone. */
+interface Retour {
+  statut: "success" | "cancelled" | "error";
+  action?: string;
+}
+let retour: Retour | undefined;
+keycloak.onActionUpdate = (statut, action) => {
+  retour = { statut, action };
+};
+/** Se lit une seule fois : revenir sur l'écran ne répète pas l'annonce. */
+export function prendreRetour(): Retour | undefined {
+  const lu = retour;
+  retour = undefined;
+  return lu;
+}
+
 async function jeton(): Promise<string> {
   try {
     await keycloak.updateToken(30);

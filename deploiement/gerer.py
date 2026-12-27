@@ -270,6 +270,9 @@ def regler_connexion(a: argparse.Namespace) -> None:
         remplir(principal)
         # En dernier : jusqu'ici, tout le monde se connecte encore par l'ancien parcours.
         keycloak("update", "realms/forensicx", "-n", "-f", "-", corps={"browserFlow": principal})
+    for action in voulu["requiredActions"]:
+        keycloak("update", f"authentication/required-actions/{action['alias']}/config",
+                 "-n", "-f", "-", corps={"config": action["config"]})  # fmt: skip
     print("Connexion réglée : chacun peut faire confiance à son appareil en tapant son code.")
 
 

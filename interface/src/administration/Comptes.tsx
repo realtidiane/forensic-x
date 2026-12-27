@@ -6,6 +6,7 @@ import { annoncer, Panneau, Champ, Depuis, Erreur, Icone, Pastille, useTri, vale
 import { formaterDate } from "../format";
 import { appeler } from "../service";
 import { JournalDesComptes } from "./Journal";
+import { ListeAppareils, ListeConnexions, ListeSessions } from "./Passages";
 import { accorder, MotDePasse, useActions, useLecture } from "./outils";
 import { type Compte, type CompteDetail, type CompteListe, type NomRole, ROLES, type Session, type Suite } from "./types";
 
@@ -243,8 +244,9 @@ export function FicheCompte({ sujet, moi, annoncerNom }: {
         <Panneau titre={soi ? "Votre compte" : "Identité et rôles"}>
           {soi ? (
             <p>
-              Vous ne modifiez pas votre propre compte : demandez à un autre administrateur, ou utilisez
-              gerer.py sur le serveur. Personne ne peut ainsi s'ajouter un droit.
+              Votre nom, votre courriel et votre mot de passe se changent dans <a href="#mon-compte">Mon compte</a>.
+              Pour vos rôles, demandez à un autre administrateur, ou utilisez gerer.py sur le serveur :
+              personne ne peut ainsi s'ajouter un droit.
             </p>
           ) : (
             <Formulaire
@@ -283,16 +285,7 @@ export function FicheCompte({ sujet, moi, annoncerNom }: {
               </button>
             )}
           >
-            {c.sessions.length === 0 ? <p className="aide">Cette personne n'est pas connectée.</p> : (
-              <ul className="passages">
-                {c.sessions.map((s) => (
-                  <li key={s.id}>
-                    Depuis {s.adresse}
-                    <small className="lignes">ouverte {formaterDate(s.debut)}, active il y a <Depuis instant={s.derniere_activite} /></small>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ListeSessions sessions={c.sessions} vide="Cette personne n'est pas connectée." />
           </Panneau>
           <Panneau
             titre="Appareils de confiance"
@@ -302,30 +295,10 @@ export function FicheCompte({ sujet, moi, annoncerNom }: {
               </button>
             )}
           >
-            {c.appareils.length === 0 ? <p className="aide">Aucun : le code est demandé à chaque connexion.</p> : (
-              <ul className="passages">
-                {c.appareils.map((x) => (
-                  <li key={x.id}>
-                    {x.nom}
-                    <small className="lignes">ajouté {formaterDate(x.ajoute_le)}, sans code jusqu'au {formaterDate(x.expire_le)}</small>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ListeAppareils appareils={c.appareils} />
           </Panneau>
           <Panneau titre="Dernières connexions">
-            {c.connexions.length === 0 ? <p className="aide">Aucune connexion enregistrée.</p> : (
-              <ul className="passages">
-                {c.connexions.slice(0, 8).map((x) => (
-                  <li key={x.date_utc}>
-                    <Pastille ton={x.reussie ? "succes" : "incident"} icone={x.reussie ? Check : CircleAlert}>
-                      {x.reussie ? "Réussie" : "Refusée"}
-                    </Pastille>
-                    <small>{formaterDate(x.date_utc)}, depuis {x.adresse}</small>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ListeConnexions connexions={c.connexions} />
           </Panneau>
           <Panneau titre="Ce qui a été fait à ce compte">
             <JournalDesComptes identifiant={c.identifiant} version={version} />

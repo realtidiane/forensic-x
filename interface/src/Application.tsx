@@ -1,9 +1,10 @@
 import {
-  FolderOpen, FolderPlus, HardDrive, LayoutDashboard, type LucideIcon, ScanSearch, ScrollText, ShieldCheck,
+  FolderOpen, FolderPlus, HardDrive, LayoutDashboard, type LucideIcon, ScanSearch, ScrollText, ShieldCheck, UserRound,
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { Accueil } from "./Accueil";
 import { Avis } from "./administration/Avis";
+import { MonCompte } from "./administration/MonCompte";
 import { PageJournal } from "./administration/Journal";
 import { useActivite } from "./activite";
 import { Cadre, type Etape } from "./Cadre";
@@ -27,7 +28,7 @@ interface Page {
   marque?: ReactNode;
 }
 
-export function Application({ moi }: { moi: Moi }) {
+export function Application({ moi, relireMoi }: { moi: Moi; relireMoi: () => Promise<void> }) {
   const [affaires, setAffaires] = useState<ResumeAffaire[]>();
   const [registre, setRegistre] = useState<ActiviteDuRegistre>();
   const [erreur, setErreur] = useState<string>();
@@ -98,6 +99,8 @@ export function Application({ moi }: { moi: Moi }) {
     ...(controleur ? [{ nom: "Contrôler le registre", ancre: "controle", icone: ShieldCheck }] : []),
     ...(auditeur ? [{ nom: "Journal des comptes", ancre: "journal-des-comptes", icone: ScrollText }] : []),
   ];
+  // Au bas du menu, sous le nom de la personne.
+  const monCompte: Page = { nom: "Mon compte", ancre: "mon-compte", icone: UserRound };
   const courante = affaires?.find((a) => a.id === page);
   const activites = new Map(suivi.activite?.affaires.map((a) => [a.affaire_id, a]));
   const derniere = (a: ResumeAffaire) => activites.get(a.id)?.derniere ?? a.creee_le;
@@ -112,7 +115,7 @@ export function Application({ moi }: { moi: Moi }) {
     </a>
   );
   const nomDePage =
-    page === "nouvelle" ? "Ouvrir une affaire" : [...espace, ...controles].find((p) => p.ancre === page)?.nom;
+    page === "nouvelle" ? "Ouvrir une affaire" : [...espace, ...controles, monCompte].find((p) => p.ancre === page)?.nom;
   const fil: Etape[] = dossier
     ? [
         { nom: "Affaires", vers: "#affaires" },
@@ -139,6 +142,7 @@ export function Application({ moi }: { moi: Moi }) {
           menu={placeMenu}
         />
       );
+    if (page === "mon-compte") return <MonCompte relireMoi={relireMoi} />;
     if (page === "nouvelle" && responsable) return <NouvelleAffaire apres={charger} />;
     if (page === "controle" && controleur) return <Controle />;
     if (page === "journal-des-comptes" && auditeur) return <PageJournal />;
@@ -216,7 +220,7 @@ export function Application({ moi }: { moi: Moi }) {
                   nom: o.nom, detail: courante.reference, vers: `#${courante.id}/${o.code}`, icone: o.icone,
                 }))
               : []),
-            ...[...espace, ...controles].map((p) => ({ nom: p.nom, vers: `#${p.ancre}`, icone: p.icone })),
+            ...[...espace, ...controles, monCompte].map((p) => ({ nom: p.nom, vers: `#${p.ancre}`, icone: p.icone })),
             ...(responsable ? [{ nom: "Ouvrir une affaire", vers: "#nouvelle", icone: FolderPlus }] : []),
             ...(affaires ?? []).map((a) => ({
               nom: a.reference, detail: a.intitule, vers: `#${a.id}`, icone: FolderOpen,

@@ -103,7 +103,8 @@
       "providerId": "CONFIGURE_TOTP",
       "enabled": true,
       "defaultAction": false,
-      "priority": 10
+      "priority": 10,
+      "config": { "max_auth_age": "0" }
     },
     {
       "alias": "UPDATE_PASSWORD",
@@ -111,7 +112,8 @@
       "providerId": "UPDATE_PASSWORD",
       "enabled": true,
       "defaultAction": false,
-      "priority": 20
+      "priority": 20,
+      "config": { "max_auth_age": "0" }
     }
   ]
 }

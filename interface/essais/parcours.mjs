@@ -147,6 +147,8 @@ async function preuves(page, menu = false) {
   await ecran(page, "Preuves");
 }
 
+/** Celui du téléphone de fatou, qui en change à la fin. */
+let secretFatou;
 try {
   const [{ page: awa }, { page: moussa }, { page: fatou, secret }] = await Promise.all(
     ["awa", "moussa", "fatou"].map(connecter),
@@ -773,11 +775,13 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   // La personne fait de nouveau confiance à son appareil, puis le retire elle-même.
   // Un code ne sert qu'une fois : attendre celui qui suit le dernier employé.
   while (Date.now() / 30_000 < periode + 1) await fatou.waitForTimeout(1000);
+  let dernier = Math.floor(Date.now() / 30_000) + 1;
   await fatou.fill("#otp", codeUnique(secret, 1));
   await fatou.check("#confiance");
   await fatou.click("[type=submit]");
   await reconnecter();
-  await fatou.getByRole("button", { name: "Oublier mes appareils de confiance" }).click();
+  await fatou.getByRole("link", { name: "Mon compte, Fatou Sarr" }).click();
+  await fatou.getByRole("region", { name: "Appareils de confiance" }).getByRole("button", { name: "Oublier mes appareils" }).click();
   await photo(fatou, "oublier-mes-appareils");
   await fatou.getByRole("dialog").getByRole("button", { name: "Oublier mes appareils" }).click();
   await fatou.fill("#username", "fatou");
@@ -787,6 +791,46 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   await chef.getByRole("navigation").getByRole("link", { name: "Journal des comptes" }).click();
   await chef.getByText("Appareils de confiance retirés par la personne").first().waitFor();
   etape("appareils de confiance retirés par la personne elle-même");
+
+  // Chacun change ses informations ; le journal garde l'ancienne valeur, et les droits ne bougent pas.
+  await awa.goto(`${URL_SITE}/#mon-compte`);
+  await awa.getByLabel("Nom", { exact: true }).fill("Ndiaye Ba");
+  await awa.getByRole("button", { name: "Enregistrer" }).click();
+  await awa.getByRole("link", { name: "Mon compte, Awa Ndiaye Ba" }).waitFor();
+  await photo(awa, "mon-compte");
+  await chef.reload();
+  await chef.getByText("Nom : Ndiaye Ba, avant : Ndiaye").first().waitFor();
+  etape("informations changées par la personne");
+
+  // Changer de téléphone demande le mot de passe et un code de l'ancien, qui cesse ensuite de servir.
+  /** Un code jamais employé : Keycloak refuse deux fois le même, et accepte le suivant d'avance. */
+  const codeNeuf = async (s) => {
+    while (Date.now() / 30_000 < dernier) await fatou.waitForTimeout(1000);
+    dernier = Math.floor(Date.now() / 30_000) + 1;
+    return codeUnique(s, 1);
+  };
+  await fatou.fill("#otp", await codeNeuf(secret));
+  await fatou.click("[type=submit]");
+  await fatou.getByRole("link", { name: "Mon compte, Fatou Sarr" }).click();
+  await fatou.getByRole("button", { name: "Changer de téléphone" }).waitFor();
+  // Keycloak compte en secondes entières : une connexion faite dans la même seconde ne serait pas redemandée.
+  await fatou.waitForTimeout(2000);
+  await fatou.getByRole("button", { name: "Changer de téléphone" }).click();
+  await fatou.fill("#password", MOT_DE_PASSE);
+  await fatou.click("[type=submit]");
+  await fatou.fill("#otp", await codeNeuf(secret));
+  await fatou.click("[type=submit]");
+  const nouveauSecret = fatou.locator("input[name=totpSecret]");
+  await nouveauSecret.waitFor({ state: "attached" });
+  await photo(fatou, "changer-de-telephone");
+  secretFatou = await nouveauSecret.inputValue();
+  await fatou.fill("#totp", codeUnique(secretFatou));
+  await fatou.fill("#userLabel", "Téléphone d'essai");
+  await fatou.click("[type=submit]");
+  await fatou.getByText("Le nouveau téléphone remplace l'ancien.").waitFor();
+  await fatou.getByText("Téléphone « Téléphone d'essai »").waitFor();
+  assert.equal(await fatou.getByText("Votre changement de téléphone n'est pas fini").count(), 0);
+  etape("téléphone changé par la personne");
 
   for (const p of [awa, moussa, fatou, chef, ibra]) assert.deepEqual(p.erreurs, []);
   console.log("Parcours réussi.");
@@ -799,7 +843,7 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
     await page.fill("#username", "fatou");
     await page.fill("#password", MOT_DE_PASSE);
     await page.click("[type=submit]");
-    await page.fill("#otp", codeUnique(secret));
+    await page.fill("#otp", codeUnique(secretFatou));
     await page.click("[type=submit]");
     await page.getByRole("button", { name: "Se déconnecter" }).waitFor();
     await contexte.storageState({ path: `${SESSIONS}/fatou.json` });

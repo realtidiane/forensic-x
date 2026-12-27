@@ -86,6 +86,8 @@ const actions: Record<string, string> = {
   sessions_fermees: "Sessions fermées",
   appareils_retires: "Appareils de confiance retirés",
   appareils_oublies: "Appareils de confiance retirés par la personne",
+  fiche_modifiee: "Informations changées par la personne",
+  telephone_remplace: "Téléphone changé par la personne",
   administration_echouee: "Action non faite",
   incident_empreinte: "Incident : empreinte différente",
   incident_integrite: "Incident : original altéré",

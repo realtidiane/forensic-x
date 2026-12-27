@@ -95,12 +95,19 @@ def test_avis(interne, comptes):  # noqa: F811
 
 
 def test_action_sur_son_propre_compte(interne, comptes):  # noqa: F811
-    """Chacun retire ses appareils de confiance, et rien d'autre, ni pour personne d'autre."""
+    """Fiche, téléphone, appareils : rien d'autre, ni pour personne d'autre."""
     anal = ("anal", "analyste")
     interne("POST", "/journal", 201, action("appareils_oublies", "anal", "id-anal"), qui=anal)
     echec = action("administration_echouee", "anal", "id-anal", action="appareils_oublies")
     interne("POST", "/journal", 201, echec, qui=anal)
+    interne(
+        "POST", "/journal", 201,
+        action("fiche_modifiee", "anal", "id-anal", prenom="Ba", prenom_avant="Sy"), qui=anal,
+    )  # fmt: skip
+    interne("POST", "/journal", 201, action("telephone_remplace", "anal", "id-anal"), qui=anal)
     for refusee in (
+        action("fiche_modifiee", "gard", "id-gard", prenom="Ba"),
+        action("compte_modifie", "anal", "id-anal", roles="auditeur"),
         action("appareils_oublies", "gard", "id-gard"),
         action("appareils_oublies", "gard", "id-anal"),
         action("appareils_oublies", "anal"),
@@ -111,7 +118,10 @@ def test_action_sur_son_propre_compte(interne, comptes):  # noqa: F811
         interne("POST", "/journal", 403, refusee, qui=anal)
     interne("POST", "/journal", 401, echec, qui=anal, secret="faux")
     entrees = comptes["audi"]("GET", "/journal-des-comptes", 200)
-    assert [e["action"] for e in entrees] == ["administration_echouee", "appareils_oublies"]
+    assert [e["action"] for e in entrees] == [
+        "telephone_remplace", "fiche_modifiee", "administration_echouee", "appareils_oublies",
+    ]  # fmt: skip
+    assert entrees[1]["details"]["prenom_avant"] == "Sy"
     # L'avis annonce ce que d'autres ont fait au compte.
     assert comptes["anal"]("GET", "/moi/avis", 200) == []
 

@@ -5,6 +5,7 @@ import { Icone } from "../composants";
 import { glisser } from "../mouvement";
 import type { Moi } from "../service";
 import { Comptes, FicheCompte, NouveauCompte, Sessions } from "./Comptes";
+import { MonCompte } from "./MonCompte";
 import { PageJournal } from "./Journal";
 import { Tableau } from "./Tableau";
 import "./administration.css";
@@ -19,7 +20,7 @@ const pages = [
 const lireAncre = () => window.location.hash.slice(1);
 
 /** Remplace l'espace des affaires : ce compte n'en ouvre aucune, et le registre le lui refuse. */
-export function Administration({ moi }: { moi: Moi }) {
+export function Administration({ moi, relireMoi }: { moi: Moi; relireMoi: () => Promise<void> }) {
   const [ancre, setAncre] = useState(lireAncre);
   useEffect(() => {
     const suivre = () => {
@@ -31,7 +32,7 @@ export function Administration({ moi }: { moi: Moi }) {
   }, []);
   const [personne, setPersonne] = useState<{ sujet: string; nom: string }>();
   const [page = "", sujet] = ancre.split("/");
-  const nom = pages.find((p) => p.ancre === page)?.nom ?? "Page inconnue";
+  const nom = pages.find((p) => p.ancre === page)?.nom ?? (page === "mon-compte" ? "Mon compte" : "Page inconnue");
   return (
     <Cadre
       regie
@@ -65,6 +66,8 @@ export function Administration({ moi }: { moi: Moi }) {
           <Sessions moi={moi.sujet} />
         ) : page === "journal" ? (
           <PageJournal />
+        ) : page === "mon-compte" ? (
+          <MonCompte relireMoi={relireMoi} />
         ) : (
           <p className="vide">
             Cette page n'existe pas. <a href="#">Revenir au tableau de bord</a>

@@ -9,7 +9,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from forensicx_administration.api import Contexte, api, creer_application
+from forensicx_administration.api import Contexte, api, creer_application, personnel
 from forensicx_administration.comptes import Comptes
 from forensicx_administration.plateforme import Noyau, Registre
 
@@ -87,7 +87,8 @@ class FauxKeycloak:
             case ("GET", "users", sujet) if sujet in self.comptes:
                 return ok(self.comptes[sujet])
             case ("PUT", "users", sujet):
-                self.comptes[sujet] = corps
+                # Comme Keycloak : un champ absent de la demande garde sa valeur.
+                self.comptes[sujet] = self.comptes[sujet] | corps
                 return ok()
             case ("GET", "users", _, "credentials"):
                 return ok(self.moyens)
@@ -309,6 +310,81 @@ def test_chacun_retire_ses_propres_appareils(client, keycloak, registre):
     registre.code = 503
     assert client.post(chemin, headers=awa).status_code == 503
     assert keycloak.appels == []
+
+
+MOI = "/mon-compte"
+IDENTITE = {"prenom": "Awa", "nom": "Ndiaye", "courriel": "Awa.N@exemple.test"}
+
+
+def test_mon_compte_exige_une_personne_active(chef, client, keycloak, registre):
+    for route in personnel.routes:
+        for methode in route.methods:
+            assert client.request(methode, route.path, json=IDENTITE).status_code == 401
+            chemin = route.path.removeprefix("/api/administration")
+            chef(methode, chemin, 401, IDENTITE, qui="faux")
+    keycloak.comptes[keycloak.awa]["enabled"] = False
+    for route in personnel.routes:
+        for methode in route.methods:
+            chef(methode, route.path.removeprefix("/api/administration"), 403, IDENTITE, qui="awa")
+    assert keycloak.appels == registre.journal == []
+
+
+def test_lire_mon_compte(chef, keycloak):
+    fiche = chef("GET", MOI, 200, qui="awa")
+    assert (fiche["identifiant"], fiche["roles"]) == ("awa", ["analyste"])
+    assert [t["id"] for t in fiche["telephones"]] == ["c1"]
+    assert [a["id"] for a in fiche["appareils"]] == ["a1"]
+    assert chef("GET", MOI, 200)["identifiant"] == "chef"
+
+
+def test_modifier_ma_fiche(chef, keycloak, registre):
+    chef("PATCH", MOI, 200, IDENTITE, qui="awa")
+    entree = registre.journal[0]
+    assert (entree["action"], entree["identifiant"], entree["sujet"], entree["appels"]) == (
+        "fiche_modifiee", "awa", keycloak.awa, 0,
+    )  # fmt: skip
+    assert entree["details"] == {
+        "nom": "Ndiaye", "nom_avant": "Essai",
+        "courriel": "awa.n@exemple.test", "courriel_avant": "awa@exemple.test",
+    }  # fmt: skip
+    ((methode, chemin, corps),) = keycloak.appels
+    assert (methode, chemin) == ("PUT", f"/users/{keycloak.awa}")
+    # Une désactivation faite entre la lecture et l'écriture ne doit pas être annulée.
+    assert "enabled" not in corps and corps["attributes"] == {"garde": ["oui"]}
+    chef("PATCH", MOI, 409, IDENTITE, qui="awa")
+    # Un administrateur corrige aussi son nom, sans toucher à ses droits.
+    chef("PATCH", MOI, 200, IDENTITE | {"courriel": "chef@exemple.test"})
+    assert keycloak.roles[keycloak.chef] == {"administrateur"}
+
+
+@pytest.mark.parametrize(
+    ("champs", "code"),
+    [
+        ({"roles": ["auditeur"]}, 422),
+        ({"identifiant": "chef"}, 422),
+        ({"sujet": "autre"}, 422),
+        ({"nom": " "}, 422),
+        ({"courriel": "sans-arobase"}, 422),
+        ({"courriel": "chef@exemple.test"}, 409),
+    ],
+)
+def test_ma_fiche_refusee(chef, keycloak, registre, champs, code):
+    chef("PATCH", MOI, code, IDENTITE | champs, qui="awa")
+    assert keycloak.appels == registre.journal == []
+
+
+def test_remplacer_mon_telephone(chef, keycloak, registre):
+    chemin = f"{MOI}/remplacement-telephone"
+    chef("POST", chemin, 409, qui="awa")
+    assert keycloak.appels == registre.journal == [], "le seul téléphone n'est jamais retiré"
+    neuf = {"id": "neuf", "type": "otp", "createdDate": int(time.time() * 1000), "userLabel": "A5"}
+    keycloak.moyens.append(neuf)
+    assert chef("GET", MOI, 200, qui="awa")["telephones"][0]["nom"] == "A5"
+    chef("POST", chemin, 200, qui="awa")
+    assert [f"{m} {c}" for m, c, _ in keycloak.appels] == [
+        f"DELETE /users/{keycloak.awa}/credentials/c1"
+    ]
+    assert registre.journal[0]["action"] == "telephone_remplace"
 
 
 @pytest.mark.parametrize("action", ACTIONS)
