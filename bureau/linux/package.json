@@ -1,0 +1,10 @@
+{
+  "name": "forensicx-bureau",
+  "productName": "FORENSIC-X",
+  "private": true,
+  "main": "fenetre/principal.js",
+  "devDependencies": {
+    "electron": "45.8.2"
+  },
+  "adresse": "https://localhost:8443"
+}

@@ -38,7 +38,7 @@ public class Docker(string programme, string projet)
         using var _ = Process.Start(new ProcessStartInfo(Path.Combine(racine, "Docker Desktop.exe")) { UseShellExecute = true });
     }
 
-    public async Task<bool> MoteurPret(CancellationToken arret) =>
+    public virtual async Task<bool> MoteurPret(CancellationToken arret) =>
         (await Executer("version --format {{.Server.Version}}", 15, arret)).Code == 0;
 
     public async Task<List<Conteneur>> Conteneurs(CancellationToken arret)
