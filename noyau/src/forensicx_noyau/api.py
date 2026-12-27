@@ -862,6 +862,11 @@ def creer_application(ouvrir: Callable[[], Contexte], *, suivre: bool = True) ->
     return app
 
 
+# Les services ferment une connexion inutilisée après 5 s, comme le client par défaut. La réutiliser
+# à cet instant échoue : on l'abandonne bien avant.
+CONNEXIONS = httpx2.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=2)
+
+
 def contexte_environnement() -> Contexte:
     e = os.environ
     logging.basicConfig(level=logging.INFO)
@@ -871,7 +876,9 @@ def contexte_environnement() -> Contexte:
             e["FORENSICX_BASE"], min_size=1, max_size=10, open=False, kwargs={"autocommit": True}
         ),
         registre=Registre(
-            httpx2.Client(base_url=e["FORENSICX_REGISTRE"], timeout=30, trust_env=False),
+            httpx2.Client(
+                base_url=e["FORENSICX_REGISTRE"], timeout=30, trust_env=False, limits=CONNEXIONS
+            ),
             Path(e["FORENSICX_SECRET_NOYAU"]).read_text().strip(),
         ),
         analyses=Path(e["FORENSICX_ANALYSES"]),
