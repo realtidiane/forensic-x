@@ -113,6 +113,8 @@ internal sealed class Fenetre : Form
         if (enDemarrage) return;
         enDemarrage = true;
         surPlateforme = false;
+        // Docker Desktop montre sa fenêtre en démarrant : elle ne doit pas passer devant celle-ci.
+        LockSetForegroundWindow(1); // LSFW_LOCK
         try
         {
             var programme = Docker.Trouver();
@@ -131,7 +133,11 @@ internal sealed class Fenetre : Form
             Dire(new Blocage("FORENSIC-X n'a pas pu démarrer",
                 "Réessayez. Si cela recommence, transmettez le détail ci-dessous.", x.Message));
         }
-        finally { enDemarrage = false; }
+        finally
+        {
+            LockSetForegroundWindow(2); // LSFW_UNLOCK
+            enDemarrage = false;
+        }
     }
 
     private void Dire(Blocage b) => Dire(new Dictionary<string, object>
@@ -301,5 +307,6 @@ internal sealed class Fenetre : Form
 
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr fenetre, int attribut, ref int valeur, int taille);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr fenetre);
+    [DllImport("user32.dll")] private static extern bool LockSetForegroundWindow(uint verrou);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr fenetre, int commande);
 }
