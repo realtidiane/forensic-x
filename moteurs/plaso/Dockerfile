@@ -1,4 +1,6 @@
 FROM python:3.13-slim AS construction
+# Sur une puce ARM, dont celles des Mac, « zstd » n'est pas fourni déjà compilé.
+RUN [ "$(uname -m)" = x86_64 ] || { apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev; }
 RUN pip install --no-cache-dir "uv>=0.9"
 WORKDIR /moteur
 ENV UV_PROJECT_ENVIRONMENT=/opt/moteur UV_LINK_MODE=copy UV_PYTHON=/usr/local/bin/python3
