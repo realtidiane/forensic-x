@@ -166,7 +166,7 @@ signé : Windows le signale à l'ouverture.
 | Windows avec Docker Desktop et l'Ubuntu de WSL 2 | Reprise des données d'Ubuntu, moteurs et parcours complet depuis l'interface. Le redémarrage du PC n'a pas été essayé |
 | Installation en une commande, sous Linux | Depuis une archive du code : installation, alertes dans le navigateur, arrêt, relance, sauvegarde et reprise après une coupure. Pas encore essayée sous Windows ni sur un Mac |
 | Application Windows 1.1.0, moteur intégré | Sur un PC Windows 11 : installation neuve, analyses, réouverture, sauvegarde et restauration. Pas encore essayés : le fichier d'installation lui-même, un PC sans Docker, Windows 10 |
-| Application Linux 1.1.0 | Dans un Ubuntu 26.04 isolé : installation, relances, sauvegarde, retrait et réinstallation. Pas encore essayée : la restauration |
+| Application Linux 1.1.0 | Sur un Ubuntu 26.04 neuf, en machine virtuelle : installation, enquête complète, relance de Docker, retrait et réinstallation, restauration d'une sauvegarde. Pas encore essayés : le redémarrage de la machine, Ubuntu 24.04 avec la vraie plateforme, Docker Desktop pour Linux |
 
 <details>
 <summary><strong>Précautions sous Windows, avec Docker et un navigateur</strong></summary>
