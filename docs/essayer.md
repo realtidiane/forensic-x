@@ -1,46 +1,42 @@
 # Essayer FORENSIC-X et donner son avis
 
-Pour quelqu'un qui découvre l'application : l'installer, mener une petite enquête d'entraînement, puis dire ce qu'il en
-pense. Comptez environ une heure d'installation, sans rester devant, puis 30 minutes.
+Pour quelqu'un qui découvre l'application : l'installer avec Docker, l'ouvrir dans son navigateur, mener une petite enquête
+d'entraînement, puis dire ce qu'il en pense. Comptez jusqu'à une heure d'installation, sans rester devant, puis 30 minutes.
 
 > [!IMPORTANT]
 > **Données d'entraînement seulement.** La plateforme n'a pas encore servi sur une affaire réelle, et ce qu'on y dépose
 > ne s'efface pas un par un : son journal est fait pour tout garder.
 
-## 1. Installer
+## 1. Préparer l'ordinateur
 
-Un téléphone avec une application de codes, comme Google Authenticator ou Microsoft Authenticator, est nécessaire dans tous
-les cas.
+- **Docker**, installé et ouvert : [Docker Desktop](https://docs.docker.com/get-started/get-docker/), ou Docker Engine avec
+  Compose sous Linux.
+- **Python 3.10** ou plus récent.
+- 30 Go libres, de préférence 16 Go de mémoire, et Internet pendant l'installation.
+- Un téléphone avec une application de codes, comme Google Authenticator ou Microsoft Authenticator.
 
-### Sur un Mac
+Sous Windows, tapez les commandes dans le terminal Ubuntu de WSL et gardez le dossier dans `~`, pas sous `/mnt/c`.
+Limite connue : sur un Mac à puce Apple, l'installation échoue encore.
 
-Il n'y a pas d'application pour Mac : la plateforme s'installe avec Docker et s'ouvre dans le navigateur.
-**Sur une puce Apple (M1 et suivantes), l'installation échoue encore**, car deux moteurs d'analyse ne s'y construisent pas.
-Sur un Mac Intel, elle n'a pas été essayée. Attendez que cette page dise le contraire avant de commencer.
+## 2. Installer et se connecter
 
-### Sous Windows
+Dans un terminal, dans le dossier où se trouve l'archive reçue :
 
-Il faut un PC Windows 10 (version 2004) ou 11 en 64 bits, 30 Go libres, de préférence 16 Go de mémoire, et Internet pendant
-l'installation.
+```bash
+tar -xzf FORENSIC-X-essai.tar.gz
+cd forensic-x/deploiement
+./gerer.py preparer                          # une seule fois
+docker compose up -d --build --wait          # le plus long ; sous Linux, ajoutez sudo devant si Docker le demande
+./gerer.py creer-compte awa Awa Ndiaye awa@exemple.sn responsable gardien analyste
+```
 
-1. Ouvrez `FORENSIC-X-…-installation.exe`. Le programme n'est pas signé et Windows le signale : « Informations
-   complémentaires », puis « Exécuter quand même ». Si « Smart App Control » est activé, Windows le bloque.
-2. Si la fenêtre propose « Préparer Windows », acceptez, laissez le PC redémarrer, puis rouvrez FORENSIC-X.
-3. Donnez votre nom pour le premier compte. La case « Analyser aussi la mémoire de PC Windows » est inutile pour cet
-   essai : la décocher évite 800 Mo de téléchargement.
-4. Notez le mot de passe provisoire : il n'est montré qu'une fois. Enregistrez aussi la copie des clés.
+Dans la dernière ligne, mettez votre identifiant, votre prénom, votre nom et votre courriel. Elle affiche un mot de passe
+provisoire : notez-le. Dans une équipe, les trois rôles vont à des personnes différentes ; seul, un compte suffit.
 
-La version 1.0.1 a besoin de Docker Desktop, installé et ouvert avant elle. À partir de la 1.1.0, rien d'autre n'est à
-installer. Sous Ubuntu, voyez [Sous Linux](../bureau/README.md#sous-linux).
+Ouvrez ensuite <https://localhost:8443> dans votre navigateur.
 
-## 2. Créer le compte de l'enquêteur
-
-Le premier compte est celui de l'administrateur. **Il gère les comptes et ne voit aucune affaire** : c'est voulu.
-
-1. Connectez-vous, choisissez votre mot de passe et scannez le code avec le téléphone.
-2. « Créer un compte » : un autre identifiant, et les trois rôles **responsable**, **gardien** et **analyste**. Dans une
-   équipe, ces rôles vont à des personnes différentes ; seul, un compte suffit.
-3. Notez son mot de passe provisoire, déconnectez-vous, puis connectez-vous avec ce compte.
+1. Il signale un certificat inconnu : c'est normal, la plateforme l'a créé elle-même sur votre ordinateur. Continuez.
+2. Entrez l'identifiant et le mot de passe provisoire, choisissez le vôtre, puis scannez le code avec le téléphone.
 
 ## 3. Mener une petite enquête
 
@@ -69,10 +65,20 @@ Le plus utile est ce qui vous a arrêté ou surpris, même un détail. Une captu
 5. Que manque-t-il pour que vous vous en serviez, ou la conseilliez ?
 6. Feriez-vous confiance au rapport ? Pourquoi ?
 
-## Retirer l'application
+## Arrêter, reprendre, effacer
 
-Paramètres > Applications retire la fenêtre. La plateforme reste sur le PC et prend de la place. Pour l'effacer avec
-**tout ce qu'elle contient**, dans une invite de commandes : `wsl --unregister FORENSIC-X`. Avec Docker Desktop ou sous
-Linux, voyez [où sont les données](../bureau/README.md#ce-quil-faut-savoir).
+Dans le dossier `forensic-x/deploiement` :
+
+| Pour | Commande |
+| --- | --- |
+| Arrêter, sans rien perdre | `docker compose stop` |
+| Reprendre | `docker compose up -d --wait` |
+| Effacer l'essai, **preuves et comptes compris** | `docker compose down -v --rmi all`, puis supprimez le dossier `forensic-x` |
+
+## Autre choix : l'application Windows ou Ubuntu
+
+Elle installe la même plateforme sans terminal et l'ouvre dans sa propre fenêtre : voyez son
+[mode d'emploi](../bureau/README.md). Son premier compte est celui de l'administrateur, qui ne voit aucune affaire :
+créez-y un second compte avec les rôles responsable, gardien et analyste, puis reprenez à l'étape 3.
 
 Ce que l'application ne sait pas encore faire est dans les [limites connues](../README.md#limites-connues).
