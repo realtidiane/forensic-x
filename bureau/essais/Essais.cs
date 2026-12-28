@@ -197,6 +197,8 @@ async Task EssayerInstallation()
     {
         try { await action(); return null; } catch (Blocage b) { return b; }
     }
+    Task<Certificat> Rouvrir(bool relancer) => Nouvelle(vrai).Ouvrir(
+        new Demarrage(vrai, adresse, Path.Combine(dossier, "rouverte.crt"), (_, _) => { }), relancer, default);
     var compte = new PremierCompte("awa.admin", "Awa \"É\"", "N'Diaye $HOME", "awa@exemple.sn");
     Verifier("compte valable accepté", compte.Erreur == null);
     foreach (var (i, p, c) in new[] { ("Awa", "A", "a@b.sn"), ("-awa", "A", "a@b.sn"), ("awa\n", "A", "a@b.sn"), ("awa", " ", "a@b.sn"),
@@ -240,6 +242,12 @@ async Task EssayerInstallation()
     await Nouvelle(vrai).Installer(compte, false, null, default);
     await Nouvelle(vrai).CopierCles(cles, default);
     Verifier("conteneurs supprimés : réinstalle avec les mêmes clés", File.ReadAllBytes(cles).SequenceEqual(premieres));
+    Compose("down");
+    b = await Refus(() => Rouvrir(false));
+    Verifier("conteneurs supprimés : arrêtée, pas à installer", b is { Arretee: true, Absente: false });
+    await Rouvrir(true);
+    await Nouvelle(vrai).CopierCles(cles, default);
+    Verifier("conteneurs supprimés : relancée avec les mêmes clés", File.ReadAllBytes(cles).SequenceEqual(premieres));
     // Un PC neuf qui reprend les clés de l'ancien.
     Nettoyer();
     var abimee = Path.Combine(dossier, "abimee.tar");

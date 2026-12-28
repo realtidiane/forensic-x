@@ -125,6 +125,16 @@ const photo = (page, nom) => page.screenshot({ path: `${sortie}/${nom}.png` });
     coupures.coupees > 0 && coupures.depart === 0 && page.url().startsWith("https://localhost:18443"));
   await app.close();
 }
+{ // Conteneurs supprimés : les données restent
+  docker("rm", "-f", ...conteneurs("-a"));
+  const { app, page } = await lancer();
+  await titre(page, "FORENSIC-X est arrêté");
+  await photo(page, "conteneurs-supprimes");
+  await page.click("#action");
+  await surPlateforme(page);
+  verifier("conteneurs supprimés : relancée sans réinstaller", conteneurs().length === 2);
+  await app.close();
+}
 { // Certificat perdu
   writeFileSync(path.join(donnees, "passerelle.crt"), "abîmé");
   const { app, page } = await lancer();

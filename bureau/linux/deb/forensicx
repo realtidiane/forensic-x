@@ -7,6 +7,9 @@ outil() {
     [ -t 0 ] && set -- -t "$@"
     exec docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock -v "$VOLUME:$base" -e "FORENSICX_BASE=$base" "$@"
 }
+for a; do
+    case $1:$a in sauvegarde:-h | sauvegarde:--help | symboles:-h | symboles:--help) set -- aide; break ;; esac
+done
 case "${1:-}" in
 # LANGUAGE : les bulles et les boîtes de dialogue sont en français, comme l'interface.
 "" | --*) LANGUAGE=fr exec "/opt/@TITRE@/@NOM@" "$@" ;;

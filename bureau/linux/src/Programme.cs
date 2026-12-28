@@ -81,7 +81,7 @@ internal static class Programme
         }
         try
         {
-            var racine = await demarrage.Lancer(relancer, arret);
+            var racine = await installation.Ouvrir(demarrage, relancer, arret);
             Dire(new() { ["etat"] = "ouvrir", ["racine"] = racine.Pem });
         }
         catch (Blocage b) when (b.Absente)
