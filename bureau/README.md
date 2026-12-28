@@ -1,7 +1,7 @@
 # Application de bureau
 
-Pour [Windows](#installer-sur-un-pc) et pour [Ubuntu ou Debian](#sous-linux). Sur un Mac, la plateforme
-[s'installe à la main](../deploiement/README.md) et s'ouvre dans le navigateur ; ce n'est pas encore essayé.
+Pour [Windows](#installer-sur-un-pc) et pour [Ubuntu ou Debian](#sous-linux). Pour toute machine qui a Docker, Mac compris, la
+plateforme [s'installe en une commande](../deploiement/README.md) et s'ouvre dans le navigateur, sans application.
 
 FORENSIC-X comme une application Windows complète : un installeur, une icône, une fenêtre. Rien d'autre à installer. Le
 moteur qui fait tourner la plateforme est livré avec, dans un petit Linux que Windows garde à part (WSL 2). L'interface,

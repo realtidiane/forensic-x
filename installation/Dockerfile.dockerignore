@@ -1,0 +1,22 @@
+# Seul ce qui est nommé ici entre dans l'outil. Jamais une clé, une preuve ni un réglage de ce PC.
+*
+!registre
+!noyau
+!administration
+!moteurs
+!interface
+!deploiement
+!installation/accueil.py
+!bureau/ForensicX.csproj
+!bureau/paquet/outil.py
+deploiement/prive
+deploiement/donnees
+**/node_modules
+**/dist
+**/.env
+**/*.cle
+**/*.pem
+**/__pycache__
+**/.venv
+**/.pytest_cache
+**/.ruff_cache

@@ -3,6 +3,31 @@
 Pour des données de test. Avant une affaire réelle, voyez
 [Passer des essais aux vraies affaires](#passer-des-essais-aux-vraies-affaires).
 
+## En une commande
+
+Avec Docker seul, sous Windows, Mac ou Linux. Dans un terminal, depuis le dossier du code :
+
+```bash
+docker compose run --rm installer
+```
+
+Elle demande votre nom, construit la plateforme et donne un mot de passe provisoire. Votre compte a les trois rôles
+d'enquête : responsable, gardien et analyste. Prévoyez 30 Go libres et 8 Go de mémoire pour Docker. Coupée, elle reprend
+avec la même ligne.
+
+- La même ligne suivie de `arreter` l'arrête, de `relancer` la relance, et d'`aide` donne les autres commandes.
+- Les données sont dans le volume Docker `forensicx-installation`. **« Clean / Purge data » et « Reset to factory
+  defaults » dans Docker Desktop effacent tout, preuves comprises.**
+- `forensicx-cles.tar`, écrit dans ce dossier, contient les clés : gardez-en une copie ailleurs.
+- Pour gérer les comptes depuis l'interface, créez un administrateur :
+  `docker compose run --rm installer gerer creer-compte chef Awa Ndiaye chef@exemple.sn administrateur`.
+- Le temps qu'elle tourne, la commande a la main sur le Docker de la machine.
+- Elle ne met pas encore à jour une plateforme déjà installée.
+
+La suite décrit l'installation à la main, sur un serveur Linux. N'utilisez pas les deux sur la même machine.
+
+## À la main
+
 Il faut Docker avec Compose, Python 3 et 30 Go libres, en plus de la place des preuves. Internet ne sert
 qu'à construire les images.
 

@@ -15,6 +15,11 @@ dev = ["pytest>=9", "ruff>=0.14"]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
+[tool.uv]
+# leechcorepyc lit la mémoire d'une machine en marche ; la plateforme n'ouvre que des fichiers. Il n'existe pas pour
+# les puces ARM, dont celles des Mac.
+override-dependencies = ["leechcorepyc>=2.19.2; platform_machine == 'x86_64'"]
+
 [tool.ruff]
 line-length = 100
 
