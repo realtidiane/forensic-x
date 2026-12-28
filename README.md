@@ -124,28 +124,26 @@ contrôle.
 
 ### Avec Docker et un navigateur
 
-Il faut Docker avec Compose, Python 3.10 ou plus récent et 30 Go libres, en plus de la
-place des preuves. Internet ne sert qu'à récupérer le code, à construire les images et à télécharger les tables de
-symboles de Windows. Limite connue : sur un Mac à puce Apple, l'installation échoue encore.
+Il faut Docker, ouvert, avec 8 Go de mémoire, et 30 Go libres en plus de la place des preuves. Dans un terminal :
 
 ```bash
 git clone https://github.com/realtidiane/forensic-x.git
-cd forensic-x/deploiement
-./gerer.py preparer                       # clés, mots de passe, dossiers : une seule fois
-sudo docker compose up -d --build --wait
-./gerer.py creer-compte awa Awa Ndiaye awa@exemple.sn responsable
+cd forensic-x
+docker compose run --rm installer
 ```
 
-Ouvrez ensuite <https://localhost:8443>. Le navigateur signale un certificat inconnu : la passerelle l'a
-créé elle-même. À la première connexion, chacun choisit son mot de passe et enregistre un code à usage
-unique dans une application de son téléphone.
+La commande demande votre nom, construit la plateforme et donne un mot de passe provisoire. Ouvrez ensuite
+<https://localhost:8443>. Le navigateur signale un certificat inconnu : la passerelle l'a créé elle-même. À la première
+connexion, chacun choisit son mot de passe et enregistre un code à usage unique dans une application de son téléphone.
+
+Internet sert à l'installation, puis seulement à télécharger d'autres tables de symboles de Windows. L'arrêt, la relance et
+les sauvegardes sont dans le [guide d'installation](deploiement/README.md#en-une-commande), avec
+l'[installation à la main](deploiement/README.md#à-la-main) pour un serveur ou pour travailler sur le code.
 
 > [!WARNING]
-> `deploiement/prive/` contient les clés et les mots de passe des services. Gardez-en une copie hors de
-> la machine : sans ce dossier, aucune preuve n'est lisible et aucune sauvegarde n'est utilisable.
-
-Pour analyser une mémoire, il faut aussi les
-[tables de symboles de Windows](deploiement/README.md#analyse-de-la-mémoire) (environ 800 Mo).
+> `forensicx-cles.tar`, écrit dans ce dossier, contient les clés et les mots de passe des services (`deploiement/prive/`
+> dans une installation à la main). Gardez-en une copie hors de la machine : sans elle, aucune preuve n'est lisible et
+> aucune sauvegarde n'est utilisable.
 
 ### Avec l'application Windows ou Ubuntu
 
@@ -166,13 +164,14 @@ signé : Windows le signale à l'ouverture.
 | --- | --- |
 | Ubuntu 26.04 avec Docker Engine | Le système de référence : installation complète, tous les moteurs, sauvegarde, restauration et changement de serveur |
 | Windows avec Docker Desktop et l'Ubuntu de WSL 2 | Reprise des données d'Ubuntu, moteurs et parcours complet depuis l'interface. Le redémarrage du PC n'a pas été essayé |
+| Installation en une commande, sous Linux | Depuis une archive du code : installation, alertes dans le navigateur, arrêt, relance, sauvegarde et reprise après une coupure. Pas encore essayée sous Windows ni sur un Mac |
 | Application Windows 1.1.0, moteur intégré | Sur un PC Windows 11 : installation neuve, analyses, réouverture, sauvegarde et restauration. Pas encore essayés : le fichier d'installation lui-même, un PC sans Docker, Windows 10 |
 | Application Linux 1.1.0 | Dans un Ubuntu 26.04 isolé : installation, relances, sauvegarde, retrait et réinstallation. Pas encore essayée : la restauration |
 
 <details>
 <summary><strong>Précautions sous Windows, avec Docker et un navigateur</strong></summary>
 
-- Lancez les commandes dans le terminal Ubuntu de WSL, et gardez le code et les données dans le disque
+- Pour une installation à la main, lancez les commandes dans le terminal Ubuntu de WSL, et gardez le code et les données dans le disque
   d'Ubuntu (`~/…`), pas sous `/mnt/c`.
 - Limitez la taille du disque de WSL. La plateforme lit la place libre de ce disque virtuel, pas celle de
   `C:` : elle peut donc accepter une preuve que `C:` n'a plus la place de recevoir.
@@ -258,6 +257,7 @@ Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md
 | `moteurs/` | Un dossier par moteur, tous au [même format d'échange](docs/format-analyses.md) |
 | [`deploiement/`](deploiement/README.md) | Installation, sauvegarde et essai complet |
 | [`bureau/`](bureau/README.md) | Applications Windows et Linux : installeurs, démarrage et fenêtre |
+| [`installation/`](deploiement/README.md#en-une-commande) | Installation en une commande, avec Docker seul |
 | `outils/` | Contrôle du dépôt, vérifications sans GitHub, bancs de mesure |
 | [`docs/`](docs/decisions.md) | Décisions, plans de chaque phase et mesures |
 
