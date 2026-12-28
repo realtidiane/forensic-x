@@ -1,0 +1,12 @@
+# Installer FORENSIC-X avec Docker seul, depuis ce dossier : docker compose run --rm installer
+# La plateforme elle-même est décrite dans deploiement/compose.yaml.
+name: forensicx-installateur
+services:
+  installer:
+    image: forensicx-installateur
+    build: { context: ., dockerfile: installation/Dockerfile }
+    entrypoint: ["python3", "/paquet/accueil.py"]
+    network_mode: none
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/ici

@@ -104,19 +104,20 @@ def installer(_: dict) -> None:
 
 
 def compte(demande: dict) -> None:
-    """Crée le premier administrateur. Rejoué après une coupure, lui redonne un mot de passe."""
+    """Crée le premier compte, administrateur par défaut. Rejoué après une coupure, lui redonne un mot de passe."""
     identifiant = demande["identifiant"]
+    roles = demande.get("roles", ["administrateur"])
     liste = lancer(
         "python3", "gerer.py", "lister-comptes", stdout=subprocess.PIPE, stderr=subprocess.PIPE
     ).stdout
     if any(ligne.split(" ")[0] == identifiant for ligne in liste.splitlines()):
         # La coupure a pu tomber entre la création du compte et celle de son rôle.
-        role = "import gerer, sys; gerer.keycloak('add-roles', '--uusername', sys.argv[1], '--rolename', gerer.ADMINISTRATEUR)"
-        lancer("python3", "-c", role, identifiant, stderr=subprocess.PIPE)
+        role = "import gerer, sys; gerer.keycloak('add-roles', '--uusername', sys.argv[1], *(x for r in sys.argv[2:] for x in ('--rolename', r)))"
+        lancer("python3", "-c", role, identifiant, *roles, stderr=subprocess.PIPE)
         commande = ["reinitialiser-compte", identifiant]
     else:
         commande = ["creer-compte", identifiant, demande["prenom"], demande["nom"], demande["courriel"],
-                    "administrateur"]  # fmt: skip
+                    *roles]  # fmt: skip
     fini = lancer("python3", "gerer.py", *commande, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     dire("provisoire:" + fini.stdout.split()[-1])
 
