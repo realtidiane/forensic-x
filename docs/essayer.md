@@ -44,14 +44,15 @@ Téléchargez [ces journaux Windows d'entraînement](https://codeload.github.com
 (9 Mo), publiés par les auteurs d'Hayabusa. Ne décompressez pas l'archive. Ce sont des traces d'attaques, pas des
 programmes, mais un antivirus peut les signaler.
 
-1. « Ouvrir une affaire » : une référence et un intitulé inventés.
-2. **Preuves**, « Déposer une preuve » : choisissez l'archive `.zip` et remplissez la fiche avec des valeurs inventées.
-   L'original est chiffré et son empreinte inscrite.
-3. « Copier et analyser » : gardez les analyses cochées et suivez leur avancement. Cela prend plusieurs minutes.
-4. **Investigation** : lisez les alertes les plus graves et leur explication. Dans « Par date », tracez un cadre sur la
-   frise pour ne garder qu'une période.
-5. Sur un constat qui compte, « Citer dans le rapport », et écrivez une phrase.
-6. **Rapport** : validez, puis téléchargez le rapport. Il s'ouvre dans un navigateur.
+1. « Ouvrir une affaire » : une référence et un intitulé inventés. L'écran **Preuves** s'ouvre.
+2. « Déposer une preuve » : choisissez l'archive `.zip`. La fiche demande qui l'a remise, où, quand, comment et pourquoi :
+   mettez des valeurs inventées. L'original est chiffré et son empreinte inscrite.
+3. « Copier et analyser » : gardez les deux analyses cochées, écrivez un motif, puis « Copier et lancer ». Comptez environ
+   3 minutes pour la première et 7 de plus pour la seconde. Vous pouvez continuer dès que la première est finie.
+4. **Investigation** : lisez les alertes les plus graves et leur explication. Il y en a plus de 5 000, réunies par type :
+   quelques-unes suffisent. Dans « Par date », tracez un cadre sur la frise pour ne garder qu'une période.
+5. Sur un constat qui compte, « Citer dans le rapport », puis « Partir du texte des constats » et « Ajouter au rapport ».
+6. **Rapport** : « Valider le rapport », avec un motif, puis téléchargez-le. Il s'ouvre dans un navigateur.
 7. « Journal » : tout ce que vous venez de faire y est.
 
 ## 4. Donner son avis
