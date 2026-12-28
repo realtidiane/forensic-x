@@ -1,6 +1,6 @@
 // La fenêtre Linux : l'écran de démarrage, puis l'interface de la plateforme, sans rien y changer. Ce qui démarre et
 // installe la plateforme est dans coeur (Coeur.csproj), commun avec Windows.
-const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, powerSaveBlocker, protocol, screen, session, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, powerSaveBlocker, protocol, screen, session } = require("electron");
 const { spawn } = require("node:child_process");
 const { X509Certificate } = require("node:crypto");
 const fs = require("node:fs");
@@ -23,7 +23,6 @@ let action = null; // le coeur en marche, un seul à la fois
 let installe = false;
 let compte = null;
 let cles = null;
-let lien = null;
 
 process.umask(0o077); // un export contient des preuves : lisible par la personne seule
 app.setName(nom);
@@ -80,7 +79,6 @@ function recevoir(m) {
 
 /** Montre un état sur l'écran de démarrage, en l'ouvrant s'il ne l'est pas encore. */
 function dire(m) {
-  if (m.etat === "blocage") lien = m.lien ?? null;
   etat = m;
   if (!fenetre || fenetre.isDestroyed()) return;
   if (fenetre.webContents.getURL() === ACCUEIL) fenetre.webContents.send("etat", m);
@@ -184,13 +182,22 @@ function ouvrir() {
   web.on("will-frame-navigate", filtrer);
   web.on("will-redirect", filtrer);
   web.on("did-fail-load", (_, code, erreur, __, principale) => {
-    if (!principale || !surPlateforme || code === -3) return; // -3 : remplacée par une autre page
+    if (!principale || !surPlateforme || code === -3 || code === -21) return; // -3 : remplacée par une autre page
     // La plateforme s'est arrêtée pendant l'utilisation : l'écran de démarrage reprend la main.
     if (Date.now() - ouverte > 10_000) return demarrer();
     surPlateforme = false;
     dire({ etat: "blocage", titre: "FORENSIC-X ne répond plus",
       conseil: "Il répondait à l'instant. Attendez une minute, puis réessayez.", detail: erreur });
     fenetre.loadURL(ACCUEIL).catch(() => {});
+  });
+  // Quand Docker crée un réseau, Chromium coupe toutes ses connexions, même locales (-21) : la page qui s'ouvrait est à
+  // reprendre. Une page déjà ouverte n'est pas rechargée, elle peut contenir une saisie.
+  let reprise;
+  s.webRequest.onErrorOccurred({ urls: [PLATEFORME + "/*"] }, ({ error, resourceType }) => {
+    if (error !== "net::ERR_NETWORK_CHANGED" || !["mainFrame", "script", "stylesheet"].includes(resourceType)) return;
+    if (resourceType !== "mainFrame" && !web.isLoadingMainFrame()) return;
+    clearTimeout(reprise);
+    reprise = setTimeout(() => fenetre && surPlateforme && web.reload(), 500);
   });
   web.on("render-process-gone", (_, { reason }) => reason !== "clean-exit" && web.reload());
   // La page retient la fermeture quand un dépôt de preuve est en cours.
@@ -220,7 +227,6 @@ const gestes = {
   installer: (suite) => installer(JSON.parse(suite)),
   "choisir-cles": choisirCles,
   cles: copierCles,
-  lien: () => lien && shell.openExternal(lien),
   reessayer: () => demarrer(),
   relancer: () => demarrer(true),
 };

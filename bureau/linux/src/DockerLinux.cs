@@ -10,7 +10,6 @@ namespace ForensicX;
 /// conseil.</summary>
 public sealed class DockerLinux(string programme, string projet) : Docker(programme, projet)
 {
-    private const string Page = "https://docs.docker.com/engine/install/";
     private Task<Resultat>? lancement;
     private bool verifie;
 
@@ -18,7 +17,11 @@ public sealed class DockerLinux(string programme, string projet) : Docker(progra
         (Environment.GetEnvironmentVariable("PATH") + ":/usr/bin:/usr/local/bin").Split(':')
             .Where(Path.IsPathRooted).Select(d => Path.Combine(d, "docker")).FirstOrDefault(File.Exists)
         ?? throw new Blocage("Docker n'est pas installé",
-            "FORENSIC-X fonctionne dans Docker. Installez Docker Engine, puis réessayez.", lien: Page);
+            "FORENSIC-X fonctionne dans Docker. Dans un terminal, lancez la commande ci-dessous, puis réessayez.",
+            "sudo apt install docker.io docker-compose-v2");
+
+    public override (string Titre, string Conseil) Muet => ("Docker ne répond pas",
+        "Son démarrage prend trop de temps. Attendez une minute, puis réessayez.");
 
     /// <summary>Démarre le service. Le bureau demande un mot de passe d'administrateur s'il en faut un.</summary>
     public override void LancerMoteur() =>
@@ -52,8 +55,7 @@ public sealed class DockerLinux(string programme, string projet) : Docker(progra
         var r = await Executer("info --format {{.SecurityOptions}}", 60, arret);
         if (r.Sortie.Contains("name=rootless"))
             throw new Blocage("Ce Docker est en mode « rootless »",
-                "FORENSIC-X ne sait pas encore s'y installer. Installez Docker Engine de la façon habituelle, puis réessayez.",
-                lien: Page);
+                "FORENSIC-X ne sait pas encore s'y installer. Installez Docker Engine de la façon habituelle, puis réessayez.");
         verifie = true;
     }
 }

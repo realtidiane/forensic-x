@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -42,7 +43,7 @@ internal sealed class Fenetre : Form
     private bool surPlateforme;
     private bool enInstallation;
     private bool repasserDevant;
-    private string? lien;
+    private readonly Docker docker = Programme.Moteur();
     private string? clesReprises;
     private Dictionary<string, object>? compte;
     private bool fermer;
@@ -121,19 +122,19 @@ internal sealed class Fenetre : Form
         repasserDevant = true;
         try
         {
-            var programme = Docker.Trouver();
-            var docker = programme == null ? null : new Docker(programme, Programme.Projet);
+            docker.Retenir();
             var demarrage = new Demarrage(docker, Programme.Adresse, Path.Combine(Programme.Donnees, "passerelle.crt"),
                 (etape, detail) => DireEtape("etape", (int)etape, detail));
-            var installation = docker == null ? null : Installation(docker);
-            if (installation is { Interrompue: true })
+            var installation = Installation();
+            if (installation.Interrompue)
             {
-                await demarrage.AttendreMoteur(fermeture.Token);
+                await docker.VerifierWindows(fermeture.Token);
+                if (docker.Present) await demarrage.AttendreMoteur(fermeture.Token);
                 Proposer("", "", reprise: true);
                 return;
             }
             try { racine = await demarrage.Lancer(relancer, fermeture.Token); }
-            catch (Blocage b) when (b.Absente && installation != null)
+            catch (Blocage b) when (b.Absente)
             {
                 await installation.Verifier(fermeture.Token);
                 Proposer(await installation.Reserves(fermeture.Token), "", reprise: false);
@@ -153,7 +154,7 @@ internal sealed class Fenetre : Form
         finally { enDemarrage = false; }
     }
 
-    private Installation Installation(Docker docker) => new(docker, Programme.Projet, Programme.Volume, Programme.Adresse.Port,
+    private Installation Installation() => new(docker, Programme.Projet, Programme.Volume, Programme.Adresse.Port,
         Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plateforme"), Programme.Donnees,
         (etape, detail) => DireEtape("installation", (int)etape, detail));
 
@@ -178,8 +179,8 @@ internal sealed class Fenetre : Form
     /// <summary>Installe la plateforme. <paramref name="demande"/> : les champs de l'écran, ignorés pour une reprise.</summary>
     private async Task Installer(string demande)
     {
-        if (enDemarrage || Docker.Trouver() is not { } programme) return;
-        var installation = Installation(new Docker(programme, Programme.Projet));
+        if (enDemarrage) return;
+        var installation = Installation();
         PremierCompte? premier = null;
         var symboles = false;
         if (!installation.Interrompue)
@@ -221,9 +222,29 @@ internal sealed class Fenetre : Form
         }
     }
 
+    /// <summary>Demande à Windows d'installer WSL. La personne donne elle-même l'accord d'administrateur.</summary>
+    private async Task PreparerWindows()
+    {
+        if (enDemarrage) return;
+        enDemarrage = true;
+        try
+        {
+            using var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
+                "/c \"(wsl --install --no-distribution & wsl --update) || pause\"") { UseShellExecute = true, Verb = "runas" });
+            await Task.Run(p.WaitForExit);
+            Dire(new Blocage("Redémarrez le PC",
+                "Windows finit de se préparer au redémarrage. Rouvrez ensuite FORENSIC-X pour l'installer."));
+        }
+        catch (Win32Exception x)
+        {
+            Dire(new Blocage("Windows n'a pas été préparé", "L'accord d'un administrateur de ce PC est nécessaire.", x.Message, windows: true));
+        }
+        finally { enDemarrage = false; }
+    }
+
     private async Task CopierCles()
     {
-        if (compte is not { } montre || Docker.Trouver() is not { } programme) return;
+        if (compte is not { } montre) return;
         using var choix = new SaveFileDialog
         {
             Title = "Copie des clés de FORENSIC-X", FileName = "forensicx-cles.tar", Filter = "Archive|*.tar",
@@ -232,7 +253,7 @@ internal sealed class Fenetre : Form
         if (choix.ShowDialog(this) == DialogResult.OK)
             try
             {
-                await Installation(new Docker(programme, Programme.Projet)).CopierCles(choix.FileName, fermeture.Token);
+                await Installation().CopierCles(choix.FileName, fermeture.Token);
                 compte = null;
                 await Demarrer(relancer: false);
                 return;
@@ -245,15 +266,12 @@ internal sealed class Fenetre : Form
     private void DireEtape(string etat, int etape, string detail) =>
         Dire(new Dictionary<string, object> { ["etat"] = etat, ["etape"] = etape, ["detail"] = detail });
 
-    private void Dire(Blocage b)
-    {
-        lien = b.Lien;
+    private void Dire(Blocage b) =>
         Dire(new Dictionary<string, object>
         {
             ["etat"] = "blocage", ["titre"] = b.Message, ["conseil"] = b.Conseil, ["detail"] = b.Detail, ["arretee"] = b.Arretee,
-            ["lien"] = b.Lien != null,
+            ["windows"] = b.Windows,
         });
-    }
 
     /// <summary>Montre un état sur l'écran de démarrage, en l'ouvrant s'il ne l'est pas encore.</summary>
     private void Dire(Dictionary<string, object> message)
@@ -309,7 +327,7 @@ internal sealed class Fenetre : Form
         else if (message.StartsWith("installer:", StringComparison.Ordinal)) await Installer(message.Substring(10));
         else if (message == "choisir-cles") ChoisirCles();
         else if (message == "cles") await CopierCles();
-        else if (message == "lien" && lien != null) Process.Start(new ProcessStartInfo(lien) { UseShellExecute = true });
+        else if (message == "windows") await PreparerWindows();
         else if (message is "reessayer" or "relancer") await Demarrer(relancer: message == "relancer");
     }
 
@@ -385,6 +403,12 @@ internal sealed class Fenetre : Form
         SetWindowPos(Handle, (IntPtr)(-1), 0, 0, 0, 0, 0x13); // HWND_TOPMOST, sans bouger ni activer
         SetWindowPos(Handle, (IntPtr)(-2), 0, 0, 0, 0, 0x13); // HWND_NOTOPMOST
         SetForegroundWindow(Handle);
+    }
+
+    protected override void OnFormClosed(FormClosedEventArgs e)
+    {
+        base.OnFormClosed(e);
+        (docker as IDisposable)?.Dispose();
     }
 
     private void Abandonner()

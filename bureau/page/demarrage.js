@@ -6,7 +6,7 @@ const suites = {
   etape: {
     titre: "Ouverture",
     conseil: "Après un redémarrage du PC, comptez une à trois minutes.",
-    etapes: ["Docker", "Services de la plateforme", "Page de connexion"],
+    etapes: ["Moteur", "Services de la plateforme", "Page de connexion"],
   },
   installation: {
     titre: "Installation",
@@ -67,13 +67,14 @@ const ecrans = {
   blocage(m) {
     avis("detail", m.detail);
     $("choix").hidden = false;
-    $("lien").hidden = !m.lien;
+    $("windows").hidden = !m.windows;
+    $("windows").disabled = false;
     const action = $("action");
     action.textContent = m.arretee ? "Démarrer FORENSIC-X" : "Réessayer";
     action.dataset.message = m.arretee ? "relancer" : "reessayer";
-    action.className = m.lien ? "second" : "";
+    action.className = m.windows ? "second" : "";
     action.disabled = false;
-    (m.lien ? $("lien") : action).focus();
+    (m.windows ? $("windows") : action).focus();
     return m;
   },
   installer(m) {
@@ -114,12 +115,11 @@ function montrer(m) {
   $("conseil").textContent = conseil;
 }
 
-for (const id of ["action", "cles"])
+for (const id of ["action", "cles", "windows"])
   $(id).addEventListener("click", (e) => {
     e.target.disabled = true;
     envoyer(e.target.dataset.message ?? id);
   });
-$("lien").addEventListener("click", () => envoyer("lien"));
 $("choisir").addEventListener("click", () => envoyer("choisir-cles"));
 $("installer").addEventListener("submit", (e) => {
   e.preventDefault();

@@ -1,0 +1,63 @@
+#!/bin/sh
+# Le moteur Docker intégré à l'application Windows. Appelé par la fenêtre (MoteurIntegre.cs) et par forensicx.cmd.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# Quelqu'un ou quelque chose se sert encore de la plateforme. Dans le doute, oui.
+occupee() {
+    netstat -tn | grep ESTABLISHED | grep -q "[:.]$port " && return 0
+    [ -n "$(docker ps -q --filter "ancestor=$outil")" ] && return 0
+    base=$(docker ps -q --filter "label=com.docker.compose.project=$projet" \
+        --filter label=com.docker.compose.service=base-noyau)
+    [ -n "$base" ] || return 1
+    reste=$(docker exec "$base" psql -U noyau -d noyau -Atc \
+        "SELECT count(*) FROM noyau.analyse WHERE finie_le IS NULL OR fin_inscrite_le IS NULL")
+    [ "$reste" != 0 ]
+}
+
+case $1 in
+# Vit autant que la fenêtre Windows : son entrée se ferme avec elle.
+fenetre) exec flock -s /run/forensicx-fenetre cat ;;
+
+pret) exec flock -n -s /run/forensicx-fenetre docker version --format "{{.Server.Version}}" ;;
+
+# Allume le moteur, puis l'arrête proprement quand la fenêtre est fermée et que plus rien ne travaille.
+# WSL éteint alors ce Linux et rend la mémoire à Windows.
+veiller)
+    projet=$2 port=$3 outil=$4
+    exec 9>/run/forensicx-veille 8>/run/forensicx-fenetre
+    # Le précédent est peut-être en train de s'arrêter.
+    timeout 90 flock 9 || exit 0
+    # Laissé par une coupure, ce numéro peut être celui d'un autre programme.
+    find /run -name 'docker*.pid' -o -name 'containerd.pid' | xargs rm -f
+    iptables -nL >/dev/null 2>&1 || PATH=/usr/local/sbin/.iptables-legacy:$PATH
+    dockerd >/var/log/dockerd.log 2>&1 8>&- 9>&- </dev/null &
+    moteur=$!
+    calme=0
+    while kill -0 $moteur 2>/dev/null; do
+        sleep "${FORENSICX_VEILLE:-20}"
+        # Le verrou est gardé pendant l'arrêt : une fenêtre qui s'ouvre attend la fin, puis rallume.
+        if ! flock -n 8; then calme=0; continue; fi
+        if occupee 2>/dev/null; then calme=0; else calme=$((calme + 1)); fi
+        [ $calme -lt 3 ] || break
+        flock -u 8
+    done
+    # Arrêté ainsi, Docker relance au prochain démarrage ce qui tournait, et rien d'autre.
+    kill $moteur 2>/dev/null
+    wait $moteur
+    sync
+    ;;
+
+# « E:\dossier » vu d'ici. WSL ne monte pas seul une clé USB. Le moteur doit voir le même dossier que cette commande :
+# Windows sépare les disques montés avec et sans droits d'administrateur.
+chemin)
+    moteur=$(pidof dockerd) || { echo "Ouvrez FORENSIC-X, puis réessayez." >&2; exit 1; }
+    exec nsenter -t "${moteur%% *}" -m sh -c '
+        lettre=$(printf %.1s "$1" | tr A-Z a-z) reste=$(printf %s "${1#?:}" | tr "\\\\" /)
+        case $1 in [A-Za-z]:*) ;; *) echo "Donnez un dossier avec sa lettre, comme E:\\sauvegarde." >&2; exit 1 ;; esac
+        ls "/mnt/$lettre/" >/dev/null 2>&1 || umount "/mnt/$lettre" 2>/dev/null
+        if ! mountpoint -q "/mnt/$lettre"; then
+            mkdir -p "/mnt/$lettre" && mount -t drvfs -o uid=1000,gid=1000 "$lettre:" "/mnt/$lettre" || exit 1
+        fi
+        mkdir -p "/mnt/$lettre$reste" && printf "%s\n" "/mnt/$lettre$reste"' - "$2"
+    ;;
+esac

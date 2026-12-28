@@ -1,0 +1,6 @@
+{
+  "hosts": ["unix:///var/run/docker.sock"],
+  "bip": "10.213.255.1/24",
+  "default-address-pools": [{ "base": "10.213.0.0/17", "size": 24 }],
+  "shutdown-timeout": 60
+}

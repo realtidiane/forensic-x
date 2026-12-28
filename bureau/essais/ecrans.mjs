@@ -10,8 +10,8 @@ const etats = {
 };
 const grille = { etat: "installer", reserves: "", erreur: "", reprise: false, cles: "" };
 Object.assign(etats, {
-  docker: [{ etat: "blocage", arretee: false, lien: true, titre: "Docker Desktop n'est pas installé", conseil: "FORENSIC-X fonctionne dans Docker Desktop. Installez-le, ouvrez-le une fois, puis réessayez.", detail: "" }],
-  installer: [{ ...grille, reserves: "Il reste 12 Go sur ce disque. Prévoyez 30 Go, et la place de vos preuves. Docker dispose de 6,1 Go de mémoire. Il en faut 8 pour analyser." }],
+  windows: [{ etat: "blocage", arretee: false, windows: true, titre: "Windows doit être préparé", conseil: "FORENSIC-X utilise un composant gratuit de Windows, WSL. Windows va demander l'accord d'un administrateur, puis le télécharger chez Microsoft. Redémarrez ensuite le PC et rouvrez FORENSIC-X.", detail: "" }],
+  installer: [{ ...grille, reserves: "Il reste 12 Go sur ce disque. Prévoyez 30 Go, et la place de vos preuves. FORENSIC-X disposera de 6,1 Go de mémoire sur ce PC. Il en faut 8 pour analyser." }],
   refus: [grille, { ...grille, erreur: "L'identifiant a de 3 à 40 caractères : lettres minuscules sans accent, chiffres, point ou tiret." }],
   reprise: [{ ...grille, reprise: true }],
   ancien: [{ ...grille, cles: "forensicx-cles-ancien-pc-du-laboratoire.tar" }],
@@ -22,7 +22,7 @@ Object.assign(etats, {
 const gestes = {
   ancien: [["#choisir"], "choisir-cles"],
   arretee: [["#action"], "relancer"],
-  docker: [["#lien", "#action"], "lien,reessayer"],
+  windows: [["#windows", "#action"], "windows,reessayer"],
   reprise: [["#lancer"], 'installer:{"symboles":false}'],
   compte: [["#cles"], "cles"],
 };

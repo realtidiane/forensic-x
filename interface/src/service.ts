@@ -152,7 +152,7 @@ export interface Activite {
 export interface Operations {
   maintenant: string;
   jours: number;
-  moteurs: { outil: string; vie: "pret" | "occupe" | "muet" }[];
+  moteurs: { outil: string; vie: "pret" | "prepare" | "occupe" | "muet" }[];
   operations: {
     id: string;
     affaire_id: string;
@@ -290,6 +290,9 @@ export const keycloak = new Keycloak({
   realm: "forensicx",
   clientId: "forensicx-interface",
 });
+
+/** Rouvre au tableau de bord : la personne suivante n'a pas forcément accès à la page quittée. */
+export const deconnecter = () => keycloak.logout({ redirectUri: `${window.location.origin}/` });
 
 /** Ce que la page de connexion répond après un changement de mot de passe ou de téléphone. */
 interface Retour {

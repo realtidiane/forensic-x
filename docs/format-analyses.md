@@ -29,6 +29,7 @@ efface les sorties inachevées et rend l'état `annulee`.
 `en_cours`. `partielle` signifie qu'une commande au moins a échoué ; `message` dit laquelle.
 
 Entre deux demandes, le moteur touche `resultats/.vivant`, vide, toutes les deux secondes environ.
+Pendant une longue mise en route, il touche `resultats/.prepare` à la place.
 Pendant une analyse, la date de ce fichier ne change pas.
 
 ## Constat

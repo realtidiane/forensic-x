@@ -9,6 +9,8 @@ rm -rf "$contenu"; mkdir -p "$contenu"
 dotnet build -c Release -o "$contenu" ${essai:+-p:Essai=true} ForensicX.csproj
 paquet/plateforme.sh "$contenu/plateforme" "$essai"
 cp paquet/forensicx.cmd "$contenu/"
+cp -r "${MOTEUR:-/moteur}" "$contenu/moteur" # construit par le Dockerfile
+cp moteur/forensicx-moteur "$contenu/moteur/"
 
 [ -n "$essai" ] || makensis -V2 -WX "-DVERSION=$version" "-DCONTENU=$contenu" \
     "-DSORTIE=$sortie/FORENSIC-X-$version-installation.exe" installeur.nsi

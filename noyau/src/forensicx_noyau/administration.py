@@ -16,20 +16,23 @@ OUTILS = (
 DELAI_VIE = 30
 
 
-def _silence(analyses: Path, outil: str) -> float | None:
-    """Secondes depuis le dernier signe de vie. Le moteur est hostile : lstat ne suit aucun lien."""
+def _recent(analyses: Path, outil: str, signe: str) -> bool:
+    """Le moteur est hostile : lstat ne suit aucun lien."""
     try:
-        return max(0, time.time() - (analyses / outil / "resultats" / ".vivant").lstat().st_mtime)
+        date = (analyses / outil / "resultats" / signe).lstat().st_mtime
     except OSError:
-        return None
+        return False
+    return time.time() - date < DELAI_VIE
 
 
 def vie(analyses: Path, outil: str, occupe: bool) -> str:
     """Un moteur au travail ne donne plus signe de vie : la base dit qu'il est occupé."""
     if occupe:
         return "occupe"
-    silence = _silence(analyses, outil)
-    return "pret" if silence is not None and silence < DELAI_VIE else "muet"
+    if _recent(analyses, outil, ".vivant"):
+        return "pret"
+    # Volatility range ses tables de Windows avant sa première analyse : plusieurs minutes.
+    return "prepare" if _recent(analyses, outil, ".prepare") else "muet"
 
 
 def etat(conn: psycopg.Connection, analyses: Path) -> dict:

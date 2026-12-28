@@ -150,7 +150,7 @@ Pour analyser une mémoire, il faut aussi les
 <details>
 <summary><strong>Précautions sous Windows</strong></summary>
 
-- L'[application de bureau](bureau/README.md) installe FORENSIC-X sur un PC Windows qui a Docker Desktop, puis l'ouvre d'un
+- L'[application de bureau](bureau/README.md) installe FORENSIC-X sur un PC Windows, sans Docker à installer, puis l'ouvre d'un
   double-clic.
 - Lancez les commandes dans le terminal Ubuntu de WSL, et gardez le code et les données dans le disque
   d'Ubuntu (`~/…`), pas sous `/mnt/c`.

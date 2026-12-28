@@ -46,7 +46,7 @@ internal static class Programme
             Dire(new()
             {
                 ["etat"] = "blocage", ["titre"] = b.Message, ["conseil"] = b.Conseil, ["detail"] = b.Detail,
-                ["arretee"] = b.Arretee, ["lien"] = b.Lien,
+                ["arretee"] = b.Arretee,
             });
             return 3;
         }
@@ -56,7 +56,7 @@ internal static class Programme
             {
                 ["etat"] = "blocage", ["titre"] = "FORENSIC-X s'est arrêté en chemin",
                 ["conseil"] = "Réessayez : ce qui est fait n'est pas à refaire. Si cela recommence, transmettez le détail ci-dessous.",
-                ["detail"] = x.Message, ["arretee"] = false, ["lien"] = null,
+                ["detail"] = x.Message, ["arretee"] = false,
             });
             return 3;
         }

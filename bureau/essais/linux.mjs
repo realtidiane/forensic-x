@@ -1,6 +1,6 @@
 // Joue la version d'essai Linux, installée, dans une vraie fenêtre : xvfb-run node linux.mjs SORTIE (README.md, « Essais »).
 // Seules les boîtes de dialogue du bureau sont remplacées.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:https";
 import { createRequire } from "node:module";
@@ -102,6 +102,27 @@ const photo = (page, nom) => page.screenshot({ path: `${sortie}/${nom}.png` });
   await page.click("#action");
   await surPlateforme(page);
   verifier("relancée après accord", conteneurs().length === 2);
+
+  // Docker crée des réseaux pendant que la page s'ouvre : Chromium coupe alors ses connexions, même locales.
+  const reseaux = new Promise((f) => execFile("sh", ["-c", `for i in 1 2 3 4 5 6 7 8; do docker network create forensicx-bureau-essai-$i
+    docker run --rm --network forensicx-bureau-essai-$i --entrypoint true "$0"; docker network rm forensicx-bureau-essai-$i; done`,
+    docker("inspect", "-f", "{{.Image}}", conteneurs()[0])], f));
+  const coupures = await app.evaluate(async ({ BrowserWindow }) => {
+    const web = BrowserWindow.getAllWindows()[0].webContents;
+    const n = { coupees: 0, depart: 0 };
+    web.on("did-fail-load", (_, code) => code === -21 && n.coupees++);
+    web.on("did-navigate", (_, url) => url.startsWith("demarrage:") && n.depart++);
+    for (const fin = Date.now() + 20_000; Date.now() < fin && !n.depart;) {
+      await web.session.closeAllConnections();
+      if (!web.isLoading()) web.reload();
+      await new Promise((f) => setTimeout(f, 30));
+    }
+    return n;
+  });
+  await reseaux;
+  await page.waitForTimeout(2000);
+  verifier(`réseau changé pendant l'ouverture (${coupures.coupees} fois) : la page se recharge`,
+    coupures.coupees > 0 && coupures.depart === 0 && page.url().startsWith("https://localhost:18443"));
   await app.close();
 }
 { // Certificat perdu
