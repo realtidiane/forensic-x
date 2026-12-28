@@ -56,7 +56,7 @@ chemin)
         case $1 in [A-Za-z]:*) ;; *) echo "Donnez un dossier avec sa lettre, comme E:\\sauvegarde." >&2; exit 1 ;; esac
         ls "/mnt/$lettre/" >/dev/null 2>&1 || umount "/mnt/$lettre" 2>/dev/null
         if ! mountpoint -q "/mnt/$lettre"; then
-            mkdir -p "/mnt/$lettre" && mount -t drvfs "$lettre:" "/mnt/$lettre" || exit 1
+            mkdir -p "/mnt/$lettre" && mount -t drvfs -o uid=1000,gid=1000 "$lettre:" "/mnt/$lettre" || exit 1
         fi
         mkdir -p "/mnt/$lettre$reste" && printf "%s\n" "/mnt/$lettre$reste"' - "$2"
     ;;

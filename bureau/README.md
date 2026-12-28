@@ -15,7 +15,7 @@ WSL en donne la moitié à la plateforme.
 2. Si WSL manque, la fenêtre propose « Préparer Windows ». Un administrateur du PC donne son accord une fois, puis le PC
    redémarre. Windows 11 a souvent déjà WSL.
 3. Donnez le nom du premier administrateur. La fenêtre construit la plateforme sur le PC : Internet est nécessaire à ce
-   moment, et seulement là. Comptez 25 minutes avec une bonne connexion, une heure sinon. Une installation coupée
+   moment, et seulement là. Comptez 10 à 25 minutes avec une bonne connexion, une heure sinon. Une installation coupée
    reprend où elle en était.
 4. Notez le mot de passe provisoire, puis enregistrez la copie des clés hors du PC. Sans elle, une panne du PC rend les
    preuves illisibles.
@@ -34,7 +34,7 @@ installée.** Paramètres > Applications retire la fenêtre ; la plateforme et s
 
 - **Fermer la fenêtre n'arrête pas une analyse.** Le moteur intégré attend la fin des analyses, des sauvegardes et des
   pages ouvertes dans un navigateur. Une minute après, il s'arrête et rend la mémoire à Windows. La prochaine ouverture
-  le relance, en une à deux minutes. Avec Docker Desktop, rien ne s'arrête. Si un dépôt de preuve est en
+  le relance, en une minute environ. Avec Docker Desktop, rien ne s'arrête. Si un dépôt de preuve est en
   cours, la fenêtre prévient avant de se fermer, car l'envoi serait interrompu.
 - **Une plateforme arrêtée exprès n'est pas relancée seule.** Une sauvegarde de migration laisse l'ancien serveur
   arrêté : le relancer sans le vouloir donnerait deux registres différents. La fenêtre demande d'abord.
