@@ -5,7 +5,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Administration } from "./administration/Administration";
 import { Application } from "./Application";
-import { appeler, keycloak, type Moi } from "./service";
+import { appeler, deconnecter, keycloak, type Moi } from "./service";
 import { appliquerTheme } from "./theme";
 
 appliquerTheme();
@@ -16,7 +16,7 @@ function Arret({ message }: { message: string }) {
     <main className="arret">
       <h1>Accès impossible</h1>
       <p>{message}</p>
-      <button onClick={() => (keycloak.authenticated ? keycloak.logout() : location.reload())}>
+      <button onClick={() => (keycloak.authenticated ? deconnecter() : location.reload())}>
         {keycloak.authenticated ? "Se déconnecter" : "Réessayer"}
       </button>
     </main>

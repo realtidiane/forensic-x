@@ -24,10 +24,12 @@ def test_moteurs(client, analyses, analyse, suivi, repondre):
     os.utime(vieux, (time.time() - 120,) * 2)
     # Un moteur piégé ne fait pas lire la date d'un autre fichier.
     (analyses / "web" / "resultats" / ".vivant").symlink_to("/absent")
+    (analyses / "hayabusa" / "resultats" / ".prepare").touch()
 
     moteurs, texte = lire(client)
     assert len(moteurs) == 9
     assert moteurs["zeek"]["vie"] == "pret"
+    assert moteurs["hayabusa"]["vie"] == "prepare"
     assert moteurs["plaso"]["vie"] == moteurs["suricata"]["vie"] == "muet"
     assert moteurs["volatility"]["en_attente"] == 1
     assert moteurs["volatility"]["plus_ancienne"]

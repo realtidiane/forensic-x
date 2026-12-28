@@ -18,6 +18,9 @@ var adresse = new Uri("https://localhost:18443");
 var dossier = Directory.CreateTempSubdirectory("bureau-").FullName;
 var fichier = Path.Combine(dossier, "racine.crt");
 var echecs = 0;
+var linux = Environment.GetEnvironmentVariable("FAUX_WSL"); // le moteur intégré, à la place de Docker (README.md)
+MoteurIntegre Integre() => new(Path.GetFullPath("wsl-faux"), "essai", Projet, Volume + "-outil", adresse.Port,
+    Path.Combine(args[0], "..", "moteur", "systeme.tar.gz"), linux!, () => Directory.Exists(linux), () => 8);
 
 void Verifier(string quoi, bool vrai)
 {
@@ -34,12 +37,12 @@ string Compose(string arguments)
     return sortie;
 }
 
-async Task<(Certificat?, Blocage?, List<Etape>)> Essayer(Docker? docker, bool relancer = false, string? racine = null, Uri? ou = null)
+async Task<(Certificat?, Blocage?, List<Etape>)> Essayer(Docker docker, bool relancer = false, string? racine = null, Uri? ou = null, int attente = 4)
 {
     var etapes = new List<Etape>();
     var demarrage = new Demarrage(docker, ou ?? adresse, racine ?? fichier, (e, _) => { if (etapes.LastOrDefault((Etape)(-1)) != e) etapes.Add(e); })
     {
-        LimiteMoteur = TimeSpan.FromSeconds(4),
+        LimiteMoteur = TimeSpan.FromSeconds(attente),
         LimiteServices = TimeSpan.FromSeconds(25),
         Patience = TimeSpan.FromSeconds(3),
         Pause = TimeSpan.FromMilliseconds(300),
@@ -48,15 +51,13 @@ async Task<(Certificat?, Blocage?, List<Etape>)> Essayer(Docker? docker, bool re
     catch (Blocage b) { return (null, b, etapes); }
 }
 
-var vrai = new Docker("docker", Projet);
+var vrai = linux == null ? new Docker("docker", Projet) : Integre();
+if (linux != null) await EssayerMoteur((MoteurIntegre)vrai);
 Nettoyer();
 try
 {
-    var (_, b, e) = await Essayer(null);
-    Verifier("Docker absent : le dit", b?.Message == "Docker Desktop n'est pas installé");
-
     var muet = new FauxDocker(jamais: true);
-    (_, b, _) = await Essayer(muet);
+    var (_, b, e) = await Essayer(muet);
     Verifier("Docker ne démarre pas : lancé une seule fois, puis message", b?.Message == "Docker Desktop ne démarre pas" && muet.Lancements == 1);
 
     (_, b, _) = await Essayer(vrai);
@@ -66,10 +67,10 @@ try
     var tardif = new FauxDocker(jamais: false);
     (var c, _, e) = await Essayer(tardif);
     Verifier("Docker fermé puis prêt : la plateforme s'ouvre", c != null && tardif.Lancements == 1);
-    Verifier("étapes dans l'ordre", e.First() == Etape.Docker && e.Last() == Etape.Connexion);
+    Verifier("étapes dans l'ordre", e.First() == Etape.Moteur && e.Last() == Etape.Connexion);
     Verifier("certificat gardé", File.ReadAllText(fichier) == c!.Pem);
 
-    (c, _, e) = await Essayer(null);
+    (c, _, e) = await Essayer(muet);
     Verifier("déjà en marche : ouverture directe, sans Docker", c != null && e.Count == 0);
 
     var autre = AutoriteEtServeur("localhost", DateTimeOffset.UtcNow.AddDays(1));
@@ -131,6 +132,54 @@ void Nettoyer()
     Compose("down -v");
     Lancer($"rm -f {Volume}-garde {Volume}-outil");
     Lancer($"volume rm {Volume}");
+}
+
+/// Le moteur intégré, depuis un PC qui n'a rien.
+async Task EssayerMoteur(MoteurIntegre moteur)
+{
+    Verifier("pas de Linux : pas installé, sans rien lancer", (await Essayer(moteur)) is (null, { Absente: true }, { Count: 0 }));
+    Environment.SetEnvironmentVariable("FAUX_WSL_ABSENT", "oui");
+    try { await moteur.VerifierWindows(default); Verifier("WSL absent", false); }
+    catch (Blocage b) { Verifier("WSL absent : propose de préparer Windows", b.Windows); }
+    Environment.SetEnvironmentVariable("FAUX_WSL_ABSENT", null);
+    Verifier("mémoire : la moitié du PC", await moteur.Memoire(default) == 4);
+    Verifier("chemin de Windows", moteur.Chemin(@"C:\Users\Awa Diop\x") == "/mnt/c/Users/Awa Diop/x");
+
+    // Par le Docker d'ici : pour la fenêtre, un moteur que le veilleur est en train d'examiner n'est pas encore prêt.
+    async Task<bool> Pret() => await new Docker("docker", Projet).MoteurPret(default);
+    async Task<bool> Eteint(int secondes)
+    {
+        for (var i = 0; i < secondes; i++) { if (!await Pret()) return true; await Task.Delay(1000); }
+        return false;
+    }
+    await moteur.Creer(default);
+    await moteur.Attendre(TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(300), default);
+    Verifier("Linux créé, moteur prêt", await Pret());
+    await moteur.Creer(default);
+    Compose("up -d");
+    Verifier("fenêtre ouverte : reste en marche", !await Eteint(8));
+    moteur.Dispose();
+    Verifier("fenêtre fermée, rien en cours : s'arrête", await Eteint(30));
+    using (var autre = Integre())
+    {
+        var (c, _, _) = await Essayer(autre, attente: 60);
+        Verifier("rouverte : ce qui tournait repart seul", c != null);
+        using var navigateur = new TcpClient("localhost", 18443);
+        autre.Dispose();
+        Verifier("un navigateur est ouvert : reste en marche", !await Eteint(8));
+        navigateur.Close();
+        Verifier("navigateur fermé : s'arrête", await Eteint(40));
+    }
+    using (var autre = Integre())
+    {
+        await autre.Attendre(TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(300), default);
+        Compose("stop");
+        autre.Dispose();
+        Verifier("arrêtée exprès, fenêtre fermée : le moteur s'arrête", await Eteint(30));
+    }
+    await moteur.Attendre(TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(300), default);
+    var (_, arretee, _) = await Essayer(moteur);
+    Verifier("arrêtée exprès : pas relancée avec le moteur", arretee is { Arretee: true });
 }
 
 async Task EssayerInstallation()

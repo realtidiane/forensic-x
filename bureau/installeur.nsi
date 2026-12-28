@@ -1,4 +1,4 @@
-; L'installeur Windows : la fenêtre, et le code de la plateforme qu'elle installera dans Docker.
+; L'installeur Windows : la fenêtre, le petit Linux de son moteur, et le code de la plateforme qu'elle y installera.
 ; Pour la personne connectée, sans droits d'administrateur. Construit par le Dockerfile.
 Unicode true
 !include MUI2.nsh
@@ -55,7 +55,7 @@ Section
   WriteRegDWORD HKCU "${CLE}" "NoRepair" 1
 SectionEnd
 
-; La plateforme, ses affaires et ses preuves restent dans Docker, ainsi que la marque d'une installation interrompue.
+; La plateforme, ses affaires et ses preuves restent dans le moteur intégré ou dans Docker, ainsi que la marque d'une installation interrompue.
 Section "Uninstall"
   Delete "$DESKTOP\FORENSIC-X.lnk"
   Delete "$SMPROGRAMS\FORENSIC-X.lnk"
@@ -65,4 +65,6 @@ Section "Uninstall"
   Delete "$LOCALAPPDATA\FORENSIC-X\fenetre.txt"
   RMDir "$LOCALAPPDATA\FORENSIC-X"
   RMDir /r "$INSTDIR"
+  IfFileExists "$LOCALAPPDATA\FORENSIC-X\linux\*.*" 0 +2
+    MessageBox MB_OK|MB_ICONINFORMATION "Vos affaires et vos preuves restent sur ce PC. Réinstallez FORENSIC-X pour les retrouver.$\n$\nPour les effacer pour toujours, tapez dans une invite de commandes :$\nwsl --unregister FORENSIC-X" /SD IDOK
 SectionEnd

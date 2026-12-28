@@ -164,7 +164,9 @@ export function Accueil(props: {
               <small>
                 {muets.length
                   ? `${compter(muets.length, "moteur muet", "moteurs muets")} sur ${operations.moteurs.length}`
-                  : `Les ${operations.moteurs.length} moteurs répondent`}
+                  : operations.moteurs.some((m) => m.vie === "prepare")
+                    ? "Volatility se prépare, 15 min au plus"
+                    : `Les ${operations.moteurs.length} moteurs répondent`}
               </small>
             )}
             <a href="#analyses">Toutes les analyses</a>

@@ -6,24 +6,23 @@ using System.Threading.Tasks;
 
 namespace ForensicX;
 
-public enum Etape { Docker, Services, Connexion }
+public enum Etape { Moteur, Services, Connexion }
 
 /// <summary>Un démarrage qui ne peut pas continuer seul. <paramref name="arretee"/> : la plateforme a été
 /// arrêtée exprès, la personne doit confirmer avant de la relancer. <paramref name="absente"/> : elle n'a jamais été
-/// installée ici.</summary>
+/// installée ici. <paramref name="windows"/> : il manque à Windows un composant que l'application sait demander.</summary>
 public sealed class Blocage(string titre, string conseil, string detail = "", bool arretee = false, bool absente = false,
-    string? lien = null) : Exception(titre)
+    bool windows = false) : Exception(titre)
 {
     public bool Absente { get; } = absente;
-    /// <summary>La page à ouvrir dans le navigateur pour s'en sortir.</summary>
-    public string? Lien { get; } = lien;
+    public bool Windows { get; } = windows;
     public string Conseil { get; } = conseil;
     public string Detail { get; } = detail;
     public bool Arretee { get; } = arretee;
 }
 
 /// <summary>Amène la plateforme installée sur ce PC jusqu'à ce qu'elle réponde.</summary>
-public sealed class Demarrage(Docker? docker, Uri adresse, string fichierRacine, Action<Etape, string> avancer)
+public sealed class Demarrage(Docker docker, Uri adresse, string fichierRacine, Action<Etape, string> avancer)
 {
     public TimeSpan LimiteMoteur { get; set; } = TimeSpan.FromMinutes(5);
     public TimeSpan LimiteServices { get; set; } = TimeSpan.FromMinutes(6);
@@ -36,31 +35,18 @@ public sealed class Demarrage(Docker? docker, Uri adresse, string fichierRacine,
     {
         // Le cas courant : tout tourne déjà, la fenêtre s'ouvre sans interroger Docker.
         if (LireRacine() is { } connue && await connue.Repond(adresse)) return connue;
-        return await AttendreServices(await AttendreMoteur(arret), relancer, arret);
+        if (!docker.Present) throw Absente();
+        await AttendreMoteur(arret);
+        return await AttendreServices(relancer, arret);
     }
 
-    /// <summary>Lance Docker Desktop s'il est fermé, et attend qu'il réponde.</summary>
-    public async Task<Docker> AttendreMoteur(CancellationToken arret)
+    public async Task AttendreMoteur(CancellationToken arret)
     {
-        if (docker == null)
-            throw new Blocage("Docker Desktop n'est pas installé",
-                "FORENSIC-X fonctionne dans Docker Desktop. Installez-le, ouvrez-le une fois, puis réessayez.",
-                lien: "https://docs.docker.com/desktop/setup/install/windows-install/");
-        avancer(Etape.Docker, "");
-        if (await docker.MoteurPret(arret)) return docker;
-        docker.LancerMoteur();
-        var fin = DateTime.UtcNow + LimiteMoteur;
-        while (!await docker.MoteurPret(arret))
-        {
-            if (DateTime.UtcNow > fin)
-                throw new Blocage("Docker Desktop ne démarre pas",
-                    "Ouvrez Docker Desktop : il affiche peut-être un message à valider. Puis réessayez.");
-            await Task.Delay(Pause, arret);
-        }
-        return docker;
+        avancer(Etape.Moteur, "");
+        await docker.Attendre(LimiteMoteur, Pause, arret);
     }
 
-    private async Task<Certificat> AttendreServices(Docker docker, bool relancer, CancellationToken arret)
+    private async Task<Certificat> AttendreServices(bool relancer, CancellationToken arret)
     {
         avancer(Etape.Services, "");
         var fin = DateTime.UtcNow + LimiteServices;
@@ -72,9 +58,7 @@ public sealed class Demarrage(Docker? docker, Uri adresse, string fichierRacine,
             var conteneurs = await docker.Conteneurs(arret);
             var arretes = conteneurs.Where(c => c.Arrete).Select(c => c.Service).OrderBy(s => s).ToList();
             var enMarche = conteneurs.Count(c => c.Tourne);
-            if (conteneurs.Count == 0)
-                throw new Blocage("FORENSIC-X n'est pas installé sur ce PC",
-                    "Docker fonctionne, mais la plateforme n'y est pas encore.", absente: true);
+            if (conteneurs.Count == 0) throw Absente();
 
             avancer(enMarche == conteneurs.Count ? Etape.Connexion : Etape.Services, $"{enMarche} sur {conteneurs.Count}");
             if (conteneurs.FirstOrDefault(c => c.Service == "passerelle" && c.Tourne) is { } passerelle
@@ -119,6 +103,8 @@ public sealed class Demarrage(Docker? docker, Uri adresse, string fichierRacine,
             await Task.Delay(Pause, arret);
         }
     }
+
+    private static Blocage Absente() => new("FORENSIC-X n'est pas installé sur ce PC", "Installez-le d'abord.", absente: true);
 
     private Certificat? LireRacine()
     {

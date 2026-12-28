@@ -25,12 +25,14 @@ public sealed class Commande(string programme, string arguments)
     /// <summary>Appelée à chaque ligne de sortie.</summary>
     public Action<string>? Ligne { get; set; }
 
-    private static ProcessStartInfo Preparer(string programme, string arguments) => new(programme, arguments)
+    public static ProcessStartInfo Preparer(string programme, string arguments) => new(programme, arguments)
     {
         UseShellExecute = false,
         CreateNoWindow = true,
         // Un compose.yaml du dossier courant serait lu à la place du projet installé.
         WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
+        // Sans cela, les messages propres à wsl.exe sont en UTF-16.
+        Environment = { ["WSL_UTF8"] = "1" },
     };
 
     public async Task<Resultat> Lancer(int secondes, CancellationToken arret)

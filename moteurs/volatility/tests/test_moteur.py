@@ -223,3 +223,14 @@ def test_programme_dans_une_zone_executable():
     assert [c["programme"] for c in constats] == [True, False]
     assert (constats[0]["adresse"], constats[0]["octets"]) == ("0x4afc070000", 0x39000)
     assert constats[1]["contenu"] == "00 00"
+
+
+def test_signale_sa_preparation(tmp_path):
+    with moteur.signaler_preparation(tmp_path):
+        for _ in range(100):
+            if (tmp_path / ".prepare").exists():
+                break
+            time.sleep(0.01)
+        else:
+            raise AssertionError("aucun signe de préparation")
+    assert not (tmp_path / ".prepare").exists()

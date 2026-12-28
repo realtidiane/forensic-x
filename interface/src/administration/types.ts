@@ -58,7 +58,7 @@ export interface CompteDetail extends Compte {
 }
 export interface Moteur {
   outil: string;
-  vie: "pret" | "occupe" | "muet";
+  vie: "pret" | "prepare" | "occupe" | "muet";
   en_attente: number;
   en_cours: number;
   terminees: number;
@@ -109,6 +109,7 @@ export interface Suite {
 }
 export const vies: Record<Moteur["vie"], [string, Ton]> = {
   pret: ["Prêt", "succes"],
+  prepare: ["Se prépare, 15 min au plus", "vif"],
   occupe: ["Au travail", "vif"],
   muet: ["Ne répond pas", "incident"],
 };

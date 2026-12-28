@@ -1,7 +1,7 @@
 import { LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Annonces, Icone } from "./composants";
-import { keycloak, type Moi } from "./service";
+import { deconnecter, type Moi } from "./service";
 import { useTheme } from "./theme";
 
 /** Une étape du fil : la dernière est l'écran affiché, les autres mènent plus haut. */
@@ -123,7 +123,7 @@ function Compte({ moi }: { moi: Moi }) {
         className="nu"
         aria-label="Se déconnecter"
         title="Se déconnecter"
-        onClick={() => keycloak.logout()}
+        onClick={deconnecter}
       >
         <Icone de={LogOut} />
       </button>

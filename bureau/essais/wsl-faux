@@ -1,0 +1,17 @@
+#!/bin/bash
+# Tient lieu de wsl.exe sous Linux : le même Linux, dans un conteneur qui partage le réseau de la machine.
+# Il n'imite pas l'arrêt automatique de WSL. Voir README.md, « Essais ».
+set -e
+export DOCKER_HOST=unix:///var/run/docker.sock
+case $1 in
+--version) [ -z "$FAUX_WSL_ABSENT" ] ;;
+--manage) ;;
+--import)
+    ici=$(dirname "$(realpath "$0")")
+    mkdir -p "$FAUX_WSL"
+    docker run -d --name forensicx-faux-wsl --privileged --network host --cgroupns host \
+        -v "$FAUX_WSL:/run" -v /tmp:/tmp -v "$ici:$ici" ${SSL_CERT_FILE:+-v "$SSL_CERT_FILE:/etc/ssl/certs/ca-certificates.crt:ro"} \
+        -e HTTPS_PROXY -e NO_PROXY -e FORENSICX_VEILLE --entrypoint sleep forensicx-linux infinity >/dev/null
+    ;;
+-d) shift 7; exec docker exec -i forensicx-faux-wsl "$@" ;;
+esac
