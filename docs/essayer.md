@@ -1,7 +1,7 @@
 # Essayer FORENSIC-X et donner son avis
 
 Pour quelqu'un qui découvre l'application : l'installer avec Docker, l'ouvrir dans son navigateur, mener une petite enquête
-d'entraînement, puis dire ce qu'il en pense. Comptez jusqu'à une heure d'installation, sans rester devant, puis 30 minutes.
+d'entraînement, puis dire ce qu'il en pense. Comptez 10 minutes à une heure d'installation, sans rester devant, puis 30 minutes.
 
 > [!IMPORTANT]
 > **Données d'entraînement seulement.** La plateforme n'a pas encore servi sur une affaire réelle, et ce qu'on y dépose
@@ -9,34 +9,34 @@ d'entraînement, puis dire ce qu'il en pense. Comptez jusqu'à une heure d'insta
 
 ## 1. Préparer l'ordinateur
 
-- **Docker**, installé et ouvert : [Docker Desktop](https://docs.docker.com/get-started/get-docker/), ou Docker Engine avec
-  Compose sous Linux.
-- **Python 3.10** ou plus récent.
-- 30 Go libres, de préférence 16 Go de mémoire, et Internet pendant l'installation.
+- **Docker**, installé et ouvert : [Docker Desktop](https://docs.docker.com/get-started/get-docker/) sous Windows et Mac, ou
+  Docker Engine avec Compose sous Linux. Rien d'autre n'est à installer.
+- 30 Go libres, 8 Go de mémoire pour Docker (Docker Desktop : Settings > Resources) et Internet pendant l'installation.
 - Un téléphone avec une application de codes, comme Google Authenticator ou Microsoft Authenticator.
 
-Sous Windows, tapez les commandes dans le terminal Ubuntu de WSL et gardez le dossier dans `~`, pas sous `/mnt/c`.
-Limite connue : sur un Mac à puce Apple, l'installation échoue encore.
+Cette installation a été essayée en entier sous Linux. Elle ne l'a pas encore été sous Windows, ni sur un Mac : si elle s'y
+arrête, le message affiché est déjà un avis utile.
 
 ## 2. Installer et se connecter
 
-Dans un terminal, dans le dossier où se trouve l'archive reçue :
+1. Décompressez l'archive reçue.
+2. Ouvrez un terminal dans le dossier `forensic-x` : PowerShell sous Windows, Terminal sur Mac ou Linux. C'est le bon
+   dossier s'il contient `compose.yaml`.
+3. Lancez :
 
-```bash
-tar -xzf FORENSIC-X-essai.tar.gz
-cd forensic-x/deploiement
-./gerer.py preparer                          # une seule fois
-docker compose up -d --build --wait          # le plus long ; sous Linux, ajoutez sudo devant si Docker le demande
-./gerer.py creer-compte awa Awa Ndiaye awa@exemple.sn responsable gardien analyste
-```
+   ```bash
+   docker compose run --rm installer
+   ```
 
-Dans la dernière ligne, mettez votre identifiant, votre prénom, votre nom et votre courriel. Elle affiche un mot de passe
-provisoire : notez-le. Dans une équipe, les trois rôles vont à des personnes différentes ; seul, un compte suffit.
+4. Répondez aux questions : identifiant, prénom, nom, courriel. Pour l'analyse de la mémoire, gardez « non » : cet essai n'en
+   a pas besoin. L'installation continue seule. Coupée, elle reprend avec la même ligne.
+5. À la fin, notez le mot de passe provisoire : il n'est montré qu'une fois.
+6. Ouvrez <https://localhost:8443> dans votre navigateur. Il dit que la connexion n'est pas privée : c'est normal, la plateforme
+   a créé son certificat sur votre ordinateur. Continuez.
+7. Entrez l'identifiant et le mot de passe provisoire, choisissez le vôtre, puis scannez le code avec le téléphone.
 
-Ouvrez ensuite <https://localhost:8443> dans votre navigateur.
-
-1. Il signale un certificat inconnu : c'est normal, la plateforme l'a créé elle-même sur votre ordinateur. Continuez.
-2. Entrez l'identifiant et le mot de passe provisoire, choisissez le vôtre, puis scannez le code avec le téléphone.
+Votre compte réunit les rôles de responsable, de gardien et d'analyste. Dans une équipe, ils vont à des personnes
+différentes.
 
 ## 3. Mener une petite enquête
 
@@ -44,14 +44,15 @@ Téléchargez [ces journaux Windows d'entraînement](https://codeload.github.com
 (9 Mo), publiés par les auteurs d'Hayabusa. Ne décompressez pas l'archive. Ce sont des traces d'attaques, pas des
 programmes, mais un antivirus peut les signaler.
 
-1. « Ouvrir une affaire » : une référence et un intitulé inventés.
-2. **Preuves**, « Déposer une preuve » : choisissez l'archive `.zip` et remplissez la fiche avec des valeurs inventées.
-   L'original est chiffré et son empreinte inscrite.
-3. « Copier et analyser » : gardez les analyses cochées et suivez leur avancement. Cela prend plusieurs minutes.
-4. **Investigation** : lisez les alertes les plus graves et leur explication. Dans « Par date », tracez un cadre sur la
-   frise pour ne garder qu'une période.
-5. Sur un constat qui compte, « Citer dans le rapport », et écrivez une phrase.
-6. **Rapport** : validez, puis téléchargez le rapport. Il s'ouvre dans un navigateur.
+1. « Ouvrir une affaire » : une référence et un intitulé inventés. L'écran **Preuves** s'ouvre.
+2. « Déposer une preuve » : choisissez l'archive `.zip`. La fiche demande qui l'a remise, où, quand, comment et pourquoi :
+   mettez des valeurs inventées. L'original est chiffré et son empreinte inscrite.
+3. « Copier et analyser » : gardez les deux analyses cochées, écrivez un motif, puis « Copier et lancer ». Comptez environ
+   3 minutes pour la première et 7 de plus pour la seconde. Vous pouvez continuer dès que la première est finie.
+4. **Investigation** : lisez les alertes les plus graves et leur explication. Il y en a plus de 5 000, réunies par type :
+   quelques-unes suffisent. Dans « Par date », tracez un cadre sur la frise pour ne garder qu'une période.
+5. Sur un constat qui compte, « Citer dans le rapport », puis « Partir du texte des constats » et « Ajouter au rapport ».
+6. **Rapport** : « Valider le rapport », avec un motif, puis téléchargez-le. Il s'ouvre dans un navigateur.
 7. « Journal » : tout ce que vous venez de faire y est.
 
 ## 4. Donner son avis
@@ -67,13 +68,21 @@ Le plus utile est ce qui vous a arrêté ou surpris, même un détail. Une captu
 
 ## Arrêter, reprendre, effacer
 
-Dans le dossier `forensic-x/deploiement` :
+Dans le même dossier :
 
 | Pour | Commande |
 | --- | --- |
-| Arrêter, sans rien perdre | `docker compose stop` |
-| Reprendre | `docker compose up -d --wait` |
-| Effacer l'essai, **preuves et comptes compris** | `docker compose down -v --rmi all`, puis supprimez le dossier `forensic-x` |
+| Arrêter, sans rien perdre | `docker compose run --rm installer arreter` |
+| Reprendre | `docker compose run --rm installer relancer` |
+
+Pour effacer l'essai, **preuves et comptes compris**, lancez ces lignes l'une après l'autre, puis supprimez le dossier :
+
+```bash
+docker compose -p forensicx down -v --rmi all
+docker rm forensicx-installation-garde
+docker volume rm forensicx-installation
+docker rmi forensicx-installateur forensicx-installation-outil
+```
 
 ## Autre choix : l'application Windows ou Ubuntu
 
