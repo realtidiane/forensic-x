@@ -1,0 +1,6 @@
+# Ubuntu réserve aux programmes déclarés le bac à sable dont la fenêtre se sert pour isoler ses pages.
+abi <abi/4.0>,
+include <tunables/global>
+profile @NOM@ "/opt/@TITRE@/@NOM@" flags=(unconfined) {
+  userns,
+}

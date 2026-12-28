@@ -1,0 +1,39 @@
+#!/bin/sh
+# Sans argument : la fenêtre. Sinon, les commandes de gerer.py et sauvegarde.py, pour une plateforme installée par elle.
+set -eu
+VOLUME=forensicx-installation
+outil() {
+    base=$(docker volume inspect -f '{{.Mountpoint}}' "$VOLUME")
+    [ -t 0 ] && set -- -t "$@"
+    exec docker run --rm -i -v /var/run/docker.sock:/var/run/docker.sock -v "$VOLUME:$base" -e "FORENSICX_BASE=$base" "$@"
+}
+for a; do
+    case $1:$a in sauvegarde:-h | sauvegarde:--help | symboles:-h | symboles:--help) set -- aide; break ;; esac
+done
+case "${1:-}" in
+# LANGUAGE : les bulles et les boîtes de dialogue sont en français, comme l'interface.
+"" | --*) LANGUAGE=fr exec "/opt/@TITRE@/@NOM@" "$@" ;;
+gerer | symboles) outil "$VOLUME-outil" "$@" ;;
+sauvegarde)
+    if [ $# -ge 3 ]; then
+        action=$2
+        [ -d "$3" ] || mkdir -p "$3"
+        dossier=$(cd "$3" && pwd)
+        shift 3
+        # La plateforme travaille sous le compte 1000, le premier créé sur un PC.
+        if [ "$(id -u)" != 1000 ] && [ "$(stat -c %u "$dossier")" != 1000 ]; then
+            echo "Ce dossier doit appartenir au compte n° 1000 : sudo chown 1000 \"$dossier\"" >&2
+            exit 1
+        fi
+        outil -v "$dossier:/support" "$VOLUME-outil" sauvegarde "$action" /support "$@"
+    fi
+    ;;
+esac
+cat >&2 <<AIDE
+@NOM@                                          ouvre la fenêtre
+@NOM@ gerer COMMANDE...
+@NOM@ symboles
+@NOM@ sauvegarde creer DOSSIER [--complet]
+@NOM@ sauvegarde restaurer DOSSIER
+AIDE
+exit 2

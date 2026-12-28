@@ -43,6 +43,24 @@ public sealed class Installation(Docker docker, string projet, string volume, in
     /// <summary>Une installation a commencé ici sans finir.</summary>
     public bool Interrompue => File.Exists(enCours);
 
+    /// <summary>Ouvre la plateforme. Si ses conteneurs ont été supprimés, ses données et ses clés sont encore là : elle est
+    /// arrêtée, pas absente, et la relancer suffit.</summary>
+    public async Task<Certificat> Ouvrir(Demarrage demarrage, bool relancer, CancellationToken arret)
+    {
+        try { return await demarrage.Lancer(relancer, arret); }
+        catch (Blocage b) when (b.Absente && docker.Present)
+        {
+            if (await Volumes($"name=^{volume}$", arret) == "" || await Volumes($"label=com.docker.compose.project={projet}", arret) == "") throw;
+            if (!relancer)
+                throw new Blocage("FORENSIC-X est arrêté",
+                    "Ses conteneurs ont été supprimés de Docker. Vos preuves, vos comptes et vos clés sont toujours là. Si vous "
+                    + "l'avez déplacé sur un autre serveur, ne le relancez pas ici.", arretee: true);
+        }
+        Exiger(await (await Preparer("compose up -d --no-build --quiet-pull", arret, "-w {0}/forensic-x/deploiement --entrypoint docker"))
+            .Lancer(600, arret), "FORENSIC-X n'a pas pu démarrer", "Réessayez. Si cela recommence, transmettez le détail ci-dessous.");
+        return await demarrage.Lancer(false, arret);
+    }
+
     /// <summary>Refuse un PC où l'installation échouerait ou se mêlerait à une plateforme existante.</summary>
     public async Task Verifier(CancellationToken arret)
     {
@@ -180,12 +198,12 @@ public sealed class Installation(Docker docker, string projet, string volume, in
     private async Task<string> Volumes(string filtre, CancellationToken arret) =>
         Exiger(await docker.Commande($"volume ls -q --filter {filtre}").Lancer(60, arret)).Sortie.Trim();
 
-    private async Task<Commande> Preparer(string action, CancellationToken arret)
+    private async Task<Commande> Preparer(string action, CancellationToken arret, string options = "")
     {
         // Le volume est monté au chemin qu'il a pour Docker, seul chemin que les services peuvent monter à leur tour.
         var chemin = Exiger(await docker.Commande($"volume inspect -f {{{{.Mountpoint}}}} {volume}").Lancer(60, arret)).Sortie.Trim();
         return docker.Commande($"run --rm -i --name {outil} -v /var/run/docker.sock:/var/run/docker.sock "
-            + $"-v {volume}:{chemin} -e FORENSICX_BASE={chemin} {outil} {action}");
+            + $"-v {volume}:{chemin} -e FORENSICX_BASE={chemin} {string.Format(options, chemin)} {outil} {action}");
     }
 
     private async Task<string> Outil(string action, string entree, EtapeInstallation etape, int secondes, CancellationToken arret)

@@ -133,7 +133,7 @@ internal sealed class Fenetre : Form
                 Proposer("", "", reprise: true);
                 return;
             }
-            try { racine = await demarrage.Lancer(relancer, fermeture.Token); }
+            try { racine = await installation.Ouvrir(demarrage, relancer, fermeture.Token); }
             catch (Blocage b) when (b.Absente)
             {
                 await installation.Verifier(fermeture.Token);
