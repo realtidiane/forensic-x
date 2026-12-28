@@ -13,6 +13,7 @@
   <a href="#ce-quelle-fait">Fonctions</a> ·
   <a href="#visite-guidée">Visite guidée</a> ·
   <a href="#installation">Installation</a> ·
+  <a href="docs/essayer.md">L'essayer</a> ·
   <a href="#premiers-pas">Premiers pas</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#limites-connues">Limites</a> ·
@@ -34,6 +35,10 @@ composants écrits pour elle :
 > **Usage interne, code propriétaire.** La plateforme a été essayée sur des données de test et des cas
 > publics, pas sur une affaire réelle. Le registre et le coffre n'ont pas encore eu de relecture
 > extérieure : il en faut une avant tout usage en justice.
+
+> [!TIP]
+> **Vous découvrez FORENSIC-X ?** Suivez [Essayer et donner son avis](docs/essayer.md) : installation, petite enquête
+> d'entraînement avec des journaux publics, puis six questions.
 
 > [!CAUTION]
 > Ce dépôt ne contient jamais de preuve, de clé, de mot de passe ni d'export d'affaire.
@@ -117,8 +122,25 @@ contrôle.
 
 ## Installation
 
-Il faut Docker avec Compose, Python 3 et environ 6 Go libres pour les images, en plus de la place des
-preuves. Internet ne sert qu'à récupérer le code, à construire les images et à télécharger les tables de
+### Par l'application
+
+Le plus simple : une icône, une fenêtre, et l'installation se fait seule. Prévoyez 30 Go libres, de préférence 16 Go de
+mémoire, et Internet pendant l'installation. Le [mode d'emploi](bureau/README.md) donne le détail.
+
+| PC | Fichier | À installer avant |
+| --- | --- | --- |
+| Windows 10 ou 11 | `FORENSIC-X-…-installation.exe` | Rien à partir de la version 1.1.0. La 1.0.1 a besoin de Docker Desktop |
+| Ubuntu 24.04 ou plus récent, Intel ou AMD | `FORENSIC-X-…-linux-amd64.deb`, à partir de la version 1.1.0 | Rien : `apt` ajoute Docker |
+
+Il n'y a pas d'application pour Mac. L'installation à la main y échoue encore sur une puce Apple.
+
+Les fichiers publiés sont dans les [versions](https://github.com/realtidiane/forensic-x/releases) du dépôt. Aucun n'est
+signé : Windows le signale à l'ouverture.
+
+### À la main
+
+Pour un serveur, ou pour travailler sur le code. Il faut Docker avec Compose, Python 3 et 30 Go libres, en plus de la
+place des preuves. Internet ne sert qu'à récupérer le code, à construire les images et à télécharger les tables de
 symboles de Windows.
 
 ```bash
@@ -146,12 +168,12 @@ Pour analyser une mémoire, il faut aussi les
 | --- | --- |
 | Ubuntu 26.04 avec Docker Engine | Le système de référence : installation complète, tous les moteurs, sauvegarde, restauration et changement de serveur |
 | Windows avec Docker Desktop et l'Ubuntu de WSL 2 | Reprise des données d'Ubuntu, moteurs et parcours complet depuis l'interface. Le redémarrage du PC n'a pas été essayé |
+| Application Windows 1.1.0, moteur intégré | Sur un PC Windows 11 : installation neuve, analyses, réouverture, sauvegarde et restauration. Pas encore essayés : le fichier d'installation lui-même, un PC sans Docker, Windows 10 |
+| Application Linux 1.1.0 | Dans un Ubuntu 26.04 isolé : installation, relances, sauvegarde, retrait et réinstallation. Pas encore essayée : la restauration |
 
 <details>
-<summary><strong>Précautions sous Windows</strong></summary>
+<summary><strong>Précautions pour une installation à la main sous Windows</strong></summary>
 
-- L'[application de bureau](bureau/README.md) installe FORENSIC-X sur un PC Windows, sans Docker à installer, puis l'ouvre d'un
-  double-clic.
 - Lancez les commandes dans le terminal Ubuntu de WSL, et gardez le code et les données dans le disque
   d'Ubuntu (`~/…`), pas sous `/mnt/c`.
 - Limitez la taille du disque de WSL. La plateforme lit la place libre de ce disque virtuel, pas celle de
@@ -162,6 +184,9 @@ Pour analyser une mémoire, il faut aussi les
 </details>
 
 ## Premiers pas
+
+Le premier compte est celui de l'administrateur, qui ne voit aucune affaire. Il crée les autres comptes ; une personne seule
+peut réunir sur un second compte les rôles de responsable, de gardien et d'analyste.
 
 1. Le responsable **ouvre une affaire** et y donne accès à son équipe.
 2. Le gardien **dépose la preuve**. Elle est chiffrée, relue, et son empreinte SHA-256 est inscrite.
@@ -234,7 +259,7 @@ Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md
 | `interface/` | Interface web, en React et TypeScript |
 | `moteurs/` | Un dossier par moteur, tous au [même format d'échange](docs/format-analyses.md) |
 | [`deploiement/`](deploiement/README.md) | Installation, sauvegarde et essai complet |
-| [`bureau/`](bureau/README.md) | Application Windows : installeur, démarrage et fenêtre |
+| [`bureau/`](bureau/README.md) | Applications Windows et Linux : installeurs, démarrage et fenêtre |
 | `outils/` | Contrôle du dépôt, vérifications sans GitHub, bancs de mesure |
 | [`docs/`](docs/decisions.md) | Décisions, plans de chaque phase et mesures |
 

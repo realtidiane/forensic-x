@@ -3,7 +3,7 @@
 Pour des données de test. Avant une affaire réelle, voyez
 [Passer des essais aux vraies affaires](#passer-des-essais-aux-vraies-affaires).
 
-Il faut Docker avec Compose, Python 3 et environ 6 Go libres pour les images. Internet ne sert
+Il faut Docker avec Compose, Python 3 et 30 Go libres, en plus de la place des preuves. Internet ne sert
 qu'à construire les images.
 
 ```bash
@@ -144,8 +144,8 @@ sudo docker compose up -d --build --wait
 ## Sauvegarde
 
 ```bash
-./sauvegarde.py creer /media/odus/SAUVEGARDE          # ajoute un état, n'efface rien
-./sauvegarde.py creer --complet /media/odus/SAUVEGARDE  # relit aussi les originaux déjà copiés
+./sauvegarde.py creer /media/cle/SAUVEGARDE          # ajoute un état, n'efface rien
+./sauvegarde.py creer --complet /media/cle/SAUVEGARDE  # relit aussi les originaux déjà copiés
 ```
 
 Le support doit être chiffré : les originaux le sont déjà, mais pas les noms des affaires et des
@@ -157,7 +157,7 @@ Pour restaurer sur une machine neuve, remettez votre copie de `prive/` dans `dep
 
 ```bash
 ./gerer.py preparer
-./sauvegarde.py restaurer /media/odus/SAUVEGARDE
+./sauvegarde.py restaurer /media/cle/SAUVEGARDE
 ```
 
 La restauration refuse des clés qui ne sont pas celles de la sauvegarde, et un registre qui contient déjà quelque chose. Elle finit par
@@ -169,14 +169,14 @@ signale : c'est voulu, des entrées manquent.
 Pour passer de la machine virtuelle à un serveur Linux physique. Prévoyez un support chiffré au moins
 aussi grand que le coffre et les résultats, et une plage sans utilisateurs.
 
-1. Sur l'ancien serveur : `./sauvegarde.py creer --migration /media/odus/MIGRATION`. La commande
+1. Sur l'ancien serveur : `./sauvegarde.py creer --migration /media/cle/MIGRATION`. La commande
    relit tous les originaux, refuse de continuer si une analyse tourne ou si le contrôle trouve une
    anomalie, arrête la plateforme, copie tout et relève l'empreinte de chaque table et de chaque
    résultat. L'ancien serveur reste arrêté : rien ne peut s'y ajouter après la copie.
 2. Copiez à part le dossier `prive/`, par un autre support : avec les deux, on lit les preuves.
 3. Sur le nouveau : installez Docker, le même code (`git log -1` doit être identique) et remettez
    `prive/` comme pour une restauration. Puis `./gerer.py preparer --donnees DOSSIER`.
-4. `./sauvegarde.py restaurer /media/odus/MIGRATION`. La commande compare chaque table et chaque
+4. `./sauvegarde.py restaurer /media/cle/MIGRATION`. La commande compare chaque table et chaque
    résultat à l'ancien serveur, puis relit tous les originaux. Elle doit afficher « Rien n'a été
    perdu ». Au moindre écart, elle s'arrête et le nomme.
 5. Connectez-vous, ouvrez une affaire, lancez une analyse. N'effacez l'ancien serveur qu'ensuite.
