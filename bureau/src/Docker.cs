@@ -18,7 +18,7 @@ public sealed class Conteneur(string id, string service, string etat)
     public bool Arrete => Etat is "exited" or "created" or "dead";
 }
 
-/// <summary>Le Docker du PC. Ouvrir la plateforme ne crée, ne construit ni ne supprime rien :
+/// <summary>Le Docker du PC : Docker Desktop ici, ou <see cref="MoteurIntegre"/>. Ouvrir la plateforme ne crée, ne construit ni ne supprime rien :
 /// seule <see cref="Installation"/> le fait, à la demande de la personne.</summary>
 public class Docker(string programme, string projet)
 {
@@ -38,7 +38,41 @@ public class Docker(string programme, string projet)
         using var _ = Process.Start(new ProcessStartInfo(Path.Combine(racine, "Docker Desktop.exe")) { UseShellExecute = true });
     }
 
-    public async Task<bool> MoteurPret(CancellationToken arret) =>
+    /// <summary>Ce que l'on dit quand le moteur ne répond pas.</summary>
+    public virtual (string Titre, string Conseil) Muet => ("Docker Desktop ne démarre pas",
+        "Ouvrez Docker Desktop : il affiche peut-être un message à valider. Puis réessayez.");
+    public virtual Task<string> Journal(CancellationToken arret) => Task.FromResult("");
+
+    /// <summary>Faux tant que le moteur reste à créer.</summary>
+    public virtual bool Present => true;
+    public virtual Task VerifierWindows(CancellationToken arret) => Task.CompletedTask;
+    public virtual Task Creer(CancellationToken arret) => Task.CompletedTask;
+    /// <summary>Garde le moteur en marche tant que la fenêtre est ouverte.</summary>
+    public virtual void Retenir() { }
+    /// <summary>Un chemin de Windows, tel que la commande docker le comprend.</summary>
+    public virtual string Chemin(string windows) => windows;
+
+    /// <summary>La mémoire offerte à la plateforme, en Go, ou 0 si elle est inconnue.</summary>
+    public virtual async Task<double> Memoire(CancellationToken arret) =>
+        long.TryParse((await Executer("info --format {{.MemTotal}}", 60, arret)).Sortie.Trim(), out var octets) ? octets / 1e9 : 0;
+
+    protected virtual Task AvantDeLancer(CancellationToken arret) => Task.CompletedTask;
+
+    /// <summary>Lance le moteur s'il est éteint, et attend qu'il réponde.</summary>
+    public async Task Attendre(TimeSpan limite, TimeSpan pause, CancellationToken arret)
+    {
+        if (await MoteurPret(arret)) return;
+        await AvantDeLancer(arret);
+        LancerMoteur();
+        var fin = DateTime.UtcNow + limite;
+        while (!await MoteurPret(arret))
+        {
+            if (DateTime.UtcNow > fin) throw new Blocage(Muet.Titre, Muet.Conseil, await Journal(arret));
+            await Task.Delay(pause, arret);
+        }
+    }
+
+    public virtual async Task<bool> MoteurPret(CancellationToken arret) =>
         (await Executer("version --format {{.Server.Version}}", 15, arret)).Code == 0;
 
     public async Task<List<Conteneur>> Conteneurs(CancellationToken arret)
@@ -66,5 +100,5 @@ public class Docker(string programme, string projet)
     protected virtual Task<Resultat> Executer(string arguments, int secondes, CancellationToken arret) =>
         Commande(arguments).Lancer(secondes, arret);
 
-    public Commande Commande(string arguments) => new(programme, arguments);
+    public virtual Commande Commande(string arguments) => new(programme, arguments);
 }

@@ -30,7 +30,7 @@ public sealed class PremierCompte(string identifiant, string prenom, string nom,
         c is '"' or '\\' ? "\\" + c : c is < ' ' or > '~' ? $"\\u{(int)c:x4}" : c.ToString())) + "\"";
 }
 
-/// <summary>Installe la plateforme complète dans le Docker de ce PC, dans un volume à elle. Reprend après une coupure.
+/// <summary>Installe la plateforme complète dans le Docker donné, dans un volume à elle. Reprend après une coupure.
 /// Ne remplace jamais une clé ni une donnée.</summary>
 public sealed class Installation(Docker docker, string projet, string volume, int port, string paquet, string donnees,
     Action<EtapeInstallation, string> avancer)
@@ -47,8 +47,9 @@ public sealed class Installation(Docker docker, string projet, string volume, in
     public async Task Verifier(CancellationToken arret)
     {
         if (Interrompue) return;
+        await docker.VerifierWindows(arret);
         // Une plateforme installée depuis le dépôt a ses clés ailleurs : de nouvelles clés rendraient ses bases illisibles.
-        var bases = await Volumes($"label=com.docker.compose.project={projet}", arret);
+        var bases = !docker.Present ? "" : await Volumes($"label=com.docker.compose.project={projet}", arret);
         if (bases != "" && await Volumes($"name=^{volume}$", arret) == "")
             throw new Blocage("Des données de FORENSIC-X existent déjà",
                 "Elles viennent d'une installation faite autrement. Relancez-la depuis son dossier d'origine : installer "
@@ -71,10 +72,9 @@ public sealed class Installation(Docker docker, string projet, string volume, in
     {
         // Docker donne la taille maximale de son disque, pas la place réelle : seul Windows la connaît.
         var libre = new DriveInfo(Path.GetPathRoot(donnees)!).AvailableFreeSpace >> 30;
-        var info = await docker.Commande("info --format {{.MemTotal}}").Lancer(60, arret);
-        var memoire = long.TryParse(info.Sortie.Trim(), out var octets) ? octets / 1e9 : 0;
+        var memoire = await docker.Memoire(arret);
         return (libre < 30 ? $"Il reste {libre} Go sur ce disque. Prévoyez 30 Go, et la place de vos preuves. " : "")
-            + (memoire is > 0 and < 7.5 ? $"Docker dispose de {memoire:0.#} Go de mémoire. Il en faut 8 pour analyser." : "");
+            + (memoire is > 0 and < 7.5 ? $"FORENSIC-X disposera de {memoire:0.#} Go de mémoire sur ce PC. Il en faut 8 pour analyser." : "");
     }
 
     /// <summary>Vrai si le fichier ressemble à une copie des clés. L'outil la relit ensuite en entier.</summary>
@@ -109,9 +109,11 @@ public sealed class Installation(Docker docker, string projet, string volume, in
             throw new Blocage("Les anciennes clés n'ont pas été reprises", "Réessayez, et choisissez de nouveau leur copie.");
         }
         avancer(EtapeInstallation.Preparation, "");
+        await docker.Creer(arret);
+        await docker.Attendre(TimeSpan.FromMinutes(5), TimeSpan.FromSeconds(1), arret);
         // Un outil laissé par une coupure travaillerait en même temps que celui-ci.
         await docker.Commande($"rm -f {outil}").Lancer(60, arret);
-        Exiger(await docker.Commande($"build -q -t {outil} \"{paquet}\"").Lancer(1800, arret));
+        Exiger(await docker.Commande($"build -q -t {outil} \"{docker.Chemin(paquet)}\"").Lancer(1800, arret));
         Exiger(await docker.Commande($"volume create {volume}").Lancer(60, arret));
         await Garder(arret);
         if (cles != null) await ReprendreCles(cles, arret);

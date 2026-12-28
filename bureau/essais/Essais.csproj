@@ -10,6 +10,6 @@
     <EnableDefaultItems>false</EnableDefaultItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../src/Commande.cs;../src/Docker.cs;../src/Installation.cs;../src/Certificat.cs;../src/Demarrage.cs" />
+    <Compile Include="*.cs;../src/MoteurIntegre.cs;../src/Commande.cs;../src/Docker.cs;../src/Installation.cs;../src/Certificat.cs;../src/Demarrage.cs" />
   </ItemGroup>
 </Project>

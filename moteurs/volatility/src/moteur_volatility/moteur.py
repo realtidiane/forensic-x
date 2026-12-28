@@ -1,18 +1,21 @@
 """Moteur mémoire : lance Volatility 3 et rend ses résultats au format commun."""
 
+import contextlib
 import json
 import logging
 import re
 import struct
 import sys
 import tempfile
+import threading
+from collections.abc import Iterator
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from .conversion import convertir
-from .echange import Bilan, empreinte, lancer, servir
+from .echange import Bilan, Dossiers, empreinte, lancer, servir
 
 COMMANDES = (
     "windows.info", "windows.pslist", "windows.psscan", "windows.cmdline", "windows.netscan",
@@ -133,9 +136,31 @@ class Volatility:
         return {"adresse": adresse, "sha256": empreinte(chemin)}
 
 
+@contextlib.contextmanager
+def signaler_preparation(resultats: Path) -> Iterator[None]:
+    """Sans ce signe, un moteur qui range ses tables paraîtrait en panne."""
+    signe, fini = resultats / ".prepare", threading.Event()
+
+    def donner_signe() -> None:
+        while True:
+            signe.touch()
+            if fini.wait(5):
+                return
+
+    fil = threading.Thread(target=donner_signe, daemon=True)
+    fil.start()
+    try:
+        yield
+    finally:
+        fini.set()
+        fil.join()
+        signe.unlink(missing_ok=True)
+
+
 def principal() -> None:
     moteur = Volatility()
     moteur.essai.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    moteur.preparer()
+    with signaler_preparation(Dossiers().resultats):
+        moteur.preparer()
     servir(moteur.analyser)

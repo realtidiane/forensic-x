@@ -1,40 +1,47 @@
 # Application de bureau
 
-FORENSIC-X comme une application Windows : un installeur, une icône, une fenêtre. La fenêtre lance Docker Desktop s'il
-est fermé, attend que la plateforme réponde, puis l'affiche. Sur un PC neuf, elle installe d'abord la plateforme. Le
-moteur, l'interface, les comptes et les preuves sont les mêmes qu'avec l'[installation à la main](../deploiement/README.md),
-et <https://localhost:8443> marche toujours dans un navigateur.
+FORENSIC-X comme une application Windows complète : un installeur, une icône, une fenêtre. Rien d'autre à installer. Le
+moteur qui fait tourner la plateforme est livré avec, dans un petit Linux que Windows garde à part (WSL 2). L'interface,
+les comptes et les preuves sont les mêmes qu'avec l'[installation à la main](../deploiement/README.md), et
+<https://localhost:8443> marche aussi dans un navigateur, tant que la fenêtre est ouverte.
 
 ## Installer sur un PC
 
-Il faut Windows 10 ou 11, [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/), 30 Go libres
-en plus des preuves, et de préférence 16 Go de mémoire. Docker Desktop est payant pour les grandes entreprises et les
-administrations : voyez ses conditions.
+Il faut Windows 10 (version 2004) ou 11 en 64 bits, 30 Go libres en plus des preuves, et de préférence 16 Go de mémoire :
+WSL en donne la moitié à la plateforme.
 
 1. Téléchargez `FORENSIC-X-…-installation.exe` depuis les versions publiées du dépôt, et ouvrez-le. Il ne demande pas
    de droits d'administrateur.
-2. À la première ouverture, donnez le nom du premier administrateur. La fenêtre construit la plateforme dans Docker :
-   Internet est nécessaire à ce moment, et seulement là. Comptez 25 minutes avec une bonne connexion, une heure sinon.
-   Une installation coupée reprend où elle en était.
-3. Notez le mot de passe provisoire, puis enregistrez la copie des clés hors du PC. Sans elle, une panne du PC rend les
+2. Si WSL manque, la fenêtre propose « Préparer Windows ». Un administrateur du PC donne son accord une fois, puis le PC
+   redémarre. Windows 11 a souvent déjà WSL.
+3. Donnez le nom du premier administrateur. La fenêtre construit la plateforme sur le PC : Internet est nécessaire à ce
+   moment, et seulement là. Comptez 10 à 25 minutes avec une bonne connexion, une heure sinon. Une installation coupée
+   reprend où elle en était.
+4. Notez le mot de passe provisoire, puis enregistrez la copie des clés hors du PC. Sans elle, une panne du PC rend les
    preuves illisibles.
+
+**Un PC qui a déjà Docker Desktop** continue de l'utiliser, et la fenêtre ouvre la plateforme qui s'y trouve. Pour
+installer quand même le moteur intégré, lancez `FORENSIC-X.exe --integre`. Il faut d'abord arrêter l'autre plateforme :
+les deux prennent la même adresse. Vos affaires n'y passent pas seules, voyez [Remplacer un PC](#remplacer-un-pc).
 
 Chaque PC a sa propre plateforme : ses comptes, ses preuves, son registre, ses clés. L'installeur ne contient aucune clé.
 Si la plateforme est déjà installée depuis le dépôt, la fenêtre l'ouvre et ne l'installe pas.
 
 Une version plus récente de l'installeur remplace la fenêtre. **Elle ne met pas encore à jour une plateforme déjà
-installée.** Paramètres > Applications retire la fenêtre ; la plateforme et ses preuves restent dans Docker.
+installée.** Paramètres > Applications retire la fenêtre ; la plateforme et ses preuves restent sur le PC.
 
 ## Ce qu'il faut savoir
 
-- **Fermer la fenêtre n'arrête rien.** Les analyses en cours continuent dans Docker. Si un dépôt de preuve est en
+- **Fermer la fenêtre n'arrête pas une analyse.** Le moteur intégré attend la fin des analyses, des sauvegardes et des
+  pages ouvertes dans un navigateur. Une minute après, il s'arrête et rend la mémoire à Windows. La prochaine ouverture
+  le relance, en une minute environ. Avec Docker Desktop, rien ne s'arrête. Si un dépôt de preuve est en
   cours, la fenêtre prévient avant de se fermer, car l'envoi serait interrompu.
 - **Une plateforme arrêtée exprès n'est pas relancée seule.** Une sauvegarde de migration laisse l'ancien serveur
   arrêté : le relancer sans le vouloir donnerait deux registres différents. La fenêtre demande d'abord.
 - **C'est un nouvel appareil pour la connexion.** La première fois, le code du téléphone est demandé ; cochez
   « Faire confiance à cet appareil » pour ne plus le taper. La session n'est pas partagée avec
   le navigateur, et fermer la fenêtre la termine : le mot de passe est redemandé.
-- **Pas d'avertissement de certificat.** La fenêtre lit dans Docker le certificat public de la passerelle et n'accepte
+- **Pas d'avertissement de certificat.** La fenêtre lit dans le moteur le certificat public de la passerelle et n'accepte
   que lui. Un autre programme qui prendrait la même adresse est refusé. Rien n'est ajouté aux certificats de Windows.
 - **Rien ne part chez Microsoft depuis la fenêtre** par SmartScreen ni par les rapports de panne : les deux sont
   coupés, car ils pourraient contenir l'empreinte d'un fichier exporté ou un nom d'affaire. L'antivirus de Windows garde
@@ -44,11 +51,16 @@ installée.** Paramètres > Applications retire la fenêtre ; la plateforme et s
 
 L'appareil de confiance et la place de la fenêtre sont dans `%LOCALAPPDATA%\FORENSIC-X`.
 
-La plateforme installée par la fenêtre est dans le volume Docker `forensicx-installation`, et ses bases dans les volumes
+La plateforme est dans le Linux `FORENSIC-X`, un seul fichier : `%LOCALAPPDATA%\FORENSIC-X\linux\ext4.vhdx`. Il grossit
+avec les preuves et ne rétrécit pas seul. **`wsl --unregister FORENSIC-X` efface tout, preuves comprises.** Ce Linux et ceux
+des autres programmes partagent le réseau de WSL : un second moteur Docker installé à la main dans un autre Linux du même
+PC peut gêner celui-ci. Docker Desktop, lui, a son propre réseau.
+
+Avec Docker Desktop, la plateforme est dans le volume Docker `forensicx-installation`, et ses bases dans les volumes
 `forensicx_*`. **« Reset to factory defaults » ou « Clean / Purge data » dans Docker Desktop effacent tout, preuves
 comprises.** Les scellés y sont aussi : pour une affaire réelle, gardez-en une copie ailleurs avec une sauvegarde.
 
-Dans une invite de commandes, avec la fenêtre installée :
+Dans une invite de commandes, avec la fenêtre ouverte :
 
 ```bat
 cd %LOCALAPPDATA%\Programs\FORENSIC-X
@@ -93,10 +105,21 @@ quand même une version à publier depuis un clone neuf.
 
 ```bash
 cd bureau
-paquet/assembler.sh /tmp/essai essais/plateforme       # version d'essai : fausse plateforme, port 18443
+paquet/assembler.sh /tmp/essai essais/plateforme       # version d'essai : fausse plateforme, port 18443 ; MOTEUR=dossier de systeme.tar.gz
 cd essais
 dotnet run -- /tmp/essai/contenu/plateforme            # démarrage, installation, coupures, certificats
 node ecrans.mjs /tmp/essai/contenu /tmp                # les écrans, sans Windows
+```
+
+Le moteur intégré s'essaie aussi sans Windows, en root. `wsl-faux` tient lieu de WSL :
+
+```bash
+docker build -f bureau/Dockerfile --target linux -t forensicx-linux .   # à la racine du dépôt
+# Deux moteurs sur le même réseau se gênent : celui de la machine tourne ici sans le sien.
+dockerd --bridge=none --iptables=false --ip6tables=false &
+cd bureau/essais
+export FAUX_WSL=/tmp/faux-wsl FORENSICX_VEILLE=1 DOCKER_HOST=unix:///tmp/faux-wsl/docker.sock   # dossier à créer par l'essai
+dotnet run -- /tmp/essai/contenu/plateforme
 ```
 
 La version d'essai (`/tmp/essai/contenu/FORENSIC-X.exe`) s'installe sous Windows à côté de la vraie plateforme sans y
