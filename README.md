@@ -36,6 +36,8 @@ composants écrits pour elle :
 > publics, pas sur une affaire réelle. Le registre et le coffre n'ont pas encore eu de relecture
 > extérieure : il en faut une avant tout usage en justice.
 
+<!-- Vidéo guide : ajouter son lien ici quand elle est en ligne. -->
+
 > [!TIP]
 > **Vous découvrez FORENSIC-X ?** Suivez [Essayer et donner son avis](docs/essayer.md) : installation, petite enquête
 > d'entraînement avec des journaux publics, puis six questions.
@@ -124,13 +126,16 @@ contrôle.
 
 ### Avec Docker et un navigateur
 
-Il faut Docker, ouvert, avec 8 Go de mémoire, et 30 Go libres en plus de la place des preuves. Dans un terminal :
+Il faut Docker, ouvert, avec 8 Go de mémoire, et 30 Go libres en plus de la place des preuves.
 
-```bash
-git clone https://github.com/realtidiane/forensic-x.git
-cd forensic-x
-docker compose run --rm installer
-```
+1. En haut de cette page, bouton vert « Code », puis « Download ZIP ». Décompressez le fichier. Avec Git, un `git clone` fait
+   la même chose.
+2. Ouvrez un terminal dans le dossier obtenu, celui qui contient `compose.yaml`.
+3. Lancez :
+
+   ```bash
+   docker compose run --rm installer
+   ```
 
 La commande demande votre nom, construit la plateforme et donne un mot de passe provisoire. Ouvrez ensuite
 <https://localhost:8443>. Le navigateur signale un certificat inconnu : la passerelle l'a créé elle-même. À la première
@@ -164,7 +169,8 @@ signé : Windows le signale à l'ouverture.
 | --- | --- |
 | Ubuntu 26.04 avec Docker Engine | Le système de référence : installation complète, tous les moteurs, sauvegarde, restauration et changement de serveur |
 | Windows avec Docker Desktop et l'Ubuntu de WSL 2 | Reprise des données d'Ubuntu, moteurs et parcours complet depuis l'interface. Le redémarrage du PC n'a pas été essayé |
-| Installation en une commande, sous Linux | Depuis une archive du code : installation, alertes dans le navigateur, arrêt, relance, sauvegarde et reprise après une coupure. Pas encore essayée sous Windows ni sur un Mac |
+| Installation en une commande, sous Linux | Depuis une archive du code : installation, alertes dans le navigateur, arrêt, relance, sauvegarde et reprise après une coupure. Pas encore essayée sous Windows |
+| Mac à puce Apple | En émulation seulement : construction de toutes les images, analyses des journaux, du réseau et de la mémoire. Pas encore essayée sur un vrai Mac |
 | Application Windows 1.1.0, moteur intégré | Sur un PC Windows 11 : installation neuve, analyses, réouverture, sauvegarde et restauration. Pas encore essayés : le fichier d'installation lui-même, un PC sans Docker, Windows 10 |
 | Application Linux 1.1.0 | Sur un Ubuntu 26.04 neuf, en machine virtuelle : installation, enquête complète, relance de Docker, retrait et réinstallation, restauration d'une sauvegarde. Pas encore essayés : le redémarrage de la machine, Ubuntu 24.04 avec la vraie plateforme, Docker Desktop pour Linux |
 

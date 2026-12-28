@@ -3,6 +3,8 @@
 Pour quelqu'un qui découvre l'application : l'installer avec Docker, l'ouvrir dans son navigateur, mener une petite enquête
 d'entraînement, puis dire ce qu'il en pense. Comptez 10 minutes à une heure d'installation, sans rester devant, puis 30 minutes.
 
+<!-- Vidéo guide : mettre son lien ici quand elle est en ligne, et dans le README. -->
+
 > [!IMPORTANT]
 > **Données d'entraînement seulement.** La plateforme n'a pas encore servi sur une affaire réelle, et ce qu'on y dépose
 > ne s'efface pas un par un : son journal est fait pour tout garder.
@@ -14,14 +16,17 @@ d'entraînement, puis dire ce qu'il en pense. Comptez 10 minutes à une heure d'
 - 30 Go libres, 8 Go de mémoire pour Docker (Docker Desktop : Settings > Resources) et Internet pendant l'installation.
 - Un téléphone avec une application de codes, comme Google Authenticator ou Microsoft Authenticator.
 
-Cette installation a été essayée en entier sous Linux. Elle ne l'a pas encore été sous Windows, ni sur un Mac : si elle s'y
-arrête, le message affiché est déjà un avis utile.
+Cette installation a été essayée en entier sous Linux. Pour les Mac à puce Apple, elle a été corrigée et ses programmes
+essayés en émulation, pas encore sur un vrai Mac. Sous Windows, elle ne l'a pas encore été. Si elle s'arrête, le message
+affiché est déjà un avis utile.
 
 ## 2. Installer et se connecter
 
-1. Décompressez l'archive reçue.
-2. Ouvrez un terminal dans le dossier `forensic-x` : PowerShell sous Windows, Terminal sur Mac ou Linux. C'est le bon
-   dossier s'il contient `compose.yaml`.
+1. Sur la [page du dépôt](https://github.com/realtidiane/forensic-x), cliquez sur le bouton vert « Code », puis « Download
+   ZIP ». Décompressez le fichier. Le dépôt est privé : si la page est introuvable, connectez-vous à GitHub avec le compte
+   qui a reçu l'accès.
+2. Ouvrez un terminal dans le dossier `forensic-x-main` : PowerShell sous Windows, Terminal sur Mac ou Linux. C'est le bon
+   dossier s'il contient `compose.yaml` ; Windows en crée parfois deux l'un dans l'autre.
 3. Lancez :
 
    ```bash
