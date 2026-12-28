@@ -7,6 +7,7 @@ WORKDIR /paquet
 # Le code doit rester lisible par les comptes des services, même extrait sous un compte qui ferme tout.
 RUN mv forensic-x/bureau/paquet/outil.py forensic-x/installation/accueil.py . \
     && sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' forensic-x/bureau/ForensicX.csproj > version \
-    && rm -r forensic-x/bureau forensic-x/installation && chmod -R u=rwX,go=rX .
+    && rm -r forensic-x/bureau forensic-x/installation && chmod -R u=rwX,go=rX . \
+    && find forensic-x -name '*.sh' -exec chmod a+x {} +  # certains outils perdent ce droit en décompressant
 ENV PYTHONDONTWRITEBYTECODE=1 HOME=/tmp
 ENTRYPOINT ["python3", "/paquet/outil.py"]
