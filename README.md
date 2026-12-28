@@ -122,26 +122,11 @@ contrôle.
 
 ## Installation
 
-### Par l'application
+### Avec Docker et un navigateur
 
-Le plus simple : une icône, une fenêtre, et l'installation se fait seule. Prévoyez 30 Go libres, de préférence 16 Go de
-mémoire, et Internet pendant l'installation. Le [mode d'emploi](bureau/README.md) donne le détail.
-
-| PC | Fichier | À installer avant |
-| --- | --- | --- |
-| Windows 10 ou 11 | `FORENSIC-X-…-installation.exe` | Rien à partir de la version 1.1.0. La 1.0.1 a besoin de Docker Desktop |
-| Ubuntu 24.04 ou plus récent, Intel ou AMD | `FORENSIC-X-…-linux-amd64.deb`, à partir de la version 1.1.0 | Rien : `apt` ajoute Docker |
-
-Il n'y a pas d'application pour Mac. L'installation à la main y échoue encore sur une puce Apple.
-
-Les fichiers publiés sont dans les [versions](https://github.com/realtidiane/forensic-x/releases) du dépôt. Aucun n'est
-signé : Windows le signale à l'ouverture.
-
-### À la main
-
-Pour un serveur, ou pour travailler sur le code. Il faut Docker avec Compose, Python 3 et 30 Go libres, en plus de la
+Il faut Docker avec Compose, Python 3.10 ou plus récent et 30 Go libres, en plus de la
 place des preuves. Internet ne sert qu'à récupérer le code, à construire les images et à télécharger les tables de
-symboles de Windows.
+symboles de Windows. Limite connue : sur un Mac à puce Apple, l'installation échoue encore.
 
 ```bash
 git clone https://github.com/realtidiane/forensic-x.git
@@ -162,6 +147,19 @@ unique dans une application de son téléphone.
 Pour analyser une mémoire, il faut aussi les
 [tables de symboles de Windows](deploiement/README.md#analyse-de-la-mémoire) (environ 800 Mo).
 
+### Avec l'application Windows ou Ubuntu
+
+Une icône, une fenêtre, et l'installation se fait seule. Prévoyez 30 Go libres, de préférence 16 Go de
+mémoire, et Internet pendant l'installation. Le [mode d'emploi](bureau/README.md) donne le détail.
+
+| PC | Fichier | À installer avant |
+| --- | --- | --- |
+| Windows 10 ou 11 | `FORENSIC-X-…-installation.exe` | Rien à partir de la version 1.1.0. La 1.0.1 a besoin de Docker Desktop |
+| Ubuntu 24.04 ou plus récent, Intel ou AMD | `FORENSIC-X-…-linux-amd64.deb`, à partir de la version 1.1.0 | Rien : `apt` ajoute Docker |
+
+Les fichiers publiés sont dans les [versions](https://github.com/realtidiane/forensic-x/releases) du dépôt. Aucun n'est
+signé : Windows le signale à l'ouverture.
+
 ### Où elle a été essayée
 
 | Système | Ce qui a été vérifié |
@@ -172,7 +170,7 @@ Pour analyser une mémoire, il faut aussi les
 | Application Linux 1.1.0 | Dans un Ubuntu 26.04 isolé : installation, relances, sauvegarde, retrait et réinstallation. Pas encore essayée : la restauration |
 
 <details>
-<summary><strong>Précautions pour une installation à la main sous Windows</strong></summary>
+<summary><strong>Précautions sous Windows, avec Docker et un navigateur</strong></summary>
 
 - Lancez les commandes dans le terminal Ubuntu de WSL, et gardez le code et les données dans le disque
   d'Ubuntu (`~/…`), pas sous `/mnt/c`.
@@ -185,8 +183,8 @@ Pour analyser une mémoire, il faut aussi les
 
 ## Premiers pas
 
-Le premier compte est celui de l'administrateur, qui ne voit aucune affaire. Il crée les autres comptes ; une personne seule
-peut réunir sur un second compte les rôles de responsable, de gardien et d'analyste.
+Une personne seule peut réunir sur un compte les rôles de responsable, de gardien et d'analyste. Le compte administrateur,
+lui, ne voit aucune affaire : c'est le premier compte que crée l'application Windows ou Ubuntu.
 
 1. Le responsable **ouvre une affaire** et y donne accès à son équipe.
 2. Le gardien **dépose la preuve**. Elle est chiffrée, relue, et son empreinte SHA-256 est inscrite.
