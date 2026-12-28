@@ -207,6 +207,9 @@ def arreter() -> None:
 
 
 def transmettre(*args: str) -> None:
+    support = Path("/support")
+    if args[:2] == ("sauvegarde", "creer") and support.is_dir() and not any(support.iterdir()):
+        os.chown(support, 1000, 1000)  # sous Linux, l'outil n'écrit que dans ses propres dossiers
     # Les dossiers donnés par -v à ce conteneur passent à l'outil, qui est lancé à côté et non dedans.
     os.execvp("docker", outil(*args, options=("-t", "--volumes-from", socket.gethostname())
                               if args[0] == "sauvegarde" and sys.stdin.isatty()
