@@ -56,10 +56,13 @@ public class Docker(string programme, string projet)
     public virtual async Task<double> Memoire(CancellationToken arret) =>
         long.TryParse((await Executer("info --format {{.MemTotal}}", 60, arret)).Sortie.Trim(), out var octets) ? octets / 1e9 : 0;
 
+    protected virtual Task AvantDeLancer(CancellationToken arret) => Task.CompletedTask;
+
     /// <summary>Lance le moteur s'il est éteint, et attend qu'il réponde.</summary>
     public async Task Attendre(TimeSpan limite, TimeSpan pause, CancellationToken arret)
     {
         if (await MoteurPret(arret)) return;
+        await AvantDeLancer(arret);
         LancerMoteur();
         var fin = DateTime.UtcNow + limite;
         while (!await MoteurPret(arret))

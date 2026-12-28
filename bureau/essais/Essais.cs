@@ -180,6 +180,9 @@ async Task EssayerMoteur(MoteurIntegre moteur)
     await moteur.Attendre(TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(300), default);
     var (_, arretee, _) = await Essayer(moteur);
     Verifier("arrêtée exprès : pas relancée avec le moteur", arretee is { Arretee: true });
+    var garde = await new Commande(Path.GetFullPath("wsl-faux"), "-d essai -u root --cd / --exec sha256sum /usr/local/bin/forensicx-moteur").Lancer(20, default);
+    Verifier("le script du moteur est celui de l'application", garde.Sortie.StartsWith(
+        Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(args[0], "..", "moteur", "forensicx-moteur"))))));
 }
 
 async Task EssayerInstallation()

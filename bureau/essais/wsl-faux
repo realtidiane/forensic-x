@@ -5,7 +5,7 @@ set -e
 export DOCKER_HOST=unix:///var/run/docker.sock
 case $1 in
 --version) [ -z "$FAUX_WSL_ABSENT" ] ;;
---manage) ;;
+--install) exit 1 ;; # comme un WSL ancien
 --import)
     ici=$(dirname "$(realpath "$0")")
     mkdir -p "$FAUX_WSL"
@@ -13,5 +13,6 @@ case $1 in
         -v "$FAUX_WSL:/run" -v /tmp:/tmp -v "$ici:$ici" ${SSL_CERT_FILE:+-v "$SSL_CERT_FILE:/etc/ssl/certs/ca-certificates.crt:ro"} \
         -e HTTPS_PROXY -e NO_PROXY -e FORENSICX_VEILLE --entrypoint sleep forensicx-linux infinity >/dev/null
     ;;
--d) shift 7; exec docker exec -i forensicx-faux-wsl "$@" ;;
+# Le vrai WSL cherche les programmes dans ce PATH, sans /usr/local/sbin.
+-d) shift 7; exec docker exec -i -e PATH=/usr/local/bin:/bin:/usr/bin forensicx-faux-wsl "$@" ;;
 esac

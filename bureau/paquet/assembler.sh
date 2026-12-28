@@ -10,6 +10,7 @@ dotnet build -c Release -o "$contenu" ${essai:+-p:Essai=true} ForensicX.csproj
 cp paquet/Dockerfile paquet/outil.py "$contenu/plateforme/"
 cp paquet/forensicx.cmd "$contenu/"
 cp -r "${MOTEUR:-/moteur}" "$contenu/moteur" # construit par le Dockerfile
+cp moteur/forensicx-moteur "$contenu/moteur/"
 echo "$version" > "$contenu/plateforme/version"
 
 if [ -n "$essai" ]; then

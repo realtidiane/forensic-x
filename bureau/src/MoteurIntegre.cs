@@ -38,6 +38,16 @@ public class MoteurIntegre(string wsl, string nom, string projet, string outil, 
         fenetre = Ouvrir("forensicx-moteur fenetre", entree: true);
     }
 
+    /// <summary>Ce Linux n'est jamais recréé : sans cela, une correction du veilleur n'atteindrait pas un PC déjà installé.</summary>
+    protected override async Task AvantDeLancer(CancellationToken arret)
+    {
+        using var script = File.OpenRead(Path.Combine(Path.GetDirectoryName(systeme)!, "forensicx-moteur"));
+        var depot = Dans("sh -c \"cd /usr/local/bin && cat > .neuf && chmod 755 .neuf && mv .neuf forensicx-moteur\"");
+        depot.Entree = script;
+        var fait = await depot.Lancer(120, arret);
+        if (fait.Code != 0) throw new Blocage(Muet.Titre, Muet.Conseil, fait.Erreur);
+    }
+
     /// <summary>Le veilleur survit à la fenêtre : une analyse longue finit sans elle.</summary>
     public override void LancerMoteur()
     {
@@ -76,15 +86,18 @@ public class MoteurIntegre(string wsl, string nom, string projet, string outil, 
     {
         if (Present) return;
         await VerifierWindows(arret);
-        var cree = await new Commande(wsl, $"--import {nom} \"{dossier}\" \"{systeme}\" --version 2").Lancer(1800, arret);
+        // Sans taille donnée, son disque annonce 1 To. Ramené à la place réelle, la plateforme refuse un dépôt trop gros au lieu
+        // de remplir Windows. À la création seulement : WSL refuse ensuite tant qu'un autre Linux du PC tourne.
+        var libres = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dossier))!).AvailableFreeSpace >> 30;
+        var cree = await new Commande(wsl, $"--install --from-file \"{systeme}\" --name {nom} --location \"{dossier}\" "
+            + $"--vhd-size {Math.Max(30, libres - 15)}GB --no-launch --version 2").Lancer(1800, arret);
+        // Un WSL plus ancien ne connaît pas ces options : le disque annonce alors 1 To.
+        if (cree.Code != 0)
+            cree = await new Commande(wsl, $"--import {nom} \"{dossier}\" \"{systeme}\" --version 2").Lancer(1800, arret);
         if (cree.Code != 0)
             throw new Blocage("Le moteur de FORENSIC-X n'a pas pu être créé",
                 "Si Windows vient d'être préparé, redémarrez le PC. Sinon, la virtualisation est peut-être désactivée dans les "
                 + "réglages de démarrage du PC (BIOS ou UEFI).", (cree.Sortie + "\n" + cree.Erreur).Trim());
-        // Son disque annonce 1 To. Ramené à la place réelle, la plateforme refuse un dépôt trop gros au lieu de remplir
-        // Windows. Un WSL plus ancien ne connaît pas ce réglage et s'en passe.
-        var libres = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(dossier))!).AvailableFreeSpace >> 30;
-        await new Commande(wsl, $"--manage {nom} --resize {Math.Max(30, libres - 15)}GB").Lancer(600, arret);
     }
 
     public void Dispose()

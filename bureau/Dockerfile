@@ -1,8 +1,8 @@
 # Le petit Linux livré avec l'application : le moteur Docker officiel, et rien de FORENSIC-X.
 FROM docker:29-dind AS linux
-COPY bureau/moteur/wsl.conf /etc/wsl.conf
+COPY bureau/moteur/wsl.conf bureau/moteur/wsl-distribution.conf /etc/
 COPY bureau/moteur/daemon.json /etc/docker/daemon.json
-COPY --chmod=755 bureau/moteur/forensicx-moteur /usr/local/sbin/forensicx-moteur
+COPY --chmod=755 bureau/moteur/forensicx-moteur /usr/local/bin/forensicx-moteur
 
 FROM alpine:3 AS moteur
 COPY --from=linux / /linux
