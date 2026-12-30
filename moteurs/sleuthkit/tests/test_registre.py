@@ -1,6 +1,7 @@
 import codecs
 import json
 import struct
+import uuid
 
 import pytest
 from ruches import (
@@ -271,3 +272,60 @@ def test_nom_piege(lire):
     struct.pack_into("<H", octets, octets.rindex(b"nk", 0, nom) + 2, 0)
     (c,) = lire({COMPTE: bytes(octets)}).constats
     assert c["donnees"]["valeur"] == "AB?C (compte x)"
+
+
+def element(contenu: bytes) -> bytes:
+    """Un élément de l'Explorateur : sa taille, puis son contenu."""
+    return struct.pack("<H", len(contenu) + 2) + contenu
+
+
+def liste_de(*elements: bytes) -> tuple[int, bytes]:
+    return BINAIRE, b"".join(map(element, elements)) + b"\0\0"
+
+
+def dossier(nom: str) -> bytes:
+    # Sans date ni nom long : l'élément d'un dossier de clé USB formatée en FAT.
+    return b"\x31\0" + bytes(8) + struct.pack("<H", 16) + nom.encode() + b"\0" * (2 - len(nom) % 2)
+
+
+ORDINATEUR = b"\x1f\x50" + uuid.UUID("20d04fe0-3aea-1069-a2d8-08002b30309d").bytes_le
+CLE_USB = b"\x2fE:\\".ljust(23, b"\0")
+
+
+def test_dossiers_recherches_et_programmes(lire):
+    explorateur = r"Software\Microsoft\Windows\CurrentVersion\Explorer"
+    contenu = unir(
+        arbre(r"Software\Microsoft\Windows\Shell\BagMRU", {
+            "MRUListEx": (BINAIRE, struct.pack("<2I", 0, 0xFFFFFFFF)), "0=": liste_de(ORDINATEUR),
+            "NodeSlot": (DWORD, b"\1\0\0\0"),
+        }),
+        arbre(r"Software\Microsoft\Windows\Shell\BagMRU\0", {
+            "MRUListEx": (BINAIRE, struct.pack("<2I", 0, 0xFFFFFFFF)), "0=": liste_de(CLE_USB),
+        }),
+        arbre(r"Software\Microsoft\Windows\Shell\BagMRU\0\0", {
+            "MRUListEx": (BINAIRE, struct.pack("<3I", 1, 0, 0xFFFFFFFF)),
+            "0": liste_de(dossier("ancien")), "1": liste_de(dossier("secret")),
+        }),
+        arbre(explorateur + r"\WordWheelQuery", {
+            "MRUListEx": (BINAIRE, struct.pack("<3I", 1, 0, 0xFFFFFFFF)),
+            "0": (BINAIRE, texte("paie")), "1": (BINAIRE, texte("secret")),
+        }),
+        arbre(explorateur + r"\MountPoints2\##10.0.0.9#partage", {}),
+        arbre(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Gomme", {
+            "DisplayName": (SZ, texte("Gomme 6")), "InstallDate": (SZ, texte("20240206")),
+        }),
+        # Un élément abîmé ne doit pas arrêter la lecture.
+        arbre(explorateur + r"\ComDlg32\OpenSavePidlMRU\docx", {
+            "MRUListEx": (BINAIRE, struct.pack("<2I", 0, 0xFFFFFFFF)),
+            "0": (BINAIRE, b"\xff\xff\x31"),
+        }),
+    )  # fmt: skip
+    lu = lire({COMPTE: ruche(contenu)})
+    assert {(c["donnees"]["cible"], c["date"]) for c in de_type(lu, "fichier_ouvert")} == {
+        ("E:", CLE), (r"E:\secret", CLE), (r"E:\ancien", None),
+    }  # fmt: skip
+    assert [(c["donnees"]["valeur"], c["date"]) for c in de_type(lu, "saisie_windows")] == [
+        ("secret", CLE), ("paie", None), (r"\\10.0.0.9\partage", CLE),
+    ]  # fmt: skip
+    (gomme,) = de_type(lu, "programme_installe")
+    assert (gomme["donnees"]["nom"], gomme["donnees"]["installe_le"]) == ("Gomme 6", "2024-02-06")

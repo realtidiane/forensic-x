@@ -110,10 +110,11 @@ def _contact(s: Sortie, application: str, nom: object, valeurs: list[object]) ->
 
 
 def android_sms(b: Base, s: Sortie) -> bool:
-    if not b.a("sms", "address", "date", "type", "body"):
-        return False
-    for x in b.lire("SELECT address, date, type, body FROM sms"):
-        _message(s, "SMS", x["type"] != 1, _ms(x["date"]), x["address"], x["body"])
+    # « mmssms » : la copie que fait l'agent d'acquisition de Magnet.
+    tables = [t for t in ("sms", "mmssms") if b.a(t, "address", "date", "type", "body")]
+    for table in tables:
+        for x in b.lire(f"SELECT address, date, type, body FROM {table}"):  # noqa: S608
+            _message(s, "SMS", x["type"] != 1, _ms(x["date"]), x["address"], x["body"])
     if (
         b.a("pdu", "_id", "date", "msg_box")
         and b.a("part", "mid", "text")
@@ -130,7 +131,7 @@ def android_sms(b: Base, s: Sortie) -> bool:
         ):
             _message(s, "MMS", x["msg_box"] != 1, _ms((x["date"] or 0) * 1000), x["qui"],
                      x["corps"] or x["sub"], pieces=x["pieces"])  # fmt: skip
-    return True
+    return bool(tables)
 
 
 def android_messages(b: Base, s: Sortie) -> bool:
@@ -179,6 +180,16 @@ def android_contacts(b: Base, s: Sortie) -> bool:
         valeurs.setdefault(x["r"], []).append(x["data1"])
     for numero, nom in noms.items():
         _contact(s, "Contacts Android", nom, valeurs.get(numero, []))
+    return True
+
+
+def contacts_acquis(b: Base, s: Sortie) -> bool:
+    """`contacts3.db`, la copie que fait l'agent d'acquisition de Magnet."""
+    if not b.a("acquired_contacts", "DisplayName", "PhoneNumbers", "Emails", "Notes"):
+        return False
+    for x in b.lire("SELECT DisplayName, PhoneNumbers, Emails, Notes FROM acquired_contacts"):
+        _contact(s, "Contacts Android", x["DisplayName"],
+                 [x["PhoneNumbers"], x["Emails"], x["Notes"]])  # fmt: skip
     return True
 
 
@@ -386,9 +397,16 @@ def google_drive(b: Base, s: Sortie) -> bool:
     return True
 
 
+def android_agenda(b: Base, s: Sortie) -> bool:
+    from .exports import agenda_android
+
+    return agenda_android(b, s)
+
+
 LECTEURS: tuple[Callable[[Base, Sortie], bool], ...] = (
-    android_sms, android_messages, android_appels, android_contacts, ios_messages, ios_appels,
-    ios_contacts, whatsapp, skype, messenger, chromium, firefox, safari, google_drive,
+    android_sms, android_messages, android_appels, android_contacts, contacts_acquis,
+    android_agenda, ios_messages, ios_appels, ios_contacts, whatsapp, skype, messenger, chromium,
+    firefox, safari, google_drive,
 )  # fmt: skip
 
 
@@ -498,21 +516,3 @@ def google_sync(chemin: Path, sortie: Sortie) -> bool:
                 },
             )  # fmt: skip
     return bool(vus)
-
-
-def google_takeout(chemin: Path, sortie: Sortie) -> bool:
-    """`BrowserHistory.json` d'un export Google Takeout."""
-    if chemin.stat().st_size > 256 * 1024**2:
-        return False
-    try:
-        lu = json.loads(chemin.read_bytes())
-    except (ValueError, RecursionError):
-        return False
-    lignes = lu.get("Browser History") if isinstance(lu, dict) else None
-    if not isinstance(lignes, list):
-        return False
-    for x in lignes[:LIGNES_MAX]:
-        if isinstance(x, dict) and isinstance(x.get("time_usec"), int):
-            _visite(sortie, "Chrome (Google Takeout)", seconde(x["time_usec"] / 1e6), x.get("url"),
-                    x.get("title"))  # fmt: skip
-    return True

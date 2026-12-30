@@ -36,7 +36,7 @@ DEJA_CONNUS = {"inconnu", "vide", "exe", "regf", "evtx"}
 REPETES = {"fichier_ouvert", "corbeille", "fichier_en_ligne", "execution_programme",
            "visite_web", "telechargement_web", "message", "appel", "contact"}  # fmt: skip
 LIEU = ("fichier", "partition", "entree", "efface", "cliche_du")
-ARCHIVES = {"zip", "tar", "7z", "rar", "cab", "iso", "gz", "bz2", "xz", "apk", "jar", "epub"}
+ARCHIVES = {"zip", "tar", "7z", "rar", "cab", "iso", "gz", "bz2", "xz", "apk", "jar", "epub", "ab"}
 TRACES = {"lnk", "prefetch", "edb", "liste_auto", "liste_fixe"}
 BOITES = {"pst", "mbox", "eml", "msg"}
 BIBLIOTHEQUES = (
@@ -103,7 +103,7 @@ def _document(sortie: Sortie, chemin: Path, nature: str) -> None:
 
 
 def lire_element(e: Element, sortie: Sortie) -> str:
-    from . import archives, bases, boite, courriels, msg, windows
+    from . import archives, bases, boite, courriels, exports, msg, windows
 
     chemin = Path(e.chemin)
     nature = reconnaitre(chemin, e.nom)
@@ -116,6 +116,7 @@ def lire_element(e: Element, sortie: Sortie) -> str:
         **dict.fromkeys(("7z", "rar", "cab", "iso"), archives.lire_autre), "lnk": windows.lire_lnk,
         "prefetch": windows.prefetch, "edb": windows.index_de_recherche,
         "liste_auto": windows.liste_automatique, "liste_fixe": windows.liste_epinglee,
+        "ab": exports.sauvegarde_adb,
     }  # fmt: skip
     if nature in ("gz", "bz2", "xz"):
         archives.lire_compresse(chemin, sortie, nature)
@@ -134,6 +135,11 @@ def lire_element(e: Element, sortie: Sortie) -> str:
         return "corbeille"
     if nature == "sqlite" and bases.lire_base(chemin, sortie):
         return nature
+    if nature == "sms_backup" and exports.sauvegarde_sms(chemin, sortie):
+        return nature
+    if nature == "ics":
+        exports.ics(chemin.read_text("utf-8", "replace")[: 256 * 1024**2], sortie)
+        return nature
     if nature in ("texte", "html"):
         with chemin.open("rb") as f:
             debut = f.read(4096)
@@ -143,10 +149,21 @@ def lire_element(e: Element, sortie: Sortie) -> str:
         nom = e.nom.lower()
         if nom.endswith("sync_log.log") and bases.google_sync(chemin, sortie):
             return nature
-        if nom.endswith(".json") and bases.google_takeout(chemin, sortie):
+        if nom.endswith(".json") and exports.takeout(chemin, sortie):
             return nature
+        if (
+            nature == "html" and b"mdl-" in debut + _fin(chemin)
+            and exports.mon_activite(chemin, sortie)
+        ):  # fmt: skip
+            return "activite"
     _document(sortie, chemin, nature)
     return nature
+
+
+def _fin(chemin: Path) -> bytes:
+    with chemin.open("rb") as f:
+        f.seek(max(chemin.stat().st_size - 4096, 0))
+        return f.read(4096)
 
 
 def _ouvrier(demandes: object, travail: str, place_libre: object) -> None:

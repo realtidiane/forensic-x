@@ -29,7 +29,9 @@ NOMS = {
     "flac": "son FLAC", "mp4": "vidéo MP4 ou QuickTime", "avi": "vidéo AVI", "mkv": "vidéo MKV",
     "asf": "média Windows Media", "amr": "son AMR", "flv": "vidéo Flash", "mpeg": "vidéo MPEG",
     "html": "page web", "xml": "fichier XML", "texte": "texte", "vide": "fichier vide",
-    "vcf": "carnet de contacts", "snt": "pense-bêtes de Windows",
+    "vcf": "carnet de contacts", "ics": "agenda", "ab": "sauvegarde Android",
+    "activite": "activité d'un compte Google", "sms_backup": "sauvegarde de SMS",
+    "snt": "pense-bêtes de Windows",
     "plum": "pense-bêtes de Windows",
     "prefetch": "trace d'exécution (prefetch)", "edb": "base ESE",
     "corbeille": "fiche de corbeille",
@@ -41,7 +43,8 @@ DEBUTS = (
     (b"\x89PNG\r\n\x1a\n", "png"), (b"GIF87a", "gif"), (b"GIF89a", "gif"),
     (b"II*\0", "tiff"), (b"MM\0*", "tiff"), (b"8BPS", "psd"), (b"\x1f\x8b", "gz"), (b"BZh", "bz2"),
     (b"\xfd7zXZ\0", "xz"), (b"7z\xbc\xaf\x27\x1c", "7z"), (b"Rar!\x1a\x07", "rar"),
-    (b"MSCF", "cab"), (b"\x7fELF", "elf"), (b"SQLite format 3\0", "sqlite"), (b"regf", "regf"),
+    (b"MSCF", "cab"), (b"ANDROID BACKUP\n", "ab"), (b"\x7fELF", "elf"),
+    (b"SQLite format 3\0", "sqlite"), (b"regf", "regf"),
     (b"ElfFile\0", "evtx"), (b"bplist00", "plist"), (b"ID3", "mp3"), (b"OggS", "ogg"),
     (b"fLaC", "flac"), (b"\x1a\x45\xdf\xa3", "mkv"), (b"#!AMR", "amr"), (b"FLV\x01", "flv"),
     (b"\0\0\x01\xba", "mpeg"), (b"\0\0\x01\xb3", "mpeg"),
@@ -159,6 +162,8 @@ def reconnaitre(chemin: Path, nom: str) -> str:
     # Windows 10 compresse ces fichiers.
     if tete[4:8] == b"SCCA" or (tete[:3] == b"MAM" and nom.lower().endswith(".pf")):
         return "prefetch"
+    if nom.endswith(("_sms_backup", "_mms_backup")) and tete[:1] == b"\x78":
+        return "sms_backup"
     if tete[4:8] == b"\xef\xcd\xab\x89":
         return "edb"
     if nom.lower().endswith("plum.sqlite") and tete.startswith(b"SQLite format 3\0"):
@@ -188,6 +193,8 @@ def reconnaitre(chemin: Path, nom: str) -> str:
 
 
 def _texte_precis(tete: bytes, texte: str) -> str:
+    if re.match(rb"BEGIN:VCALENDAR\s", tete, re.I):
+        return "ics"
     entetes = {x.group().lower() for x in ENTETE.finditer(tete.partition(b"\n\n")[0])}
     if re.match(rb"From \S+", tete) and entetes:
         return "mbox"
