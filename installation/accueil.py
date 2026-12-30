@@ -1,6 +1,6 @@
 """Installe FORENSIC-X avec Docker seul, sous Windows, Mac ou Linux : docker compose run --rm installer.
 
-Pose les questions, puis lance bureau/paquet/outil.py comme le font les applications de bureau : mêmes noms, même volume.
+Pose les questions, puis lance bureau/paquet/outil.py comme le fait l'application de bureau : mêmes noms, même volume.
 """
 
 import json

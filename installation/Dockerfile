@@ -1,4 +1,4 @@
-# L'outil d'installation : le même que celui des applications Windows et Linux (../bureau/paquet), et des questions en plus.
+# L'outil d'installation : le même que celui de l'application Windows (../bureau/paquet), et des questions en plus.
 FROM python:3.13-alpine
 COPY --from=docker:29-cli /usr/local/bin/docker /usr/local/bin/docker
 COPY --from=docker:29-cli /usr/local/libexec/docker/cli-plugins /usr/local/libexec/docker/cli-plugins

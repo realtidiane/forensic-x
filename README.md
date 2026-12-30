@@ -150,7 +150,7 @@ l'[installation à la main](deploiement/README.md#à-la-main) pour un serveur ou
 > dans une installation à la main). Gardez-en une copie hors de la machine : sans elle, aucune preuve n'est lisible et
 > aucune sauvegarde n'est utilisable.
 
-### Avec l'application Windows ou Ubuntu
+### Avec l'application Windows
 
 Une icône, une fenêtre, et l'installation se fait seule. Prévoyez 30 Go libres, de préférence 16 Go de
 mémoire, et Internet pendant l'installation. Le [mode d'emploi](bureau/README.md) donne le détail.
@@ -158,10 +158,9 @@ mémoire, et Internet pendant l'installation. Le [mode d'emploi](bureau/README.m
 | PC | Fichier | À installer avant |
 | --- | --- | --- |
 | Windows 10 ou 11 | `FORENSIC-X-…-installation.exe` | Rien à partir de la version 1.1.0. La 1.0.1 a besoin de Docker Desktop |
-| Ubuntu 24.04 ou plus récent, Intel ou AMD | `FORENSIC-X-…-linux-amd64.deb`, à partir de la version 1.1.0 | Rien : `apt` ajoute Docker |
 
-Les fichiers publiés sont dans les [versions](https://github.com/realtidiane/forensic-x/releases) du dépôt. Aucun n'est
-signé : Windows le signale à l'ouverture.
+Les fichiers publiés sont dans les [versions](https://github.com/realtidiane/forensic-x/releases) du dépôt. Le programme n'est
+pas signé : Windows le signale à l'ouverture.
 
 ### Où elle a été essayée
 
@@ -172,7 +171,6 @@ signé : Windows le signale à l'ouverture.
 | Installation en une commande, sous Linux | Depuis une archive du code : installation, alertes dans le navigateur, arrêt, relance, sauvegarde et reprise après une coupure. Pas encore essayée sous Windows |
 | Mac à puce Apple | En émulation seulement : construction de toutes les images, analyses des journaux, du réseau et de la mémoire. Pas encore essayée sur un vrai Mac |
 | Application Windows 1.1.0, moteur intégré | Sur un PC Windows 11 : installation neuve, analyses, réouverture, sauvegarde et restauration. Pas encore essayés : le fichier d'installation lui-même, un PC sans Docker, Windows 10 |
-| Application Linux 1.1.0 | Sur un Ubuntu 26.04 neuf, en machine virtuelle : installation, enquête complète, relance de Docker, retrait et réinstallation, restauration d'une sauvegarde. Pas encore essayés : le redémarrage de la machine, Ubuntu 24.04 avec la vraie plateforme, Docker Desktop pour Linux |
 
 <details>
 <summary><strong>Précautions sous Windows, avec Docker et un navigateur</strong></summary>
@@ -189,7 +187,7 @@ signé : Windows le signale à l'ouverture.
 ## Premiers pas
 
 Une personne seule peut réunir sur un compte les rôles de responsable, de gardien et d'analyste. Le compte administrateur,
-lui, ne voit aucune affaire : c'est le premier compte que crée l'application Windows ou Ubuntu.
+lui, ne voit aucune affaire : c'est le premier compte que crée l'application Windows.
 
 1. Le responsable **ouvre une affaire** et y donne accès à son équipe.
 2. Le gardien **dépose la preuve**. Elle est chiffrée, relue, et son empreinte SHA-256 est inscrite.
@@ -262,7 +260,7 @@ Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md
 | `interface/` | Interface web, en React et TypeScript |
 | `moteurs/` | Un dossier par moteur, tous au [même format d'échange](docs/format-analyses.md) |
 | [`deploiement/`](deploiement/README.md) | Installation, sauvegarde et essai complet |
-| [`bureau/`](bureau/README.md) | Applications Windows et Linux : installeurs, démarrage et fenêtre |
+| [`bureau/`](bureau/README.md) | Application Windows : installeur, démarrage et fenêtre |
 | [`installation/`](deploiement/README.md#en-une-commande) | Installation en une commande, avec Docker seul |
 | `outils/` | Contrôle du dépôt, vérifications sans GitHub, bancs de mesure |
 | [`docs/`](docs/decisions.md) | Décisions, plans de chaque phase et mesures |

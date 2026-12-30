@@ -1,8 +1,0 @@
-#!/bin/sh
-set -e
-# Un AppArmor plus ancien ne connaît pas cette règle, et n'en a pas besoin.
-source="/opt/@TITRE@/resources/apparmor"
-if command -v apparmor_parser >/dev/null && apparmor_parser --skip-kernel-load --skip-cache "$source" >/dev/null 2>&1; then
-    cp "$source" /etc/apparmor.d/@NOM@
-    if aa-enabled --quiet 2>/dev/null; then apparmor_parser --replace /etc/apparmor.d/@NOM@ || true; fi
-fi

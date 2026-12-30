@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=@TITRE@
-Comment=Plateforme d'enquête numérique
-Exec=@NOM@
-Icon=@NOM@
-Terminal=false
-Categories=Utility;
-StartupWMClass=@TITRE@
