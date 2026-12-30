@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from email.message import EmailMessage
 
 import pytest
+from pypdf import PdfWriter
 
 from moteur_documents.echange import Echec
 from moteur_documents.moteur import analyser
@@ -226,3 +227,15 @@ def test_un_fichier_abime_n_arrete_pas_les_autres(lire, nom, contenu):
 def test_rien_a_lire(lire):
     with pytest.raises(Echec, match="Rien n'a pu être lu"):
         lire("vide.zip", archive({}))
+
+
+@pytest.mark.parametrize("chiffre", ["RC4-128", "AES-256"])
+def test_pdf_qui_interdit_seulement_l_impression(lire, chiffre):
+    """Il s'ouvre sans mot de passe ; seul le mot de passe du propriétaire est demandé."""
+    pdf, f = PdfWriter(), io.BytesIO()
+    pdf.add_blank_page(100, 100)
+    pdf.add_metadata({"/Author": "Awa"})
+    pdf.encrypt("", "proprietaire", algorithm=chiffre)
+    pdf.write(f)
+    ((c,),) = lire("a.pdf", f.getvalue()).values()
+    assert c["donnees"]["auteur"] == "Awa"
