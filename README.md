@@ -50,7 +50,8 @@ composants écrits pour elle :
 | Vous déposez | Outil | Vous obtenez |
 | --- | --- | --- |
 | Une capture de mémoire Windows | [Volatility 3](moteurs/volatility/README.md) | Processus, connexions, code injecté |
-| Une image de disque (brute ou E01) | [The Sleuth Kit](moteurs/sleuthkit/README.md) | Fichiers, effacés compris, registre de Windows, tâches planifiées, historique web, extraction d'un fichier |
+| Une image de disque, de clé, de CD ou de machine virtuelle (brute, E01, ISO, VMDK, VHD, VHDX, VDI, QCOW2, entière ou coupée) | [The Sleuth Kit](moteurs/sleuthkit/README.md) | Fichiers, effacés compris, anciennes versions gardées par Windows, registre, tâches planifiées, historique web, extraction d'un fichier |
+| Une boîte Outlook (`.pst`, `.ost`, `.msg`), MBOX ou EML, des documents, une archive, un export de téléphone ou de compte Google, ou ce que le moteur disque a sorti d'une image | [Moteur des documents](moteurs/documents/README.md), écrit pour la plateforme | Courriels et pièces jointes, effacés compris, textes, auteurs, photos, messages, appels, contacts, fichiers ouverts, faux noms |
 | Des journaux Windows (`.evtx`) | [Hayabusa](moteurs/hayabusa/README.md) | Alertes classées par gravité |
 | Des journaux Windows (`.evtx`) | [Plaso](moteurs/plaso/README.md) | Chaque événement daté, pour la chronologie |
 | Une capture réseau (`.pcap`, `.pcapng`) | [Zeek](moteurs/zeek/README.md) | Connexions, noms demandés, échanges web, certificats |
