@@ -6,6 +6,7 @@ import json
 import lzma
 import subprocess
 import tarfile
+import tempfile
 import zipfile
 import zlib
 from pathlib import Path
@@ -78,25 +79,28 @@ def lire_tar(chemin: Path, sortie: Sortie) -> None:
 
 def lire_autre(chemin: Path, sortie: Sortie) -> None:
     """7z, RAR, CAB et image de CD : bsdtar les réécrit en tar, lu ici sans passer par le disque."""
-    p = subprocess.Popen(  # noqa: S603
-        [BSDTAR, "-cf", "-", "--format=pax", f"@{chemin}"], stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-    )  # fmt: skip
     lus = 0
-    try:
-        with tarfile.open(fileobj=p.stdout, mode="r|") as t:
-            lus = _tar(t, sortie)
-    except tarfile.TarError as e:
-        raise Illisible("archive abîmée ou d'une version inconnue") from e
-    finally:
-        p.stdout.close()
-        erreurs = p.stderr.read(10_000).decode("utf-8", "replace").lower()
-        p.kill()
-        p.wait()
-        if "encrypt" in erreurs or "passphrase" in erreurs:
-            sortie.note(f"{sortie.element.nom[-100:]} : archive protégée par un mot de passe.")
-        elif erreurs and lus:
-            sortie.note(f"{sortie.element.nom[-100:]} : archive lue en partie.")
+    # Les erreurs vont dans un fichier : un tuyau plein que personne ne lit arrêterait bsdtar.
+    with tempfile.TemporaryFile() as journal:
+        p = subprocess.Popen(  # noqa: S603
+            [BSDTAR, "-cf", "-", "--format=pax", f"@{chemin}"], stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=journal,
+        )  # fmt: skip
+        try:
+            with tarfile.open(fileobj=p.stdout, mode="r|") as t:
+                lus = _tar(t, sortie)
+        except tarfile.TarError as e:
+            raise Illisible("archive abîmée ou d'une version inconnue") from e
+        finally:
+            p.stdout.close()
+            p.kill()
+            p.wait()
+            journal.seek(0)
+            erreurs = journal.read(10_000).decode("utf-8", "replace").lower()
+            if "encrypt" in erreurs or "passphrase" in erreurs:
+                sortie.note(f"{sortie.element.nom[-100:]} : archive protégée par un mot de passe.")
+            elif erreurs and lus:
+                sortie.note(f"{sortie.element.nom[-100:]} : archive lue en partie.")
 
 
 def lire_compresse(chemin: Path, sortie: Sortie, nature: str) -> None:
