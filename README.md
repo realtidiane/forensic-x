@@ -242,11 +242,14 @@ Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md
 
 - **Un résultat est un indice.** Une alerte ou un lien peut être faux, et une absence de résultat ne
   prouve rien. Les règles de liens ont été réglées sur un seul cas public d'attaque.
-- **Pistes** : cinq règles seulement. Trois n'ont été essayées que sur des affaires inventées.
+- **Pistes** : neuf règles seulement. Trois n'ont été essayées que sur des affaires inventées, les quatre sur les
+  documents et courriels sur quelques cas publics.
 - **Mémoire** : Windows seulement. Une capture brute coupée ne se détecte pas.
-- **Disque** : les volumes BitLocker, LUKS, LVM et APFS, et les disques virtuels VMDK et VHD, ne sont pas
-  lus.
-- **Téléphones et cloud** : aucun moteur ne les prend en charge.
+- **Disque** : les volumes BitLocker, LUKS, LVM et APFS, et les images AD1, L01, Ex01 et AFF, ne sont pas lus.
+- **Courriels** : les boîtes Outlook Express (DBX) et Lotus Notes ne sont pas lues.
+- **Téléphones et cloud** : la plateforme lit les bases et sauvegardes d'un téléphone et les exports Google
+  Takeout, mais n'extrait rien d'un appareil. Les sauvegardes chiffrées ne sont pas lues.
+- **Images et documents numérisés** : leur texte n'est pas reconnu.
 - **Une seule analyse à la fois**, pour ménager la mémoire de la machine.
 - **Journal définitif** : une affaire d'essai ne s'efface pas. Il faut repartir d'une plateforme vide
   avant de vraies affaires.

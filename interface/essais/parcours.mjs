@@ -508,6 +508,16 @@ try {
     await photo(fatou, "web-requetes", false);
     await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
     etape("journal web du disque analysé");
+    await ligne("poste-windows.dd", "The Sleuth Kit").click();
+    await fatou.getByRole("button", { name: "Lire les courriels et documents" }).click();
+    await motif(fatou, "Déposer et analyser", "Écrits du poste");
+    await fatou.getByText("Leur lecture est demandée.").waitFor();
+    await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
+    await ligne("documents-poste-windows.zip", "Courriels et documents").click({ timeout: 300_000 });
+    await fatou.getByText("/Users/Awa/Documents/lettre.txt").waitFor();
+    await photo(fatou, "documents", false);
+    await fatou.getByRole("button", { name: "Toutes les analyses" }).click();
+    etape("documents du disque lus");
     // Les journaux Windows sortis du disque attendent encore : la Synthèse y mène.
     await ecran(fatou, "Synthèse");
     await fatou.getByRole("link", { name: "Analyser 2 journaux Windows sortis de poste-windows.dd" }).click();
@@ -550,7 +560,7 @@ try {
 
       // Ce texte ne vient qu'avec une réponse du noyau, même sans piste.
       await ecran(fatou, "Pistes");
-      await fatou.getByText("Cinq règles seulement").waitFor();
+      await fatou.getByText("Neuf règles seulement").waitFor();
       await ecran(fatou, "Liens");
 
       // Une phrase cite deux constats du lien ; Awa, responsable, valide le rapport.
