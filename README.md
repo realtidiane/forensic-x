@@ -20,14 +20,16 @@
   <a href="#développement">Développement</a>
 </p>
 
-![Écran Investigation : frise du temps, alertes expliquées en français et prochaine action](docs/captures/investigation.webp)
+![Ce que trois supports saisis ont en commun : les mêmes documents, sous de faux noms](docs/captures/liens.webp)
 
 FORENSIC-X réunit des outils d'analyse reconnus (Volatility 3, Hayabusa, Plaso, Zeek, Suricata, The
-Sleuth Kit, capa, YARA-X et FLOSS) derrière une seule interface en français. Autour d'eux, trois
+Sleuth Kit, capa, YARA-X et FLOSS) derrière une seule interface en français. Autour d'eux, quatre
 composants écrits pour elle :
 
 - un **registre des preuves**, qui chiffre les originaux et inscrit chaque geste dans un journal où une
   modification se voit ;
+- un **lecteur de courriels et de documents**, qui ouvre les boîtes Outlook, les fichiers bureautiques et les
+  exports de téléphone, retrouve des courriels effacés et signale les faux noms ;
 - un **moteur de liens**, qui rapproche des preuves différentes et explique pourquoi ;
 - un **rapport**, où chaque phrase cite les constats qui la prouvent.
 
@@ -67,8 +69,16 @@ proposé pour le rapport suivent des règles fixes, que l'analyste relit.
 
 ## Visite guidée
 
-Ces captures montrent l'interface actuelle avec des journaux Windows d'entraînement publics et des
-disques d'essai. L'affaire et les personnes sont fictives.
+Ces captures suivent un cas public, la [fuite de documents publiée par le NIST](https://cfreds-archive.nist.gov/data_leakage_case/data-leakage-case.html)
+pour s'entraîner : le PC d'un employé, une clé USB et un CD. Tout y est inventé, personnages et documents compris. Les
+résultats affichés sont ceux de la plateforme, sans retouche ; les liens confirmés et les phrases du rapport ont été saisis
+pour l'exemple.
+
+| Déposé | Relevé par la plateforme |
+| --- | --- |
+| Le disque du PC (7,8 Go), la clé et le CD | 105 608 fichiers et dossiers sur le PC, dont 7 688 effacés |
+| Les courriels et documents sortis des trois supports | 36 courriels, doublons compris, 13 traces de stockage en ligne, 17 documents aux faux noms sur chaque support |
+| Le tout, rapproché | 22 liens entre les supports |
 
 Une affaire se mène en trois étapes, toujours visibles en haut : **Preuves**, **Investigation**,
 **Rapport**. À côté, la plateforme dit la prochaine action. Les écrans plus techniques restent dans
@@ -79,21 +89,29 @@ Une affaire se mène en trois étapes, toujours visibles en haut : **Preuves**, 
 L'original est scellé et ne change plus. Une seule demande crée la copie, la vérifie et lance les
 analyses conseillées ; chaque acte est inscrit au journal. Le dessin est l'empreinte SHA-256 du fichier.
 
-![Une preuve : dépôt, copie vérifiée, analyses, et son scellé](docs/captures/preuves.webp)
+![Le disque du PC : dépôt, copie vérifiée, analyses, et son scellé](docs/captures/preuves.webp)
 
 ### 2. Investigation : établir ce qui s'est passé, et quand
 
-Un cadre tracé sur la frise ne garde qu'une période. Les alertes les plus courantes ont une explication
-simple ; les autres gardent leur nom technique, et l'écran le dit.
+Un cadre tracé sur la frise ne garde qu'une période, ici quatre jours de mars 2015. Les alertes les plus courantes ont
+une explication simple ; les autres gardent leur nom technique, et l'écran le dit.
 
-![Les constats d'un mois, dans l'ordre, toutes preuves réunies](docs/captures/chronologie.webp)
+![Quatre jours de l'affaire : deux types d'alertes graves, expliqués, et les pistes à vérifier](docs/captures/investigation.webp)
 
-Un lien entre deux preuves n'a pas de note. Il montre ce qui l'appuie et ce qui le fragilise, puis
-l'analyste le confirme ou le rejette, avec un motif gardé au journal.
+Les courriels se lisent avec leur date, leurs correspondants et la boîte d'où ils viennent.
 
-![Liens entre des journaux et un disque](docs/captures/liens.webp)
+![Les courriels échangés avec « spy »](docs/captures/courriels.webp)
 
-Une question en français remplit des filtres visibles, à relire avant de s'y fier.
+Un document est reconnu à son contenu, pas à son nom : ce calendrier et ce film sont un document Word et un classeur
+Excel, effacés, retrouvés dans une copie gardée par Windows.
+
+![Documents confidentiels renommés, puis effacés](docs/captures/faux-noms.webp)
+
+Un lien rapproche deux preuves et n'a pas de note : c'est l'image en haut de cette page. Il montre ce qui l'appuie et ce
+qui le fragilise, puis l'analyste le confirme ou le rejette, avec un motif gardé au journal.
+
+Une question en français remplit des filtres visibles, à relire avant de s'y fier. Ici, elle retrouve un courriel
+effacé.
 
 ![Recherche : la question est traduite en type, texte et dates](docs/captures/recherche.webp)
 
@@ -102,24 +120,38 @@ Une question en français remplit des filtres visibles, à relire avant de s'y f
 Chaque phrase garde le chemin jusqu'à ses preuves. Une valeur absente des constats cités est signalée.
 Un responsable valide.
 
-![Rapport d'une affaire](docs/captures/rapport.webp)
+![Rapport de l'affaire : chaque fait renvoie à ses constats](docs/captures/rapport.webp)
 
 <details>
-<summary><strong>Autres écrans</strong> : tableau de bord, pistes, journal</summary>
+<summary><strong>Autres écrans</strong> : tableau de bord, attaque d'un serveur, dates, pistes, journal, thème clair</summary>
 
 **Tableau de bord** : l'affaire à reprendre, l'état des autres et le travail des moteurs.
 
 ![Tableau de bord](docs/captures/tableau-de-bord.webp)
 
+**Attaque d'un serveur** : une seconde affaire, avec 599 journaux Windows et une capture réseau, tous publics. Les 5 755 alertes graves
+sont réunies en 268 types.
+
+![Alertes graves d'un serveur attaqué, réunies par type](docs/captures/alertes.webp)
+
+**Par date** : les constats de toutes les preuves, dans l'ordre. Ici, les quatre minutes autour d'un envoi de liens
+Google Drive.
+
+![Quatre minutes de l'affaire, constat par constat](docs/captures/chronologie.webp)
+
 **Pistes** : des vérifications proposées par des règles fixes. Une piste est une question : elle n'entre
 pas dans le rapport.
 
-![Pistes : des journaux Windows vidés](docs/captures/pistes.webp)
+![Pistes : faux noms, compte en ligne et courriels effacés](docs/captures/pistes.webp)
 
 **Journal** : chaque entrée porte l'empreinte de la précédente. En retirer ou en changer une se voit au
 contrôle.
 
 ![Journal d'une affaire](docs/captures/journal.webp)
+
+**Thème clair** : le même écran des liens, de jour.
+
+![Liens entre les preuves, en thème clair](docs/captures/theme-clair.webp)
 
 </details>
 
@@ -297,4 +329,5 @@ licence. **Avant de la fournir à un tiers**, faites relire en particulier Volat
 Hayabusa (RPL 1.5) et les règles YARA, dont certaines n'ont pas de licence déclarée. L'adaptateur de
 Volatility 3 est aussi copié à part, dans le dépôt privé `forensic-x-volatility`.
 
-Journaux publics visibles dans les captures : `hayabusa-sample-evtx`, du projet Hayabusa.
+Données publiques visibles dans les captures : le cas « Data Leakage » du NIST (CFReDS) et les journaux
+`hayabusa-sample-evtx`, du projet Hayabusa.
