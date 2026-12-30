@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { TableauConstats } from "./Chronologie";
 import { Attente, Erreur, Titre } from "./composants";
+import { insecables } from "./format";
 import { appeler, type Piste, type Preuve } from "./service";
 
 /** Ce que des règles fixes proposent de vérifier. Le journal change `version` à chaque action. */
@@ -51,8 +52,8 @@ function FichePiste({ piste, preuves }: { piste: Piste; preuves: Preuve[] }) {
   const { length } = piste.constats;
   return (
     <li>
-      <h2 className="piste">{piste.verifier}</h2>
-      <p>{piste.raison}</p>
+      <h2 className="piste">{insecables(piste.verifier)}</h2>
+      <p>{insecables(piste.raison)}</p>
       {ouvert && <TableauConstats constats={piste.constats} preuves={preuves} nom="Constats de la piste" />}
       <div className="boutons">
         <button className="discret" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>

@@ -217,8 +217,9 @@ function FicheLien(props: {
   return (
     <li id={ancre(lien)} tabIndex={-1} aria-label={`${genres[lien.genre].nom} ${lien.valeur}`}>
       <h2>
-        <code>{lien.valeur}</code>
+        <code>{lien.noms.join(", ") || lien.valeur}</code>
       </h2>
+      {lien.noms.length > 0 && <code>{lien.valeur}</code>}
       <p>
         {genres[lien.genre].nom}. {genres[lien.genre].regle}
       </p>

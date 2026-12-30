@@ -231,6 +231,8 @@ export type Decision = "confirme" | "rejete";
 export interface Lien {
   genre: GenreLien;
   valeur: string;
+  /** Pour une empreinte, les noms sous lesquels ce contenu a été vu. */
+  noms: string[];
   propose: boolean;
   /** Empreinte de ce sur quoi le lien repose : un avis la cite. */
   sha256: string;

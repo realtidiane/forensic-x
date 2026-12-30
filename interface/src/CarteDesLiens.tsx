@@ -70,7 +70,7 @@ export function CarteDesLiens(props: {
               transform={`translate(${LARGEUR - BOITE} ${place(i, liens.length) - 23})`}
               role="button"
               tabIndex={0}
-              aria-label={`${l.valeur} ${props.genre(l.genre)}${l.avis ? (l.avis.decision === "confirme" ? ", confirmé" : ", rejeté") : ""}`}
+              aria-label={`${l.noms[0] ?? l.valeur} ${props.genre(l.genre)}${l.avis ? (l.avis.decision === "confirme" ? ", confirmé" : ", rejeté") : ""}`}
               onPointerEnter={viser(cle(l))}
               onPointerLeave={viser()}
               onFocus={viser(cle(l))}
@@ -82,10 +82,10 @@ export function CarteDesLiens(props: {
                 props.ouvrir(l);
               }}
             >
-              {couper(l.valeur) !== l.valeur && <title>{l.valeur}</title>}
+              <title>{[...l.noms, l.valeur].join(", ")}</title>
               <rect width={BOITE} height={46} rx={5} />
               <text x={12} y={19}>
-                {couper(l.valeur)}
+                {couper(l.noms[0] ?? l.valeur)}
               </text>
               {" "}
               <text className="genre" x={12} y={36}>

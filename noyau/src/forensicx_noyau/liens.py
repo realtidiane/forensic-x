@@ -6,6 +6,7 @@ n'existe que dans le journal du registre.
 
 import hashlib
 import json
+import re
 from datetime import datetime, timedelta
 from ipaddress import ip_address
 from itertools import combinations
@@ -265,6 +266,29 @@ def rapprocher(conn: psycopg.Connection, affaire: dict, journal: list[dict]) -> 
         GENRES.index(x["genre"]), x["valeur"],
     ))  # fmt: skip
     return liens
+
+
+def nommer(conn: psycopg.Connection, liens: list[dict]) -> None:
+    """Donne à chaque empreinte les noms sous lesquels ce contenu a été vu : `noms`, trois au plus.
+
+    Une empreinte ne se lit pas ; deux noms pour un même contenu sont un indice de plus."""
+    fichiers = [x for x in liens if x["genre"] == "empreinte"]
+    paires = {
+        (str(s["analyse_id"]), n) for x in fichiers for s in x["sources"] for n in s["numeros"][:3]
+    }
+    lus = conn.execute(
+        "SELECT analyse_id::text, numero,"
+        " coalesce(donnees->>'fichier', donnees->>'chemin', donnees->>'nom')"
+        " FROM noyau.constat JOIN unnest(%s::uuid[], %s::int[]) p(a, n)"
+        " ON analyse_id = p.a AND numero = p.n",
+        ([a for a, _ in paires], [n for _, n in paires]),
+    )
+    noms = {(a, n): re.split(r"[/\\]", nom)[-1] for a, n, nom in lus if nom}
+    for x in liens:
+        x["noms"] = []
+    for x in fichiers:
+        trouves = [noms.get((str(s["analyse_id"]), n)) for s in x["sources"] for n in s["numeros"]]
+        x["noms"] = list(dict.fromkeys(filter(None, trouves)))[:3]
 
 
 def a_relever(conn: psycopg.Connection, affaire_id: UUID) -> int:

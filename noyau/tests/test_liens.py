@@ -265,6 +265,9 @@ def test_un_document_sorti_de_l_ordinateur(client, affaire):
     affaire(PREUVE, "documents", ("document", None, secret | sha | {"extension_trompeuse": True}))
     (lien,) = lister(client)["liens"]
     assert (lien["genre"], lien["appuis"]) == ("empreinte", ["deguise", "document"])
+    # Le même contenu sous deux noms : le lien les montre, et la recherche les trouve.
+    assert sorted(lien["noms"]) == ["Koala.jpg", "budget.jpg"]
+    assert lister(client, recherche="BUDGET")["total"] == 1
 
 
 def test_courriels():

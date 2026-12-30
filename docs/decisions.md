@@ -146,3 +146,4 @@
 | 2026-12-30 | Une date de Google écrite avec un fuseau inconnu n'est pas gardée | Une date absente se voit ; une date fausse de quelques heures peut accuser quelqu'un |
 | 2026-12-30 | Trois pistes de plus : document au faux nom, courriels effacés, compte de stockage en ligne | Elles posent une question à l'analyste. Réglées sur un seul cas public, à éprouver sur d'autres |
 | 2026-12-30 | Une piste signale un courriel dont l'adresse affichée n'est pas la vraie | Cette ruse est la clé du cas public M57 Jean. Sur onze autres jeux publics lus le même jour, la règle ne se trompe jamais : elle n'y trouve rien |
+| 2026-12-30 | Un lien entre deux fichiers montre leurs noms, et leur empreinte en dessous | Une empreinte ne se lit pas. L'empreinte reste ce qui fait foi ; deux noms pour un même contenu sont un indice de plus |

@@ -122,3 +122,6 @@ export function lireInstant(saisie: string, fin = false): string | undefined {
 
 /** Pour chercher sans se soucier des accents ni des majuscules. */
 export const simplifier = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** Un guillemet ne reste jamais seul en fin ou en début de ligne. */
+export const insecables = (t: string) => t.replaceAll("« ", "«\u00a0").replaceAll(" »", "\u00a0»");

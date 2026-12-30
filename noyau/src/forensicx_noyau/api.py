@@ -582,13 +582,14 @@ def lister_liens(
     Un lien qui a reçu un avis est toujours montré."""
     fiche, journal = ctx.registre.lire_affaire(affaire, acces)
     trouves = liens.rapprocher(conn, fiche, journal)
+    liens.nommer(conn, trouves)
     texte = recherche.strip().lower()
     vus = [
         x for x in trouves
         if (tous or x["propose"] or x["avis"])
         and (genre is None or x["genre"] == genre)
         and (avis is None or (x["avis"]["decision"] if x["avis"] else "aucun") == avis)
-        and texte in x["valeur"].lower()
+        and any(texte in v.lower() for v in (x["valeur"], *x["noms"]))
     ]  # fmt: skip
     debut = max(page, 0) * PAR_PAGE
     return {
