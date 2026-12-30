@@ -12,6 +12,9 @@ export const formaterInstant = (iso: string) => {
   const date = new Date(iso);
   return Number.isNaN(date.getTime()) ? iso : instantUtc.format(date);
 };
+/** Une valeur relevée par un moteur, écrite telle quelle. */
+export const texte = (valeur: unknown) => (valeur === null || valeur === undefined ? "" : String(valeur));
+export const instant = (valeur: unknown) => (typeof valeur === "string" ? formaterInstant(valeur) : "");
 export const formaterJour = (iso: string) => jour.format(new Date(iso));
 
 export function formaterTaille(octets: number): string {

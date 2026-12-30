@@ -1,5 +1,5 @@
 import {
-  ArrowLeft, Bug, Database, type LucideIcon, MemoryStick, Network, ScrollText,
+  ArrowLeft, Bug, Database, type LucideIcon, Mail, MemoryStick, Network, ScrollText,
 } from "lucide-react";
 import { type MouseEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { FiltresAlertes, ReglesAlertes, type Tri, triVide } from "./Alertes";
@@ -7,7 +7,8 @@ import {
   Attente, Depuis, Empreinte, Erreur, EtatAnalyse, Etapes, Gravite, Icone, nommerEtat, Titre,
 } from "./composants";
 import { DetailConstat } from "./DetailConstat";
-import { formaterAvance, formaterDate, formaterInstant, formaterTaille } from "./format";
+import { aidesDocuments, colonnesDocuments } from "./Documents";
+import { formaterAvance, formaterDate, formaterTaille, instant, texte } from "./format";
 import { Citer } from "./Rapport";
 import {
   type Analyse, appeler, type Constat, type ConstatDate, type Preuve, type TypeConstat, type TypeReseau,
@@ -22,12 +23,14 @@ export const outils: Record<string, string> = {
   web: "Journaux web",
   programme: "Examen de programme",
   extraction: "Extraction d'un fichier",
+  documents: "Courriels et documents",
   zeek: "Zeek",
 };
 /** D'où vient ce que les moteurs lisent. Le menu d'une affaire range les résultats ainsi. */
 export const sources = {
   memoire: { icone: MemoryStick, outils: ["volatility"] },
   disque: { icone: Database, outils: ["sleuthkit", "extraction"] },
+  documents: { icone: Mail, outils: ["documents"] },
   reseau: { icone: Network, outils: ["suricata", "zeek"] },
   journaux: { icone: ScrollText, outils: ["hayabusa", "plaso", "web"] },
   programmes: { icone: Bug, outils: ["programme"] },
@@ -75,7 +78,7 @@ export function useAnalyses(affaire: string) {
   return { analyses, erreur, lues, charger };
 }
 
-export type GenreJournaux = "windows" | "web" | "fichier";
+export type GenreJournaux = "windows" | "web" | "documents" | "fichier";
 /** Demande au moteur disque de sortir un fichier de l'image. */
 export type ExtraireFichier = (analyse: Analyse, constat: Constat) => void;
 type AnalyserJournaux = (analyse: Analyse, genre: GenreJournaux) => void;
@@ -181,6 +184,7 @@ export function Analyses(props: Lecture) {
 const attendus: Record<Source, string> = {
   memoire: "une capture de mémoire Windows",
   disque: "une image de disque",
+  documents: "une messagerie, des documents ou l'export d'un téléphone",
   reseau: "une capture réseau",
   journaux: "des journaux Windows ou web",
   programmes: "un programme ou un document suspect",
@@ -245,6 +249,11 @@ const vues: [TypeConstat, string][] = [
   ["capacite", "Capacités"],
   ["texte_programme", "Textes utiles"],
   ["fichier_extrait", "Fichier extrait"],
+  ["courriel", "Courriels"],
+  ["message", "Messages"],
+  ["appel", "Appels"],
+  ["contact", "Contacts"],
+  ["document", "Documents"],
   ["visiteur_web", "Visiteurs"],
   ["requete_web", "Requêtes reçues"],
   ["evenement", "Événements"],
@@ -259,6 +268,10 @@ const vues: [TypeConstat, string][] = [
   ["visite_web", "Pages visitées"],
   ["telechargement_web", "Téléchargements"],
   ["execution_programme", "Programmes"],
+  ["fichier_ouvert", "Fichiers ouverts"],
+  ["corbeille", "Corbeille"],
+  ["fichier_en_ligne", "Stockage en ligne"],
+  ["programme_installe", "Installés"],
   ["demarrage_automatique", "Démarrages"],
   ["service_windows", "Services"],
   ["compte_windows", "Comptes"],
@@ -266,6 +279,8 @@ const vues: [TypeConstat, string][] = [
   ["saisie_windows", "Saisies"],
   ["reglage_windows", "Réglages"],
   ["partition", "Partitions"],
+  ["fichier_indexe", "Index de recherche"],
+  ["document_extrait", "Fichiers à lire"],
   ["journal_windows", "Journaux Windows"],
   ["journal_web", "Journaux web"],
   ["machine", "Machines"],
@@ -361,8 +376,12 @@ function Resultats(props: {
           celles d'origine ; seule la chronologie les corrige.
         </p>
       )}
-      {analyserJournaux && !!(analyse.constats?.journal_windows || analyse.constats?.journal_web) && (
+      {analyserJournaux &&
+        !!(analyse.constats?.document_extrait || analyse.constats?.journal_windows || analyse.constats?.journal_web) && (
         <div className="boutons" style={{ marginBottom: "0.75rem" }}>
+          {!!analyse.constats.document_extrait && (
+            <button onClick={() => analyserJournaux(analyse, "documents")}>Lire les courriels et documents</button>
+          )}
           {!!analyse.constats.journal_windows && (
             <button onClick={() => analyserJournaux(analyse, "windows")}>
               Analyser les journaux Windows
@@ -486,8 +505,7 @@ export function Pages(props: {
   );
 }
 
-export const texte = (valeur: unknown) => (valeur === null || valeur === undefined ? "" : String(valeur));
-export const instant = (valeur: unknown) => (typeof valeur === "string" ? formaterInstant(valeur) : "");
+export { instant, texte };
 export const adresse = (hote: unknown, port: unknown) => {
   const nom = texte(hote);
   return nom && `${nom.includes(":") ? `[${nom}]` : nom}:${texte(port)}`;
@@ -507,6 +525,7 @@ const journalExtrait: [string, (c: Constat) => ReactNode][] = [
 ];
 
 const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
+  ...colonnesDocuments,
   processus: [
     ["PID", (c) => texte(c.donnees.pid)],
     ["Parent", (c) => texte(c.donnees.pid_parent)],
@@ -1117,6 +1136,8 @@ export const VisiteWeb = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>
     <span className="lignes">{texte(d.titre)}</span>
     <code>{texte(d.adresse)}</code>
+    {d.recupere === true && <small className="signal">Effacée, retrouvée dans une zone libre</small>}
+    {!!d.cliche_du && <small className="signal">Copie gardée par Windows le {instant(d.cliche_du)}</small>}
   </>
 );
 
@@ -1137,6 +1158,8 @@ export const TelechargementWeb = ({ donnees: d }: { donnees: Constat["donnees"] 
   <>
     <code>{texte(d.cible) || "Fichier inconnu"}</code>
     <small>Depuis {texte(d.adresse) || "une adresse inconnue"}</small>
+    {d.recupere === true && <small className="signal">Effacé, retrouvé dans une zone libre</small>}
+    {!!d.cliche_du && <small className="signal">Copie gardée par Windows le {instant(d.cliche_du)}</small>}
     {d.complet === false && <small className="signal">Inachevé</small>}
   </>
 );
@@ -1145,14 +1168,14 @@ export const Navigateur = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>
     {texte(d.navigateur)}
     <small>
-      Compte {texte(d.utilisateur)}
+      {d.utilisateur ? `Compte ${texte(d.utilisateur)}` : "Compte inconnu"}
       {d.profil && `, profil ${texte(d.profil)}`}
     </small>
   </>
 );
 
 const datesProgramme: Record<string, string> = {
-  execution: "Dernier lancement",
+  execution: "Lancement",
   modification: "Fichier modifié",
   inventaire: "Inventaire de Windows",
 };
@@ -1174,7 +1197,7 @@ export const Programme = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
 
 export const Trace = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>
-    {["UserAssist", "BAM"].includes(texte(d.preuve)) ? "Lancé" : "Présent, peut-être lancé"}
+    {["UserAssist", "BAM", "Prefetch"].includes(texte(d.preuve)) ? "Lancé" : "Présent, peut-être lancé"}
     <small>
       {texte(d.preuve)}
       {d.utilisateur && `, compte ${texte(d.utilisateur)}`}
@@ -1291,8 +1314,9 @@ function Tableau(props: {
   return (
     <>
       <p className="aide">
-        {!["machine", "zone_executable", "journal_windows", "journal_web", "partition", "programme_examine", "regle_yara", "capacite", "texte_programme", "fichier_extrait"].includes(type) &&
+        {!["machine", "zone_executable", "journal_windows", "journal_web", "partition", "programme_examine", "regle_yara", "capacite", "texte_programme", "fichier_extrait", "document_extrait", "contact"].includes(type) &&
           "Heures en UTC."}
+        {aidesDocuments[type]}
         {(type === "journal_windows" || type === "journal_web") &&
           "Journaux sortis de l'image, sans la modifier. Le reste du disque n'est pas extrait."}
         {type === "fichier_extrait" &&
@@ -1320,7 +1344,7 @@ function Tableau(props: {
         {type === "visite_web" &&
           " Pages et fichiers ouverts, d'après les navigateurs et l'Explorateur de Windows. Un historique effacé n'apparaît pas."}
         {type === "execution_programme" &&
-          " UserAssist et BAM prouvent un lancement et le datent. Amcache et ShimCache montrent que Windows a connu ce programme, pas qu'il a été lancé : leur date n'est pas celle d'un lancement."}
+          " UserAssist, BAM et Prefetch prouvent un lancement et le datent. Amcache et ShimCache montrent que Windows a connu ce programme, pas qu'il a été lancé : leur date n'est pas celle d'un lancement."}
         {type === "demarrage_automatique" &&
           " Ce que le registre lance à l'ouverture d'une session ou à la place d'un programme. La date est celle de la clé : elle vaut pour sa dernière valeur ajoutée ou changée."}
         {type === "service_windows" &&

@@ -131,19 +131,35 @@ def _tache(d: dict, _: str) -> str:
     )
 
 
+def _du_compte(d: dict) -> str:
+    return f" de {d['utilisateur']}" if d.get("utilisateur") else ""
+
+
+def _retrouve(d: dict) -> str:
+    """D'où vient ce qui n'était plus visible."""
+    notes = []
+    if d.get("recupere"):
+        notes.append("Cet élément était effacé, il a été retrouvé dans une zone libre")
+    if d.get("efface"):
+        notes.append("Le fichier qui le porte était effacé")
+    if date := _iso(d.get("cliche_du")):
+        notes.append(f"Il vient d'une copie gardée par Windows {date}")
+    return "".join(f". {n}" for n in notes)
+
+
 def _visite(d: dict, _: str) -> str:
     titre = f", intitulée {_cite(d['titre'])}" if d.get("titre") else ""
     return (
-        f"l'historique de {d.get('utilisateur')} ({d.get('navigateur')}) contient l'adresse"
-        f" {_cite(d.get('adresse'))}{titre}"
+        f"l'historique{_du_compte(d)} ({d.get('navigateur')}) contient l'adresse"
+        f" {_cite(d.get('adresse'))}{titre}{_retrouve(d)}"
     )
 
 
 def _telechargement(d: dict, _: str) -> str:
-    fin = "" if d.get("complet") else ". Le téléchargement n'est pas complet"
+    fin = "" if d.get("complet") is not False else ". Le téléchargement n'est pas complet"
     return (
-        f"l'historique de {d.get('utilisateur')} ({d.get('navigateur')}) contient le téléchargement"
-        f" de {_cite(d.get('adresse'))} vers {_cite(d.get('cible'))}{fin}"
+        f"l'historique{_du_compte(d)} ({d.get('navigateur')}) contient le téléchargement"
+        f" de {_cite(d.get('adresse'))} vers {_cite(d.get('cible'))}{fin}{_retrouve(d)}"
     )
 
 
@@ -152,7 +168,9 @@ def _execution(d: dict, type_date: str) -> str:
     if type_date == "execution":
         qui = f" par {d['utilisateur']}" if d.get("utilisateur") else ""
         fois = f", {d['nombre']} fois en tout" if d.get("nombre") else ""
-        return f"d'après {trace}, {programme} a été lancé{qui} pour la dernière fois{fois}"
+        # Prefetch garde les huit derniers lancements : celui-ci n'est pas toujours le dernier.
+        dernier = "" if trace == "Prefetch" else " pour la dernière fois"
+        return f"d'après {trace}, {programme} a été lancé{qui}{dernier}{fois}"
     if type_date == "modification":
         return (
             f"d'après {trace}, Windows a connu le programme {programme}, modifié à cette date."
@@ -352,6 +370,110 @@ def _extrait(d: dict, _: str) -> str:
     )
 
 
+def _document_extrait(d: dict, _: str) -> str:
+    etat = " effacé" if d.get("efface") else ""
+    return (
+        f"le fichier{etat} {_cite(d.get('chemin'))} ({_octets(d.get('octets'))}) a été sorti de"
+        f" l'image pour être lu. Son empreinte SHA-256 est {d.get('sha256')}"
+    )
+
+
+def _installe(d: dict, _: str) -> str:
+    nom = " ".join(str(x) for x in (d.get("nom"), d.get("version")) if x)
+    editeur = f", de {_cite(d['editeur'])}," if d.get("editeur") else ""
+    return f"le registre inscrit le programme {_cite(nom)}{editeur} parmi les programmes installés"
+
+
+def _ouvert(d: dict, type_date: str) -> str:
+    quoi = _cite(d.get("cible"))
+    support = f", sur {d['support']}" if d.get("support") else ""
+    volume = f" nommé {_cite(d['volume'])}" if support and d.get("volume") else ""
+    trace = f" ({d['source']})" if d.get("source") else ""
+    fait = f"le compte {d['utilisateur']}" if d.get("utilisateur") else "un utilisateur"
+    if type_date == "ouverture":
+        return f"{fait} a ouvert {quoi}{support}{volume}{trace}{_retrouve(d)}"
+    return f"Windows garde une trace de {quoi}{support}{volume}{trace}{_retrouve(d)}"
+
+
+def _courriel(d: dict, type_date: str) -> str:
+    verbe = "a été reçu" if type_date == "reception" else "a été envoyé"
+    sujet = f"intitulé {_cite(d['sujet'])}" if d.get("sujet") else "sans objet"
+    de = f" de {_cite(d['de'])}" if d.get("de") else ""
+    a = f" à {_cite(d['a'])}" if d.get("a") else ""
+    pieces = str(d.get("pieces") or "").splitlines()
+    joint = f", avec {len(pieces)} pièce(s) jointe(s) : {_court(', '.join(pieces))}"
+    return f"un courriel {sujet} {verbe}{de}{a}{joint if pieces else ''}{_retrouve(d)}"
+
+
+DATES_DE_DOCUMENT = {"creation": " a été créé", "modification": " a été enregistré",
+                     "impression": " a été imprimé"}  # fmt: skip
+
+
+def _document(d: dict, type_date: str) -> str:
+    qui = d.get("modifie_par") if type_date == "modification" else d.get("auteur")
+    par = f" par {_cite(qui)}" if qui else ""
+    fait = DATES_DE_DOCUMENT.get(type_date)
+    fait = f"{fait}{par}, d'après ses propres données" if fait else " est présent"
+    local = ", à l'heure de l'appareil, au fuseau inconnu" if d.get("heure_locale") else ""
+    titre = f", intitulé {_cite(d['titre'])}," if d.get("titre") else ""
+    joint = f". Il était joint au courriel {_cite(d.get('courriel_sujet'))}"
+    return (
+        f"le fichier {'effacé ' if d.get('efface') else ''}{_cite(d.get('fichier'))}"
+        f" ({d.get('contenu')}){titre}{fait}{local}"
+        f"{'. ' + str(d['remarque']).removesuffix('.') if d.get('remarque') else ''}"
+        f"{joint if d.get('courriel_sujet') else ''}"
+        f". Son empreinte SHA-256 est {d.get('sha256')}"
+    )
+
+
+def _message(d: dict, _: str) -> str:
+    sens = "envoyé à" if d.get("sens") == "envoyé" else "reçu de"
+    texte = f" : {_cite(d['texte'])}" if d.get("texte") else ""
+    return (
+        f"un message {d.get('application')} a été {sens} {_cite(d.get('correspondant'))}{texte}"
+        f"{_retrouve(d)}"
+    )
+
+
+def _appel(d: dict, _: str) -> str:
+    nom = f" ({_court(d['nom'])})" if d.get("nom") else ""
+    duree = f", d'une durée de {d['duree_s']} secondes" if d.get("duree_s") else ""
+    return (
+        f"un appel {d.get('sens')} ({d.get('application')}) avec {_cite(d.get('correspondant'))}"
+        f"{nom} a eu lieu{duree}{_retrouve(d)}"
+    )
+
+
+def _contact(d: dict, _: str) -> str:
+    coordonnees = ", ".join(str(d.get("coordonnees") or "").splitlines())
+    suite = f" : {_court(coordonnees)}" if coordonnees else ""
+    return (
+        f"le carnet {_cite(d.get('application'))} contient le contact {_cite(d.get('nom'))}"
+        f"{suite}{_retrouve(d)}"
+    )
+
+
+def _en_ligne(d: dict, type_date: str) -> str:
+    compte = f", avec le compte {d['compte']}" if d.get("compte") else ""
+    nom = f" pour {_cite(d['nom'])}" if d.get("nom") else ""
+    ajout = ", ajouté à cette date" if type_date == "ajout" else ""
+    return f"{d.get('service')} a noté : {d.get('action')}{nom}{ajout}{compte}{_retrouve(d)}"
+
+
+def _corbeille(d: dict, _: str) -> str:
+    return (
+        f"le fichier {_cite(d.get('chemin_origine'))} ({_octets(d.get('octets'))}) a été mis à la"
+        f" corbeille{_retrouve(d)}"
+    )
+
+
+def _indexe(d: dict, _: str) -> str:
+    return (
+        f"l'index de recherche de Windows contient {_cite(d.get('chemin'))}, modifié à cette date."
+        " Il peut garder la trace d'un fichier disparu"
+    )
+
+
 PHRASES: dict[str, Callable[[dict, str], str]] = {
     "alerte": _alerte, "evenement": _evenement, "processus": _processus, "connexion": _connexion,
     "zone_executable": _zone, "fichier_disque": _fichier, "modification_fichier": _fichier,
@@ -365,6 +487,10 @@ PHRASES: dict[str, Callable[[dict, str], str]] = {
     "journal_web": _journal, "requete_web": _requete, "visiteur_web": _visiteur,
     "programme_examine": _examine, "regle_yara": _regle, "capacite": _capacite,
     "texte_programme": _texte_programme, "fichier_extrait": _extrait,
+    "document_extrait": _document_extrait, "programme_installe": _installe,
+    "fichier_ouvert": _ouvert, "courriel": _courriel, "document": _document, "message": _message,
+    "appel": _appel, "contact": _contact, "fichier_en_ligne": _en_ligne, "corbeille": _corbeille,
+    "fichier_indexe": _indexe,
 }  # fmt: skip
 
 

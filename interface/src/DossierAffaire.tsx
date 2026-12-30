@@ -1,5 +1,5 @@
 import {
-  Archive, Bug, ChartGantt, Database, Download, FileText, FolderOpen, HardDrive, History, LayoutDashboard,
+  Archive, Bug, ChartGantt, Database, Download, FileText, FolderOpen, HardDrive, History, LayoutDashboard, Mail,
   ListChecks, type LucideIcon, MemoryStick, Microscope,
   Network, ScanSearch, ScrollText, Search, Users, Waypoints,
 } from "lucide-react";
@@ -44,6 +44,7 @@ const travail: Rubrique[] = [
 const parSource: Rubrique[] = [
   { code: "memoire", nom: "Mémoire", icone: MemoryStick },
   { code: "disque", nom: "Disque", icone: Database },
+  { code: "documents", nom: "Documents", icone: Mail },
   { code: "reseau", nom: "Réseau", icone: Network },
   { code: "journaux", nom: "Journaux", icone: ScrollText },
   { code: "programmes", nom: "Programmes", icone: Bug },
@@ -167,10 +168,14 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
       question:
         genre === "fichier"
           ? "Examiner ce fichier, sans le lancer ?"
+          : genre === "documents"
+          ? "Lire les courriels et les documents de ce disque ?"
           : `Analyser les journaux ${genre === "web" ? "web" : "Windows"} de ce disque ?`,
       consequence: `${genre === "fichier" ? "Il est déposé" : "Ils sont déposés"} dans l'affaire comme une nouvelle preuve, avec ${genre === "fichier" ? "son" : "leur"} empreinte et le lien vers le disque. ${
         genre === "fichier"
           ? "YARA, capa et FLOSS l'étudient ensuite."
+          : genre === "documents"
+          ? "Messageries, documents, images et traces d'ouverture sont ensuite lus, effacés compris."
           : genre === "web"
           ? "Chaque requête reçue par le serveur est ensuite relevée, avec les indices d'attaque."
           : "Hayabusa y cherche des traces d'attaque, puis Plaso date tous les événements."
@@ -184,11 +189,13 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
             { motif, genre },
           );
           const copie = await appeler<{ id: string }>("POST", `/preuves/${depot.id}/copies`, { motif });
-          for (const outil of genre === "fichier" ? ["programme"] : genre === "web" ? ["web"] : ["hayabusa", "plaso"])
+          for (const outil of genre === "fichier" ? ["programme"] : genre === "documents" ? ["documents"] : genre === "web" ? ["web"] : ["hayabusa", "plaso"])
             await appeler("POST", "/analyses", { copie_id: copie.id, outil, motif });
           return depot;
         }, genre === "fichier"
           ? "Fichier déposé dans l'affaire. Son examen est demandé."
+          : genre === "documents"
+          ? "Courriels et documents déposés dans l'affaire. Leur lecture est demandée."
           : genre === "web"
           ? "Journaux déposés dans l'affaire. Leur analyse est demandée."
           : "Journaux déposés dans l'affaire. Leurs deux analyses sont demandées."),

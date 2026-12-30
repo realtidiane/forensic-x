@@ -60,8 +60,8 @@ class Compte:
     corbeille: dict[str, str] = field(default_factory=dict)
 
     def origine(self, chemin: str) -> str | None:
-        """D'où vient un fichier de la corbeille, que Windows a renommé « $R… »."""
-        m = re.match(r"(/\$Recycle\.Bin/[^/]+/\$R[^/]+)(/.*)?$", chemin, re.I)
+        """D'où vient un fichier de la corbeille, que Windows a renommé « $R… » ou « Dc1… »."""
+        m = re.match(r"(/(?:\$Recycle\.Bin|RECYCLER)/[^/]+/(?:\$R|D)[^/]+)(/.*)?$", chemin, re.I)
         avant = m and self.corbeille.get(m[1].lower())
         return avant and avant + (m[2] or "").replace("/", "\\")
 
@@ -129,6 +129,8 @@ def lire_element(e: Element, sortie: Sortie) -> str:
     ):
         return nature
     if re.search(r"\$I[^/\\]*$", e.nom) and windows.corbeille(chemin, sortie):
+        return "corbeille"
+    if re.search(r"(?:^|[/\\])INFO2$", e.nom, re.I) and windows.poubelle_xp(chemin, sortie):
         return "corbeille"
     if nature == "sqlite" and bases.lire_base(chemin, sortie):
         return nature
@@ -304,13 +306,15 @@ def _depouiller(e: Element, travail: Path, attente: deque, compte: Compte, sorti
         elif quoi == "trompeur":
             compte.trompeurs += 1
         elif quoi == "constat" and compte.types.total() < CONSTATS_MAX:
-            type_, donnees = x["type"], x["donnees"]
+            type_, donnees, deja = x["type"], x["donnees"], x.pop("deja")
             if type_ in REPETES:
                 reste = {k: v for k, v in donnees.items() if k not in LIEU}
                 cle = hash((type_, x["date"], json.dumps(reste, sort_keys=True)))
                 # Deux fois dans le même fichier, ce sont deux faits ; dans deux fichiers, un seul.
                 if compte.faits.setdefault(cle, e.chemin) != e.chemin:
                     continue
+            if deja:
+                continue
             if type_ == "corbeille" and donnees.get("contenu"):
                 compte.corbeille[donnees["contenu"].lower()] = donnees["chemin_origine"]
             elif avant := compte.origine(donnees.get("fichier") or ""):

@@ -145,3 +145,24 @@ def test_autres_machines(pistes, machines, attendue):
             "adresse": "8.8.4.4", "machines": machines, "inhabituel": True})),
     )  # fmt: skip
     assert ("autres_machines" in vues) == attendue
+
+
+def test_documents_deguises_courriels_effaces_et_stockage_en_ligne(pistes):
+    def document(nom, contenu, sha, trompeuse=True):
+        d = {"fichier": nom, "contenu": contenu, "sha256": sha, "extension_trompeuse": trompeuse}
+        return "document", None, None, d
+
+    courriel = {"sujet": "x", "recupere": True}
+    en_ligne = {"service": "Google Drive", "compte": "awa@exemple.test", "action": "connexion"}
+    lues = pistes(
+        (DISQUE, "documents",
+         document("/a.jpg", "classeur Excel", "1"), document("/b/a.jpg", "classeur Excel", "1"),
+         document("/c.doc", "document Word", "2", None), document("/d.log", "base SQLite", "3"),
+         ("courriel", None, None, courriel),
+         ("courriel", None, None, courriel | {"recupere": None}),
+         ("fichier_en_ligne", JOUR + "10:00Z", "activite", en_ligne)),
+    )  # fmt: skip
+    assert set(lues) == {"documents_deguises", "courriels_effaces", "compte_en_ligne"}
+    assert "1 document(s)" in lues["documents_deguises"]["raison"]
+    assert "awa@exemple.test" in lues["compte_en_ligne"]["verifier"]
+    assert pistes((PREUVE, "documents", document("/c.doc", "document Word", "2", None)))

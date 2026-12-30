@@ -46,6 +46,18 @@ WHERE date IS NOT NULL AND (
 )
 ORDER BY c.date, c.analyse_id, c.numero
 """  # noqa: E501, S608
+# Ce que le moteur des courriels et documents a mis en lumière, daté ou non.
+DOCUMENTS = f"""
+WITH derniere AS ({DERNIERES})
+SELECT c.analyse_id, d.preuve_id, d.outil, c.numero, c.type, c.date, c.type_date, c.donnees
+FROM noyau.constat c JOIN derniere d ON d.id = c.analyse_id
+WHERE type = 'document' AND donnees->>'extension_trompeuse' = 'true'
+        AND donnees->>'contenu' ~ '^(document|classeur|présentation|PDF|archive|texte [RO])'
+    OR type = 'courriel' AND donnees->>'recupere' = 'true'
+    OR type = 'fichier_en_ligne' AND donnees->>'compte' IS NOT NULL
+ORDER BY c.analyse_id, c.numero
+LIMIT 20000
+"""  # noqa: S608
 EFFACEMENTS = f"""
 WITH derniere AS ({DERNIERES})
 SELECT c.analyse_id, d.preuve_id, d.outil, c.numero, c.type, c.date, c.type_date, c.donnees
@@ -193,6 +205,41 @@ def _scripts(constats: list[dict]) -> Iterator[dict]:
                 break
 
 
+def _documents(constats: list[dict]) -> Iterator[dict]:
+    """Une piste par sorte et par preuve : elle en cite quelques-uns et dit combien ils sont."""
+    groupes: dict[tuple, list[dict]] = {}
+    for c in constats:
+        # Le même document, sorti deux fois du même disque, ne compte qu'une fois.
+        d = c["donnees"]
+        compte = d.get("compte") if c["type"] == "fichier_en_ligne" else None
+        groupes.setdefault((c["type"], c["origine"], compte), []).append(c)
+    for (type_, _, compte), g in groupes.items():
+        if type_ == "document":
+            distincts = list({c["donnees"]["sha256"]: c for c in g}.values())
+            d, n = distincts[0]["donnees"], len(distincts)
+            yield _piste(
+                "documents_deguises",
+                "Lisez ces documents et cherchez qui les a renommés, et pourquoi.",
+                f"{n} document(s) portent un nom qui cache leur vrai contenu. Le premier,"
+                f" « {d['fichier']} », contient : {d['contenu']}.",
+                *distincts,
+            )  # fmt: skip
+        elif type_ == "courriel":
+            yield _piste(
+                "courriels_effaces",
+                "Lisez ces courriels effacés, puis demandez les originaux au serveur.",
+                f"{len(g)} courriel(s) effacé(s) ont été retrouvés dans une boîte.", *g,
+            )  # fmt: skip
+        else:
+            yield _piste(
+                "compte_en_ligne",
+                f"Demandez à {g[0]['donnees'].get('service')} le contenu et l'historique du compte"
+                f" « {compte} », par la voie légale.",
+                f"Cet ordinateur a synchronisé des fichiers avec ce compte : {len(g)} trace(s).",
+                *g,
+            )  # fmt: skip
+
+
 def _machines(liens: list[dict], externes: list[dict]) -> Iterator[dict]:
     adresses = {x["valeur"]: x for x in liens if x["genre"] == "adresse" and x["propose"]}
     vus = set()
@@ -247,6 +294,6 @@ def proposer(conn: psycopg.Connection, fiche: dict, liens: list[dict]) -> list[d
     externes = lire(EXTERNES, adresses=adresses) if adresses else []
     regles = (
         _scripts(constats), _journaux(constats), _archives(constats, effacements),
-        _supports(constats), _machines(liens, externes),
+        _supports(constats), _documents(lire(DOCUMENTS)), _machines(liens, externes),
     )  # fmt: skip
     return [p for regle in regles for p in list(regle)[:PAR_REGLE]]

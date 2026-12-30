@@ -66,6 +66,9 @@ JOURNAUX = {
     "web": (
         "journaux-web.zip", "Journaux de serveurs web extraits d'un disque", "journaux-web",
     ),
+    "documents": (
+        "documents.zip", "Courriels, documents et traces extraits d'un disque", "documents",
+    ),
     "fichier": ("fichier-extrait.zip", "Fichier extrait d'un disque", "fichier"),
 }  # fmt: skip
 # Une date fausse peut toucher les limites du calendrier : la correction ne les dépasse pas.
@@ -84,8 +87,9 @@ Motif = Annotated[
 Recherche = Annotated[str, StringConstraints(max_length=200)]
 Filtre = Annotated[str, StringConstraints(max_length=2000)] | None
 Outil = Literal[
-    "volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit", "web", "programme"
-]
+    "volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit", "web", "programme",
+    "documents",
+]  # fmt: skip
 
 
 def _page(recherche: str, page: int) -> dict:
@@ -278,7 +282,7 @@ class AvecMotif(BaseModel):
 
 
 class Versement(AvecMotif):
-    genre: Literal["windows", "web", "fichier"] = "windows"
+    genre: Literal["windows", "web", "documents", "fichier"] = "windows"
 
 
 @api.post("/analyses/{analyse_id}/annulation", status_code=204)

@@ -1,4 +1,4 @@
-import { CircleAlert, FileCheck, ListChecks, type LucideIcon, OctagonAlert, PenLine, ScrollText, Upload, Waypoints } from "lucide-react";
+import { CircleAlert, FileCheck, ListChecks, type LucideIcon, Mail, OctagonAlert, PenLine, ScrollText, Upload, Waypoints } from "lucide-react";
 import { useEffect, useState } from "react";
 import { dernieres, nommerOutil } from "./Analyses";
 import { compterGraves } from "./composants";
@@ -52,7 +52,13 @@ export function tachesDeLAffaire(vue: {
     return analyses.some((a) => tirees.has(a.preuve_id) && outils.includes(a.outil) && a.etat !== "annulee");
   };
   for (const a of dernieres(analyses).filter((x) => x.outil === "sleuthkit")) {
-    const { journal_windows = 0, journal_web = 0 } = a.constats ?? {};
+    const { journal_windows = 0, journal_web = 0, document_extrait = 0 } = a.constats ?? {};
+    if (document_extrait && !lus(a.preuve_id, ["documents"]))
+      taches.push({
+        titre: `Lire ${compter(document_extrait, "courriel, document ou trace", "courriels, documents et traces")} de ${nomDe(a.preuve_id)}`,
+        pourquoi: "Ils ont été sortis de l'image du disque, fichiers effacés compris.",
+        bouton: "Voir les fichiers", vers: `disque/${a.id}`, icone: Mail,
+      });
     for (const [nombre, sorte, outils] of [
       [journal_windows, "Windows", ["hayabusa", "plaso"]],
       [journal_web, "web", ["web"]],

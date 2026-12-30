@@ -18,6 +18,7 @@ OUTILS = {
     "volatility": "Volatility 3", "hayabusa": "Hayabusa", "plaso": "Plaso", "zeek": "Zeek",
     "sleuthkit": "The Sleuth Kit", "suricata": "Suricata", "web": "Journaux web",
     "programme": "Examen de programme", "extraction": "Extraction d'un fichier",
+    "documents": "Courriels et documents",
 }  # fmt: skip
 ETATS = {
     "en_attente": "en attente", "en_cours": "en cours", "terminee": "terminée",
@@ -42,6 +43,11 @@ TYPES = {
     "journal_web": "Journal de serveur web", "programme_examine": "Fichier examiné",
     "regle_yara": "Règle YARA reconnue", "capacite": "Capacité d'un programme",
     "texte_programme": "Texte d'un programme", "fichier_extrait": "Fichier extrait",
+    "document_extrait": "Fichier à lire", "programme_installe": "Programme installé",
+    "fichier_ouvert": "Fichier ouvert", "courriel": "Courriel", "document": "Document",
+    "message": "Message", "appel": "Appel", "contact": "Contact",
+    "fichier_en_ligne": "Stockage en ligne", "corbeille": "Mis à la corbeille",
+    "fichier_indexe": "Vu par l'index de recherche",
 }  # fmt: skip
 GENRES = {
     "adresse": "Adresse IP", "domaine": "Domaine", "programme": "Programme",

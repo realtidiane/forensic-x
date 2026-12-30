@@ -116,13 +116,8 @@ def _rendre(sortie: Sortie, lu: dict, source: str, programme: str | None, quand:
     sortie.constat(
         "fichier_ouvert", quand, "ouverture",
         lu | {"source": source, "programme": programme, "ouvertures": ouvertures,
-              "utilisateur": utilisateur(sortie.element.nom)} | sortie.element.place(),
+              "utilisateur": sortie.element.utilisateur()} | sortie.element.place(),
     )  # fmt: skip
-
-
-def utilisateur(chemin: str) -> str | None:
-    m = re.search(r"(?:^|/)(?:Users|Documents and Settings)/([^/]+)/", chemin, re.I)
-    return m and m[1]
 
 
 def lire_lnk(chemin: Path, sortie: Sortie) -> None:
@@ -257,6 +252,51 @@ def prefetch(chemin: Path, sortie: Sortie) -> None:
                     "entree": sortie.element.place()["entree"],
                 },
             )  # fmt: skip
+
+
+def poubelle_xp(chemin: Path, sortie: Sortie) -> bool:
+    """`INFO2`, le registre de la corbeille jusqu'à Windows XP : 800 octets par fichier jeté."""
+    with chemin.open("rb") as f:
+        tete = f.read(20)
+        if len(tete) < 20 or struct.unpack_from("<I", tete, 12)[0] != 800:
+            return False
+        sid = re.search(r"(S-1-5-21-[\d-]+)", sortie.element.nom)
+        trouve = False
+        while len(fiche := f.read(800)) == 800:
+            numero, lecteur, quand, octets = struct.unpack_from("<IIQI", fiche, 264)
+            origine = fiche[284:].decode("utf-16-le", "replace").partition("\0")[0]
+            date = _utc(filetime(quand))
+            # Restauré ou vidé, un fichier perd ici la première lettre de son chemin court.
+            if not date or not re.match(r"[A-Za-z]:\\|\\\\", origine):
+                continue
+            trouve = True
+            suffixe = re.search(r"\.[^.\\]*$", origine)
+            nom = f"D{chr(97 + lecteur % 26)}{numero}{suffixe[0] if suffixe else ''}"
+            sortie.constat(
+                "corbeille", date, "effacement",
+                {
+                    "chemin_origine": propre(origine), "octets": octets, "sid": sid and sid[1],
+                    "contenu": sortie.element.place()["fichier"].rpartition("/")[0] + "/" + nom,
+                    "sorti_de_la_corbeille": fiche[4] == 0 or None,
+                } | sortie.element.place(),
+            )  # fmt: skip
+    return trouve
+
+
+def pense_betes_10(chemin: Path) -> dict:
+    """`plum.sqlite` de Windows 10 : une ligne par note."""
+    import sqlite3
+
+    mode = "ro" if Path(f"{chemin}-wal").exists() else "ro&immutable=1"
+    try:
+        with contextlib.closing(sqlite3.connect(f"file:{chemin}?mode={mode}", uri=True)) as c:
+            c.text_factory = lambda x: x.decode("utf-8", "replace")
+            lignes = c.execute("SELECT Text FROM Note LIMIT 5000").fetchall()
+    except sqlite3.Error as e:
+        raise Illisible("pense-bêtes abîmés") from e
+    # Chaque paragraphe commence par son identifiant : « \id=… ».
+    notes = [re.sub(r"\\id=[0-9a-f-]+ ?", "", str(x or "")) for (x,) in lignes]
+    return {"titre": f"Pense-bêtes ({len(notes)})", "texte": "\n---\n".join(notes)}
 
 
 def pense_betes(chemin: Path) -> dict:

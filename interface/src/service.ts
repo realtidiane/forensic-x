@@ -111,6 +111,17 @@ export type TypeConstat =
   | "capacite"
   | "texte_programme"
   | "fichier_extrait"
+  | "document_extrait"
+  | "programme_installe"
+  | "fichier_ouvert"
+  | "courriel"
+  | "document"
+  | "message"
+  | "appel"
+  | "contact"
+  | "fichier_en_ligne"
+  | "corbeille"
+  | "fichier_indexe"
   | TypeReseau;
 
 export interface Analyse {

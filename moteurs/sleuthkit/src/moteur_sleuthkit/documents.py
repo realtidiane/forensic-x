@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .journaux import BLOC, CONTENU, RESERVE, Copier
+from .traces import CHROMIUM, FIREFOX
 
 ARCHIVE = "documents.zip"
 FICHIERS_MAX = 20_000
@@ -34,7 +35,7 @@ BOITES = re.compile(
 TRACES = re.compile(
     r"/.*/Recent/(?:.*/)?[^/]+\.(?:lnk|automaticDestinations-ms|customDestinations-ms)"
     r"|/(?:Users|Documents and Settings)/[^/]+/(?:Desktop|Bureau)/[^/]+\.lnk"
-    r"|/\$Recycle\.Bin/[^/]+/\$I[^/]+"
+    r"|/\$Recycle\.Bin/[^/]+/\$I[^/]+|/RECYCLER/[^/]+/INFO2"
     r"|/Windows/Prefetch/[^/]+\.pf"
     r"|/.*/(?:StickyNotes\.snt|plum\.sqlite|Windows\.edb)"
     r"|/.*/Google/Drive/(?:.*/)?(?:sync_log\.log|snapshot\.db)",
@@ -150,6 +151,10 @@ def _membre(d: dict) -> zipfile.ZipInfo:
             "modifie_le": d["modifie_le"],
             "efface": d["efface"],
             "cliche_du": d.get("cliche_du"),
+            # Les historiques des navigateurs que `traces` lit déjà.
+            "lu": not d["efface"]
+            and not d.get("cliche_du")
+            and bool(CHROMIUM.fullmatch(d["chemin"]) or FIREFOX.fullmatch(d["chemin"])),
         }  # fmt: skip
     ).encode()
     return membre

@@ -2,6 +2,8 @@
 
 import io
 import itertools
+import json
+import plistlib
 import re
 import struct
 import warnings
@@ -13,7 +15,7 @@ from xml.etree import ElementTree  # noqa: S405
 
 from .lu import Illisible, iso
 from .texte import TEXTE_MAX, decoder, html, paragraphes, propre, rtf
-from .windows import pense_betes
+from .windows import pense_betes, pense_betes_10
 
 XML_MAX = 64 * 1024**2
 PAGES_MAX = 300
@@ -422,11 +424,23 @@ def image(chemin: Path) -> dict:
     return lu
 
 
+def liste_apple(chemin: Path) -> dict:
+    """Une liste de propriétés Apple, en texte."""
+    if chemin.stat().st_size > 32 * 1024**2:
+        raise Illisible("liste de propriétés trop grosse")
+    try:
+        lu = plistlib.loads(chemin.read_bytes())
+        return {"texte": json.dumps(lu, ensure_ascii=False, indent=1, default=str)[:200_000]}
+    except Exception as e:
+        raise Illisible("liste de propriétés abîmée") from e
+
+
 LECTEURS: dict[str, Callable[[Path], dict]] = {
     "docx": docx, "pptx": pptx, "xlsx": xlsx, "xps": xps,
     **dict.fromkeys(("odt", "ods", "odp"), opendocument),
     **{x: ole(x) for x in ("doc", "xls", "ppt", "chiffre", "ole")},
-    "snt": pense_betes, "pdf": pdf, "rtf": lire_rtf, "html": page_web, 
+    "snt": pense_betes, "plum": pense_betes_10, "pdf": pdf, "rtf": lire_rtf, "html": page_web,
+    "plist": liste_apple,
     "svg": texte, "xml": texte, "texte": texte,
     **dict.fromkeys(("jpeg", "png", "gif", "tiff", "bmp", "webp", "psd"), image),
 }  # fmt: skip

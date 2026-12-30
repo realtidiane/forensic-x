@@ -11,7 +11,7 @@ from ipaddress import IPv4Address, IPv6Address, ip_address
 from urllib.parse import unquote, urlsplit
 
 # À augmenter quand la lecture change : les analyses déjà faites sont alors relues.
-VERSION = 1
+VERSION = 2
 VALEUR_MAX = 300
 
 # Un point d'appui est un fait qui rend un élément digne d'attention, jamais une preuve.
@@ -29,6 +29,12 @@ ATTAQUE_WEB = "attaque_web"
 EXAMINE = "examine"
 # Ce texte était caché : le programme le déchiffre ou le construit.
 TEXTE_CACHE = "texte_cache"
+# Le document d'une personne, pas un fichier livré avec Windows ou avec un programme.
+DOCUMENT = "document"
+# Le nom annonce un genre de fichier, le contenu en est un autre.
+DEGUISE = "deguise"
+# Joint à un courriel, ou rangé dans un stockage en ligne.
+TRANSMIS = "transmis"
 # L'inverse d'un point d'appui : la capture montre le nom demandé avant de joindre cette adresse.
 NOMMEE = "nommee"
 
@@ -70,8 +76,22 @@ HABITUEL = re.compile(r"\\appdata\\local\\(microsoft|programs|google|packages)\\
 SANS_ELEMENT = (
     "partition", "systeme", "certificat", "modification_fichier", "journal_windows",
     "peripherique_usb", "journal_web", "visiteur_web", "fichier_extrait",
-    "regle_yara", "capacite",
+    "regle_yara", "capacite", "programme_installe", "contact", "appel", "fichier_indexe",
 )  # fmt: skip
+# Ce qu'une personne écrit ou reçoit. Un texte, une icône ou une page web se retrouvent partout.
+CONTENU_PERSONNEL = re.compile(
+    r"document|classeur|présentation|texte (?:RTF|Open)|PDF|archive|bloc-notes|base Access|image"
+)
+EXTENSION_PERSONNELLE = re.compile(
+    r"\.(?:docx?|docm|xlsx?|xlsm|xlsb|pptx?|pptm|od[tsp]|pdf|rtf|zip|7z|rar|jpe?g|png|tiff?|heic|one)$",
+    re.IGNORECASE,
+)
+DU_SYSTEME = re.compile(
+    r"^/(?:windows|program files|programdata|users/(?:public|default|all users))\b"
+    r"|/appdata/|/cache/",
+    re.IGNORECASE,
+)
+ADRESSE_DE_COURRIEL = re.compile(r"[\w.+-]{1,64}@[\w.-]{1,190}\.[a-z]{2,24}", re.IGNORECASE)
 # Volatility ne lit que les quatorze premiers caractères du nom d'un processus.
 NOM_COUPE = 14
 
@@ -250,6 +270,26 @@ def relever(type_: str, d: dict) -> Releve:
                 r.hote(nom)
         case "fichier_disque" | "changement_fichier":
             _fichier(r, type_, d)
+        case "document" | "document_extrait":
+            _document(r, d)
+        case "courriel":
+            _courriel(r, d)
+        case "message":
+            r.texte(d.get("texte"))
+        case "fichier_en_ligne":
+            r.empreinte(d.get("md5"))
+            r.appuyer(TRANSMIS)
+            r.nom_de_fichier(re.split(r"[\\/]", str(d.get("nom") or ""))[-1])
+            r.compte(d.get("compte"))
+        case "corbeille":
+            r.chemin(d.get("chemin_origine"))
+        case "fichier_ouvert":
+            r.commande(d.get("cible"))
+            r.commande(d.get("arguments"))
+            r.compte(d.get("utilisateur"))
+            r.machine(d.get("ordinateur"))
+            if str(d.get("cible") or "").startswith("\\\\"):
+                r.machine_ou_adresse(str(d["cible"])[2:].partition("\\")[0])
         case "tache_planifiee" | "service_windows" | "demarrage_automatique":
             r.commande(d.get("commande"))
             r.commande(d.get("arguments"))
@@ -355,6 +395,36 @@ def _fichier(r: Releve, type_: str, d: dict) -> None:
         r.appuyer(DOSSIER, "empreinte")
     if d.get("efface"):
         r.appuyer(EFFACE)
+
+
+def _document(r: Releve, d: dict) -> None:
+    chemin = str(d.get("fichier") or d.get("chemin") or "")
+    r.empreinte(d.get("sha256"))
+    contenu = d.get("contenu")
+    personnel = (
+        CONTENU_PERSONNEL.search(contenu) if contenu else EXTENSION_PERSONNELLE.search(chemin)
+    )
+    if personnel and not DU_SYSTEME.search(chemin):
+        r.appuyer(DOCUMENT)
+        if d.get("extension_trompeuse"):
+            r.appuyer(DEGUISE)
+    if d.get("courriel_sujet") or d.get("courriel_de"):
+        r.appuyer(TRANSMIS)
+    if d.get("efface"):
+        r.appuyer(EFFACE)
+    r.nom_de_fichier(re.split(r"[\\/]", chemin)[-1])
+
+
+def _courriel(r: Releve, d: dict) -> None:
+    r.adresse(d.get("adresse_ip"))
+    for champ in ("de", "a", "cc", "cci"):
+        for adresse in ADRESSE_DE_COURRIEL.findall(str(d.get(champ) or "")[:8000]):
+            r.compte(adresse)
+    for lien in str(d.get("liens") or "")[:40_000].splitlines():
+        if lien.startswith("http"):
+            r.lien_web(lien)
+    for nom in str(d.get("pieces") or "").splitlines():
+        r.nom_de_fichier(nom)
 
 
 def _alerte(r: Releve, d: dict) -> None:

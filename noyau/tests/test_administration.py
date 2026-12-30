@@ -27,7 +27,7 @@ def test_moteurs(client, analyses, analyse, suivi, repondre):
     (analyses / "hayabusa" / "resultats" / ".prepare").touch()
 
     moteurs, texte = lire(client)
-    assert len(moteurs) == 9
+    assert len(moteurs) == 10
     assert moteurs["zeek"]["vie"] == "pret"
     assert moteurs["hayabusa"]["vie"] == "prepare"
     assert moteurs["plaso"]["vie"] == moteurs["suricata"]["vie"] == "muet"

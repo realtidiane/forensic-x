@@ -30,6 +30,7 @@ NOMS = {
     "asf": "média Windows Media", "amr": "son AMR", "flv": "vidéo Flash", "mpeg": "vidéo MPEG",
     "html": "page web", "xml": "fichier XML", "texte": "texte", "vide": "fichier vide",
     "vcf": "carnet de contacts", "snt": "pense-bêtes de Windows",
+    "plum": "pense-bêtes de Windows",
     "prefetch": "trace d'exécution (prefetch)", "edb": "base ESE",
     "corbeille": "fiche de corbeille",
     "liste_auto": "liste de raccourcis", "liste_fixe": "liste de raccourcis",
@@ -160,6 +161,8 @@ def reconnaitre(chemin: Path, nom: str) -> str:
         return "prefetch"
     if tete[4:8] == b"\xef\xcd\xab\x89":
         return "edb"
+    if nom.lower().endswith("plum.sqlite") and tete.startswith(b"SQLite format 3\0"):
+        return "plum"
     for debut, nature in DEBUTS:
         if tete.startswith(debut):
             return nature

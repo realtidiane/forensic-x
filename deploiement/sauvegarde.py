@@ -33,6 +33,7 @@ OUTILS = (
     "sleuthkit",
     "web",
     "programme",
+    "documents",
     "extraction",
 )
 # Tout ce qui peut écrire dans une base ou dans un résultat.

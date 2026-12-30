@@ -34,6 +34,9 @@ def test_dates(question, du, au):
         ("Les fichiers effacés", ["changement_fichier"], ""),
         ("Quels fichiers ont été téléchargés ?", ["telechargement_web"], ""),
         ("Quelles techniques ATT&CK le programme emploie-t-il ?", ["capacite"], ""),
+        ("Les courriels effacés", ["courriel"], ""),
+        ("Quels documents ont été ouverts ?", ["fichier_ouvert"], ""),
+        ("Les fichiers mis à la corbeille", ["corbeille"], ""),
         # Dans le doute, on cherche partout.
         ("Où apparaît 203.0.113.24 ?", [], "203.0.113.24"),
         ("Je cherche facture.pdf", [], "facture.pdf"),

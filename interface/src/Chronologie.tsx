@@ -4,6 +4,7 @@ import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange,
 import { Bande } from "./Bande";
 import { Attente, Erreur, Gravite, Icone, Titre } from "./composants";
 import { DetailConstat } from "./DetailConstat";
+import { decrireDocument } from "./Documents";
 import { ecrireInstant, formaterAvance, lireInstant } from "./format";
 import { Citer } from "./Rapport";
 import { appeler, type ConstatDate, type Preuve } from "./service";
@@ -358,7 +359,7 @@ export function decrire(c: ConstatDate, sansGravite = false): ReactNode {
           {!datee
             ? "Programme connu de Windows"
             : type_date === "execution"
-            ? "Dernier lancement connu"
+            ? "Lancement noté par Windows"
             : type_date === "modification"
               ? "Programme modifié, connu de Windows"
               : "Programme noté à l'inventaire de Windows"}{" "}
@@ -396,6 +397,18 @@ export function decrire(c: ConstatDate, sansGravite = false): ReactNode {
           {datee ? "Dernière saisie" : "Saisie"} de {texte(d.utilisateur)} : <Saisie donnees={d} />
         </>
       );
+    case "courriel":
+    case "document":
+    case "message":
+    case "appel":
+    case "contact":
+    case "fichier_ouvert":
+    case "corbeille":
+    case "fichier_en_ligne":
+    case "fichier_indexe":
+    case "document_extrait":
+    case "programme_installe":
+      return decrireDocument(type, type_date, d);
     case "reglage_windows":
       return <Resume constat={c} type={type} />;
     case "requete_web":

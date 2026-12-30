@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 
 OUTILS = (
     "volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit", "web", "programme",
-    "extraction",
+    "documents", "extraction",
 )  # fmt: skip
 # Un moteur donne signe de vie toutes les deux secondes, sauf pendant une analyse.
 DELAI_VIE = 30

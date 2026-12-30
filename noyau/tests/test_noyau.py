@@ -435,6 +435,18 @@ def test_verser_les_journaux_web_d_un_disque(client, suivi, analyse, repondre, r
     assert "serveurs web" in extrait["nature"]
 
 
+def test_verser_les_documents_d_un_disque(client, suivi, analyse, repondre, registre):
+    sorties = {"constats.jsonl": hashlib.sha256(b"").hexdigest()}
+    dossier = repondre(sha256_sorties=sorties | {"bruts/documents.zip": "e" * 64})
+    suivi.avancer()
+    (dossier / "bruts").mkdir()
+    (dossier / "bruts" / "documents.zip").write_bytes(b"docs")
+    corps = {"motif": "Suite", "genre": "documents"}
+    assert client.post(f"/api/analyses/{analyse}/journaux", json=corps).status_code == 201
+    (extrait,) = registre.extraits
+    assert extrait["contenu"] == b"docs" and extrait["prefixe"] == "documents"
+
+
 def test_analyse_echouee_sans_manifeste(client, suivi, analyse, analyses):
     dossier = analyses / "volatility" / "resultats" / analyse
     dossier.mkdir()
@@ -525,8 +537,8 @@ def test_export(client, suivi, analyse, repondre, registre, analyses):
     assert lignes[0]["sources"] == "bruts/windows.pslist.json:0"
     assert tableau("journal.csv")[0]["motif"] == "'=1+1"
     assert sorted(p.name for p in analyses.iterdir()) == [
-        "extraction", "hayabusa", "plaso", "programme", "sleuthkit", "suricata", "volatility",
-        "web", "zeek",
+        "documents", "extraction", "hayabusa", "plaso", "programme", "sleuthkit", "suricata",
+        "volatility", "web", "zeek",
     ]  # fmt: skip
 
 

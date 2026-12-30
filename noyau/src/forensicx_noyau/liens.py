@@ -18,6 +18,8 @@ from psycopg_pool import ConnectionPool
 from .elements import (
     ALERTE,
     ATTAQUE_WEB,
+    DEGUISE,
+    DOCUMENT,
     DOSSIER,
     EFFACE,
     EXAMINE,
@@ -29,12 +31,13 @@ from .elements import (
     SANS_ELEMENT,
     TELECHARGEMENT,
     TEXTE_CACHE,
+    TRANSMIS,
     VERSION,
     relever,
 )
 
 # À augmenter quand une règle change : l'avis d'un analyste dit sur quelle version il porte.
-VERSION_REGLES = 4
+VERSION_REGLES = 5
 # La même connexion, ports compris, est dans deux preuves.
 CONNEXION = "meme_connexion"
 # Ce qui suffit à proposer un lien entre deux preuves d'origines différentes. Même une empreinte
@@ -43,10 +46,12 @@ SUFFISANTS = {
     "adresse": {INTERNET, ALERTE, CONNEXION, TELECHARGEMENT, ATTAQUE_WEB, EXAMINE},
     "domaine": {ALERTE, TELECHARGEMENT, TEXTE_CACHE},
     "programme": {ALERTE, INTERNET, TELECHARGEMENT, INJECTION, DOSSIER},
-    "empreinte": {ALERTE, TELECHARGEMENT, INJECTION, DOSSIER, EFFACE, EXAMINE},
+    "empreinte": {
+        ALERTE, TELECHARGEMENT, INJECTION, DOSSIER, EFFACE, EXAMINE, DOCUMENT, DEGUISE, TRANSMIS,
+    },
     "compte": {ALERTE},
     "machine": {IDENTIFIEE},
-}
+}  # fmt: skip
 GENRES = ("adresse", "domaine", "programme", "empreinte", "compte", "machine")
 ELOIGNEES = timedelta(days=1)
 COMPTES_COURANTS = {

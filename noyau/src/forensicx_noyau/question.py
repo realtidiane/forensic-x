@@ -64,6 +64,27 @@ INDICES = [
         ("alerte", r"alertes?"),
         ("capacite", r"capacites?|techniques?|(sait|peut|sache) faire|chiffrement"),
         ("texte_programme", r"textes? .*(programme|binaire|lisible)s?|chaines? de caracteres"),
+        (
+            "courriel",
+            r"(courriel|mail|e-mail|email)s?|messagerie|outlook|boites? (mail|aux lettres)",
+        ),
+        (
+            "appel",
+            r"appels? (telephoniques?|recus?|emis|manques?|entrants?|sortants?)",
+        ),
+        ("message", r"sms|mms|whatsapp|messages? (envoye|recu|ecrit)s?|conversations?"),
+        ("contact", r"contacts?|carnets? d'adresses|repertoires? telephoniques?"),
+        ("corbeille", r"corbeille"),
+        ("fichier_en_ligne", r"google drive|dropbox|onedrive|icloud|stockages? en ligne|cloud"),
+        (
+            "programme_installe",
+            r"(programmes?|logiciels?) .*installes?|installe\w* .*(programme|logiciel)s?",
+        ),
+        (
+            "fichier_ouvert",
+            r"(fichiers?|dossiers?|documents?) .*(ouvert|consulte)\w*"
+            r"|ouvert\w* .*(fichier|dossier|document)s?",
+        ),
         ("zone_executable", r"(code|memoire) .*(injecte|cache|executable)|injecte"),
         ("tache_planifiee", r"taches?"),
         ("service_windows", r"services?"),
@@ -108,6 +129,7 @@ INDICES = [
             r"(programmes?|logiciels?).* (execute|lance|ouvert)\w*|ete (lance|execute)\w*",
         ),
         ("fichier_disque", r"(fichiers?|documents?|est) .*disque"),
+        ("document", r"documents?|fichiers? (word|excel|powerpoint|pdf)|photos?"),
     )
 ]
 # Un nom propre se reconnaît à sa majuscule, ou à sa place dans la phrase.

@@ -2,7 +2,6 @@
 
 import contextlib
 import json
-import plistlib
 import re
 import sqlite3
 import struct
@@ -307,7 +306,8 @@ def _visite(s: Sortie, navigateur: str, quand: datetime | None, adresse: object,
         "visite_web", quand, "visite",
         {
             "adresse": propre(_texte(adresse), 8000), "titre": propre(_texte(titre), 2000),
-            "visites": visites if isinstance(visites, int) else None, "utilisateur": None,
+            "visites": visites if isinstance(visites, int) else None,
+            "utilisateur": s.element.utilisateur(),
             "navigateur": navigateur, "profil": None, "chemin": s.element.place()["fichier"],
         },
     )  # fmt: skip
@@ -335,7 +335,8 @@ def chromium(b: Base, s: Sortie) -> bool:
                     "adresse": propre(_texte(x["url"]), 8000),
                     "cible": propre(_texte(x["cible"]), 2000),
                     "octets": x["o"] if isinstance(x["o"], int) else None, "complet": None,
-                    "page": None, "utilisateur": None, "navigateur": "Chrome ou proche",
+                    "page": None, "utilisateur": s.element.utilisateur(),
+                    "navigateur": "Chrome ou proche",
                     "profil": None, "chemin": s.element.place()["fichier"],
                 },
             )  # fmt: skip
@@ -515,12 +516,3 @@ def google_takeout(chemin: Path, sortie: Sortie) -> bool:
             _visite(sortie, "Chrome (Google Takeout)", seconde(x["time_usec"] / 1e6), x.get("url"),
                     x.get("title"))  # fmt: skip
     return True
-
-
-def liste_apple(chemin: Path) -> str:
-    """Une liste de propriétés Apple, en texte."""
-    try:
-        lu = plistlib.loads(chemin.read_bytes())
-    except Exception as e:
-        raise Illisible("liste de propriétés abîmée") from e
-    return json.dumps(lu, ensure_ascii=False, indent=1, default=str)[:200_000]

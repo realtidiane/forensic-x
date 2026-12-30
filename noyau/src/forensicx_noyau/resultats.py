@@ -34,6 +34,9 @@ TypeConstat = Literal[
     "requete_web", "visiteur_web", "journal_web",
     "programme_examine", "regle_yara", "capacite", "texte_programme",
     "fichier_extrait",
+    "document_extrait", "programme_installe", "fichier_ouvert",
+    "courriel", "document", "message", "appel", "contact", "fichier_en_ligne", "corbeille",
+    "fichier_indexe",
 ]  # fmt: skip
 
 

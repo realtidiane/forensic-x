@@ -11,7 +11,10 @@ from pathlib import Path
 # Un fichier trouvé dans un autre : pièce jointe, membre d'une archive.
 CONTENU_MAX = 8 * 1024**3
 # Rangé par le moteur disque : volume-PARTITION/entree-ENTREE/chemin d'origine.
+PROFIL = re.compile(r"(?:^|/)(?:Users|Documents and Settings|home)/([^/]+)/", re.I)
 RANGE = re.compile(r"volume-(\d+)/entree-([\w.-]+)/(.+)", re.S)
+
+HISTORIQUES = {"visite_web", "telechargement_web"}
 
 
 class Illisible(Exception):
@@ -45,6 +48,11 @@ class Element:
         return self.situer(self.nom) | {
             "efface": disque.get("efface"), "cliche_du": disque.get("cliche_du"),
         }  # fmt: skip
+
+    def utilisateur(self) -> str | None:
+        """Le compte dont le profil contient ce fichier, d'après son chemin."""
+        m = PROFIL.search(self.nom)
+        return m and m[1]
 
     def cree(self) -> datetime | None:
         return _iso_lu((self.disque or {}).get("cree_le"))
@@ -85,9 +93,12 @@ class Sortie:
                 return
             self.vus.add(cle)
         donnees |= self.commun
+        # Le moteur disque a déjà rendu les lignes présentes de cet historique, pas les effacées.
+        deja = type_ in HISTORIQUES and not self.commun and (self.element.disque or {}).get("lu")
         self.ecrire(
             "constat",
             {
+                "deja": bool(deja),
                 "type": type_, "date": iso(date), "type_date": type_date if date else None,
                 "donnees": donnees,
             },
