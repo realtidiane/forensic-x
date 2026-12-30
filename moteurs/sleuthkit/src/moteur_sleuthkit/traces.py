@@ -169,11 +169,15 @@ def lire_chromium(base: Path) -> Iterator[tuple[str, str | None, dict]]:
                 "visite_web", _date(EPOQUE_WINDOWS, quand),
                 {"adresse": _couper(adresse), "titre": _couper(titre), "visites": nombre},
             )  # fmt: skip
+        # Les versions de Chrome d'avant 2016 ne notent pas la page d'où vient un téléchargement.
+        colonnes = {nom for _, nom, *_ in c.execute("PRAGMA table_info(downloads)")}
+        origine = next((f"d.{n}" for n in ("tab_url", "referrer") if n in colonnes), "NULL")
         for quand, adresse, cible, recus, total, page in _lignes(
             c,
-            "SELECT d.start_time, (SELECT url FROM downloads_url_chains WHERE id = d.id"
+            # « origine » est un nom de colonne choisi ci-dessus, pas un texte de la preuve.
+            "SELECT d.start_time, (SELECT url FROM downloads_url_chains WHERE id = d.id"  # noqa: S608
             " ORDER BY chain_index DESC LIMIT 1), d.target_path, d.received_bytes, d.total_bytes,"
-            " d.tab_url FROM downloads d ORDER BY d.start_time, d.id",
+            f" {origine} FROM downloads d ORDER BY d.start_time, d.id",
         ):
             yield (
                 "telechargement_web", _date(EPOQUE_WINDOWS, quand),

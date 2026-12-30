@@ -3,18 +3,45 @@
 Lance The Sleuth Kit 4.15.0 sur une image de disque et rend, au
 [format commun](../../docs/format-analyses.md), ses partitions et ses fichiers, effacés compris.
 
-**Entrée** : une image brute (`.dd`, `.img`, `.raw`) une image E01, ou une archive
-`.zip` avec tous les morceaux d'une image E01 (`.E01`, `.E02`…). L'archive est dépliée le temps de
-l'analyse : prévoir sa taille en place libre.
+## Ce qui se dépose
+
+| Sorte | Formats |
+| --- | --- |
+| Image brute | `.dd`, `.img`, `.raw`, `.bin`, entière ou coupée (`.001`, `.002`…) |
+| Image EnCase | `.E01`, seule ou en morceaux (`.E01`, `.E02`…) |
+| CD, DVD, Blu-ray | ISO 9660 et UDF, disques gravés en plusieurs fois compris |
+| Disque de machine virtuelle | VMDK (en un ou plusieurs fichiers), VHD, VHDX, VDI, QCOW2, DMG |
+
+Tous les morceaux d'une image se déposent dans une seule archive ZIP, 7-Zip, RAR ou TAR. Une image
+seule peut aussi être compressée (`.gz`, `.bz2`, `.xz`). Prévoir la taille du disque déplié en place
+libre : l'archive et le disque virtuel sont convertis en image brute le temps de l'analyse. DMG n'a
+pas été essayé sur un vrai fichier.
+
+Systèmes de fichiers lus : NTFS, FAT, exFAT, ext2 à ext4, HFS+, UFS, ISO 9660, YAFFS2 (The Sleuth
+Kit) et UDF (lecteur écrit pour la plateforme).
+
+**Ne se lisent pas** : Ex01, L01, AD1, AFF, l'instantané d'une machine virtuelle sans son disque de
+départ, un volume chiffré (BitLocker, LUKS), LVM ou APFS. Le message dit ce qui manque.
 
 ## Ce que l'analyste doit savoir
 
-- Le moteur lit les noms, les tailles et les dates. Il ne garde le contenu que de cinq
-  sortes de fichiers, s'ils ne sont pas effacés : les journaux Windows de
+- Le moteur lit les noms, les tailles et les dates. Il ne garde le contenu que de six
+  sortes de fichiers : les documents, courriels et traces d'ouverture (`bruts/documents.zip`, voir
+  plus bas) et, s'ils ne sont pas effacés, les journaux Windows de
   `Windows/System32/winevt/Logs` (`bruts/journaux-windows.zip`), les journaux
   des accès des serveurs web (`bruts/journaux-web.zip`), les tâches planifiées et
   l'historique des navigateurs (`bruts/traces-windows.zip`), et le registre de Windows, dont seules
   les clés utiles sont transcrites (`bruts/registre.txt`). La même image rend toujours les mêmes sorties.
+- Documents : `bruts/documents.zip` réunit les messageries, les documents, les photos, les bases de
+  téléphone et les traces d'ouverture de Windows, effacés et anciennes versions compris. Le
+  [moteur des documents](../documents/README.md) les lit. Sur un disque avec un système, les
+  dossiers du système et des programmes sont laissés de côté ; sur une clé ou un CD, tout est pris.
+  Au plus 20 000 fichiers et 12 Go, messageries d'abord : le message dit ce qui n'a pas tenu.
+- Anciennes versions : Windows garde des clichés d'un volume (« versions précédentes »). Les fichiers
+  de chaque cliché qui ont changé ou disparu depuis sont listés avec sa date (`cliche_du`). Un
+  fichier effacé avec soin peut y être resté.
+- CD et DVD gravés en plusieurs fois : un fichier « effacé » reste sur le disque. Chaque gravure est
+  relue, et les fichiers disparus sont rendus comme effacés, avec leur contenu.
 - Serveurs web : les journaux d'Apache, de nginx, de Tomcat et d'IIS sont reconnus à leur nom usuel
   (`access.log`, `W3SVC1/u_ex….log`, le dossier `log/nginx`…), sur tous les systèmes de fichiers. Un
   nom inhabituel n'est pas vu : il faut alors déposer ce journal à part.
@@ -29,12 +56,11 @@ l'analyse : prévoir sa taille en place libre.
 - Historique web : Chrome, Edge, Brave, Vivaldi, Opera, Firefox, et la base commune d'Internet
   Explorer et de l'Explorateur (`WebCacheV01.dat`), qui note aussi des fichiers ouverts et des
   serveurs FTP. Une navigation privée ou un historique effacé n'y sont pas. Une visite ne dit pas
-  qui était devant l'écran. Les restes de lignes effacées à l'intérieur d'une base ne sont pas
-  cherchés : `bruts/traces-windows.zip` permet de les fouiller avec un outil spécialisé. Pour
-  Internet Explorer, seule la dernière visite de chaque page est sûre.
-- Registre de Windows : programmes lancés, démarrages automatiques, services, comptes, clés USB,
-  saisies et réglages, d'après `SOFTWARE`, `SYSTEM`, `SAM`, `Amcache.hve` et le `NTUSER.DAT` de
-  chaque compte. Les changements encore dans les journaux d'une ruche (`.LOG1`, `.LOG2`) y sont
+  qui était devant l'écran. Les lignes effacées à l'intérieur d'une base sont cherchées par le
+  moteur des documents. Pour Internet Explorer, seule la dernière visite de chaque page est sûre.
+- Registre de Windows : programmes lancés et installés, démarrages automatiques, services, comptes, clés
+  USB, dossiers et fichiers ouverts, mots cherchés, partages réseau, saisies et réglages, d'après
+  `SOFTWARE`, `SYSTEM`, `SAM`, `Amcache.hve`, le `NTUSER.DAT` et le `UsrClass.dat` de chaque compte. Les changements encore dans les journaux d'une ruche (`.LOG1`, `.LOG2`) y sont
   repris, sauf ceux du format d'avant Windows 8.1 : le message le dit alors.
 - UserAssist et BAM prouvent un lancement. Amcache et ShimCache montrent qu'un programme a été vu par
   Windows, pas qu'il a été lancé. ShimCache n'est lu qu'à partir de Windows 8.1.
@@ -54,9 +80,6 @@ l'analyse : prévoir sa taille en place libre.
   telles qu'écrites, donc pas en UTC.
 - Sous NTFS, un fichier a deux jeux de dates. Celles du nom (`nom_cree_le`, `nom_modifie_le`) se
   falsifient moins facilement que les autres : un écart mérite un regard.
-- Un volume chiffré (BitLocker, LUKS), LVM ou APFS n'est pas lu, et l'analyse est « incomplète ».
-- Les disques virtuels VMDK et VHD ne sont pas pris : un VMDK peut désigner d'autres fichiers à
-  ouvrir, donc la copie d'une autre affaire.
 
 ## Extraire un fichier
 

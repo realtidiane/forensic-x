@@ -16,6 +16,7 @@ from typing import TextIO
 
 import pyregf
 
+from . import dossiers
 from .journaux import BLOC, RESERVE, Copier
 from .traces import EPOQUE_UNIX, EPOQUE_WINDOWS, Illisible, _couper, _date, _presents, ecrivable
 
@@ -23,17 +24,21 @@ TRANSCRIPTION = "registre.txt"
 RUCHE = re.compile(
     r"/Windows/System32/config/(?P<nom>SOFTWARE|SYSTEM|SAM)"
     r"|/Windows/AppCompat/Programs/(?P<amcache>Amcache\.hve)"
-    r"|/(?:Users|Documents and Settings|Windows/ServiceProfiles)/(?P<compte>[^/]+)/NTUSER\.DAT",
+    r"|/(?:Users|Documents and Settings|Windows/ServiceProfiles)/(?P<compte>[^/]+)/NTUSER\.DAT"
+    r"|/(?:Users|Documents and Settings)/(?P<classe>[^/]+)/(?:AppData/Local|Local Settings"
+    r"/Application Data)/Microsoft/Windows/UsrClass\.dat",
     re.IGNORECASE,
 )
 # La première donne le nom des comptes, dont les suivantes ne connaissent que le numéro.
-ORDRE = ("SOFTWARE", "SAM", "SYSTEM", "AMCACHE", "COMPTE")
+ORDRE = ("SOFTWARE", "SAM", "SYSTEM", "AMCACHE", "COMPTE", "CLASSE")
 SUITES = (".LOG1", ".LOG2")
 RUCHES_MAX = 500
 OCTETS_MAX = 1024**3
 # Lus en mémoire. Ceux de Windows tiennent en quelques dizaines de mégaoctets.
 JOURNAL_OCTETS_MAX = 256 * 1024**2
 CLES_MAX = 100_000
+DOSSIERS_PROFONDEUR_MAX = 50
+COMPTES_OUTLOOK = "9375CFF0413111d3B88A00104B2A6676"
 ENTETE = 4096
 SECTEUR = 512
 GRAINE = 0x82EF4D887A4E55C5
@@ -317,6 +322,7 @@ def lire_software(ruche: Ruche, comptes: dict[str, str]) -> Iterator[Lu]:
         yield from _reglage(cle, "Installation de Windows", installee, installee)
         yield from _reglage(cle, "Propriétaire déclaré", cle.texte("RegisteredOwner"))
     yield from _demarrages(ruche, "", None)
+    yield from _programmes(ruche, "", None)
     if cle := ruche.cle(r"Microsoft\Windows NT\CurrentVersion\Winlogon"):
         # Leur valeur normale est connue : seul un ajout se remarque.
         for nom, normales in (
@@ -336,6 +342,23 @@ def lire_software(ruche: Ruche, comptes: dict[str, str]) -> Iterator[Lu]:
                 "emplacement": cle.chemin[:500], "utilisateur": None,
             }  # fmt: skip
             yield "demarrage_automatique", cle.date, "modification", d, [cle.ligne]
+
+
+def _programmes(ruche: Ruche, racine: str, utilisateur: str | None) -> Iterator[Lu]:
+    """La liste « Programmes et fonctionnalités » du panneau de configuration."""
+    for branche in ("", "Wow6432Node\\"):
+        for cle in ruche.cles(f"{racine}{branche}{COURANTE}\\Uninstall"):
+            nom = cle.texte("DisplayName")
+            if not nom or cle.nombre("SystemComponent"):
+                continue
+            jour = re.fullmatch(r"(\d{4})(\d\d)(\d\d)", cle.texte("InstallDate") or "")
+            d = {
+                "nom": nom, "version": cle.texte("DisplayVersion"),
+                "editeur": cle.texte("Publisher"), "dossier": cle.texte("InstallLocation"),
+                "installe_le": "-".join(jour.groups()) if jour else None,
+                "commande": cle.texte("UninstallString"), "utilisateur": utilisateur,
+            }  # fmt: skip
+            yield "programme_installe", cle.date, "modification", d, [cle.ligne]
 
 
 def _administrateurs(ruche: Ruche) -> set[int]:
@@ -404,6 +427,9 @@ def _shimcache(ruche: Ruche, jeu: str) -> Iterator[Lu]:
     if not donnees or len(donnees) < 4:
         return
     place = struct.unpack_from("<I", donnees)[0]
+    if place == 0xBADC0FEE:
+        yield from _shimcache_7(cle, donnees)
+        return
     if place not in (0x30, 0x34, 0x80):
         return
     while donnees[place : place + 4] == b"10ts" and place + 14 <= len(donnees):
@@ -420,6 +446,27 @@ def _shimcache(ruche: Ruche, jeu: str) -> Iterator[Lu]:
                 _execution("ShimCache", programme), [cle.ligne],
             )  # fmt: skip
         place += 12 + longueur
+
+
+def _shimcache_7(cle: Cle, donnees: bytes) -> Iterator[Lu]:
+    """Windows 7 et Server 2008 R2 : une table, puis les chemins qu'elle désigne."""
+    nombre = struct.unpack_from("<I", donnees, 4)[0]
+    # En 64 bits, quatre octets vides alignent l'adresse du chemin.
+    large = len(donnees) >= 136 and donnees[132:136] == bytes(4)
+    pas, forme = (48, "<HHIQQII") if large else (32, "<HHIQII")
+    for i in range(min(nombre, 1024)):
+        if 128 + (i + 1) * pas > len(donnees):
+            break
+        champs = struct.unpack_from(forme, donnees, 128 + i * pas)
+        longueur, place, date, drapeaux = (
+            champs[k] for k in ((0, 3, 4, 5) if large else (0, 2, 3, 4))
+        )
+        programme = donnees[place : place + longueur].decode("utf-16-le", errors="replace")
+        if not programme.strip("\0"):
+            continue
+        date = _date(EPOQUE_WINDOWS, date // 10)
+        d = _execution("ShimCache", programme.removeprefix("\\??\\"), lance=bool(drapeaux & 2))
+        yield "execution_programme", date, "modification" if date else None, d, [cle.ligne]
 
 
 def _execution(preuve: str, programme: str, **autres: object) -> dict:
@@ -470,13 +517,24 @@ def lire_system(ruche: Ruche, comptes: dict[str, str]) -> Iterator[Lu]:
                 if propriete := cle.fille(f"{proprietes}\\{numero}"):
                     dates[numero] = _filetime(propriete.octets(""))
                     lignes.append(propriete.ligne)
+            # Windows 7 : la première connexion est rangée plus bas. Il ne note pas la dernière ;
+            # la date de la clé, réécrite à chaque branchement, la remplace.
+            estimee = False
+            for numero in ("00000065", "00000064"):
+                ancienne = cle.fille(f"{proprietes}\\{numero}\\00000000")
+                if ancienne and not dates.get("0064"):
+                    dates["0064"] = _filetime(ancienne.octets("Data"))
+                    lignes.append(ancienne.ligne)
+                    estimee = not dates.get("0066")
+            if estimee:
+                dates["0066"] = cle.date
             date = dates.get("0066") or dates.get("0064")
             d = {
                 "nom": cle.texte("FriendlyName") or _couper(modele.nom),
                 # Un « & » en deuxième place : un numéro donné par Windows, pas par l'appareil.
                 "numero_de_serie": _couper(cle.nom), "numero_fiable": cle.nom[1:2] != "&",
                 "premiere_connexion": dates.get("0064"), "derniere_connexion": dates.get("0066"),
-                "dernier_retrait": dates.get("0067"),
+                "dernier_retrait": dates.get("0067"), "date_estimee": estimee,
             }  # fmt: skip
             yield "peripherique_usb", date, "connexion" if date else None, d, lignes
 
@@ -500,9 +558,114 @@ def _saisie(cle: Cle, genre: str, valeur: str | None, utilisateur: str, datee: b
     return "saisie_windows", date, "saisie" if date else None, d, [cle.ligne]
 
 
+def _recherches(ruche: Ruche, utilisateur: str) -> Iterator[Lu]:
+    """Mots cherchés, partages réseau, adresses tapées et comptes de messagerie."""
+    explorateur = f"Software\\{COURANTE}\\Explorer"
+    if cle := ruche.cle(f"{explorateur}\\WordWheelQuery"):
+        for rang, numero in enumerate(dossiers.ordre(cle.octets("MRUListEx"))):
+            if mot := _utf16(cle.octets(str(numero))):
+                yield _saisie(cle, "Recherche dans l'Explorateur", mot, utilisateur, rang == 0)
+    if cle := ruche.cle(f"{explorateur}\\Map Network Drive MRU"):
+        for rang, lettre in enumerate(cle.texte("MRUList") or ""):
+            if partage := cle.texte(lettre):
+                yield _saisie(cle, "Lecteur réseau connecté", partage, utilisateur, rang == 0)
+    for cle in ruche.cles(f"{explorateur}\\MountPoints2"):
+        if cle.nom.startswith("##"):
+            partage = _couper(cle.nom.replace("#", "\\"))
+            yield _saisie(cle, "Partage réseau ouvert", partage, utilisateur, True)
+    if cle := ruche.cle(r"Software\Microsoft\Internet Explorer\TypedURLs"):
+        for nom in sorted(cle.noms(), key=lambda n: (len(n), n)):
+            lieu = "Adresse tapée dans Internet Explorer"
+            yield _saisie(cle, lieu, cle.texte(nom), utilisateur, nom == "url1")
+    racines = [r"Software\Microsoft\Windows NT\CurrentVersion\Windows Messaging Subsystem\Profiles"]
+    racines += [f"{c.chemin}\\Outlook\\Profiles" for c in ruche.cles(r"Software\Microsoft\Office")]
+    vus = set()
+    for profil in (p for racine in racines for p in ruche.cles(racine)):
+        for cle in ruche.cles(f"{profil.chemin}\\{COMPTES_OUTLOOK}"):
+            compte = cle.texte("Account Name") or _utf16(cle.octets("Account Name"))
+            if compte and "@" in compte and compte not in vus:
+                vus.add(compte)
+                yield _saisie(cle, "Compte de messagerie d'Outlook", compte, utilisateur, True)
+
+
+def _utf16(octets: bytes | None) -> str | None:
+    if not octets:
+        return None
+    lu = octets[: len(octets) // 2 * 2].decode("utf-16-le", errors="replace").split("\0")[0]
+    return _couper(lu) or None
+
+
+def _ouvert(source: str, chemin: str, lu: dict, utilisateur: str, programme: str | None) -> dict:
+    """Les mêmes champs que les raccourcis lus par le moteur des documents."""
+    vide = ("arguments", "volume", "serie_du_volume", "cible_creee_le", "ordinateur", "ouvertures")
+    return dict.fromkeys(vide) | {
+        "cible": _couper(chemin), "octets": lu["octets"], "cible_modifiee_le": lu["modifie_le"],
+        "support": "partage réseau" if chemin.startswith("\\\\") else None,
+        "source": source, "programme": programme, "utilisateur": utilisateur,
+    }  # fmt: skip
+
+
+def _dossiers(ruche: Ruche, racine: str, utilisateur: str) -> Iterator[Lu]:
+    """« ShellBags » : les dossiers ouverts dans l'Explorateur, supports retirés compris."""
+    pile = [(ruche.cle(racine), "", 0)]
+    while pile:
+        cle, parent, profondeur = pile.pop()
+        if not cle or profondeur > DOSSIERS_PROFONDEUR_MAX:
+            continue
+        rangs = dossiers.ordre(cle.octets("MRUListEx"))
+        for nom in sorted(filter(str.isdecimal, cle.noms()), key=int):
+            try:
+                lus = dossiers.elements(cle.octets(nom) or b"")
+            except OSError:
+                continue
+            chemin = dossiers.joindre(parent, lus)
+            if chemin is None or not lus:
+                continue
+            pile.append((cle.fille(nom), chemin, profondeur + 1))
+            if chemin and lus[-1]["genre"] != "root_folder":
+                # Windows ne date que la clé : sa date est celle du dernier dossier ouvert.
+                date = cle.date if rangs[:1] == [int(nom)] else None
+                d = _ouvert(
+                    "Dossier ouvert (ShellBags)", chemin, lus[-1], utilisateur, "Explorateur"
+                )
+                yield "fichier_ouvert", date, "ouverture", d, [cle.ligne]
+
+
+def _fenetres(ruche: Ruche, utilisateur: str) -> Iterator[Lu]:
+    """Fichiers et dossiers choisis dans une fenêtre « Ouvrir » ou « Enregistrer sous »."""
+    base = f"Software\\{COURANTE}\\Explorer\\ComDlg32"
+    lieux = [(c, False) for c in ruche.cles(f"{base}\\OpenSavePidlMRU") if c.nom != "*"]
+    lieux += [(c, True) for c in [ruche.cle(f"{base}\\LastVisitedPidlMRU")] if c]
+    for cle, avec_programme in lieux:
+        for rang, numero in enumerate(dossiers.ordre(cle.octets("MRUListEx"))):
+            octets, programme = cle.octets(str(numero)) or b"", None
+            if avec_programme:
+                # Le nom du programme, puis le dossier où il a ouvert ou enregistré.
+                programme = _utf16(octets)
+                octets = octets[2 * len(programme or "") + 2 :]
+            try:
+                lus = dossiers.elements(octets)
+            except OSError:
+                continue
+            if lus and (chemin := dossiers.joindre("", lus)):
+                d = _ouvert(
+                    "Fenêtre Ouvrir ou Enregistrer", chemin, lus[-1], utilisateur, programme
+                )
+                yield "fichier_ouvert", cle.date if rang == 0 else None, "ouverture", d, [cle.ligne]
+
+
+def lire_classe(utilisateur: str) -> Callable[[Ruche, dict[str, str]], Iterator[Lu]]:
+    racine = r"Local Settings\Software\Microsoft\Windows\Shell\BagMRU"
+    return lambda ruche, _: _dossiers(ruche, racine, utilisateur)
+
+
 def lire_compte(utilisateur: str) -> Callable[[Ruche, dict[str, str]], Iterator[Lu]]:
     def lire(ruche: Ruche, _: dict[str, str]) -> Iterator[Lu]:
         yield from _demarrages(ruche, "Software\\", utilisateur)
+        yield from _programmes(ruche, "Software\\", utilisateur)
+        yield from _recherches(ruche, utilisateur)
+        yield from _dossiers(ruche, r"Software\Microsoft\Windows\Shell\BagMRU", utilisateur)
+        yield from _fenetres(ruche, utilisateur)
         explorateur = f"Software\\{COURANTE}\\Explorer"
         for guide in ruche.cles(f"{explorateur}\\UserAssist"):
             if not (cle := guide.fille("Count")):
@@ -555,7 +718,9 @@ def _retenir(fichiers: Iterable[dict]) -> tuple[list[tuple[str, dict]], dict]:
             if RUCHE.fullmatch(d["chemin"][:-5]):
                 suites[d["partition"], d["chemin"].upper()] = d
         elif m := RUCHE.fullmatch(d["chemin"]):
-            genre = "AMCACHE" if m["amcache"] else "COMPTE" if m["compte"] else m["nom"].upper()
+            genre = next(
+                (g for g in ("amcache", "compte", "classe") if m[g]), m["nom"] or ""
+            ).upper()
             choisies.append((genre, d))
     # Par volume : un disque peut porter deux Windows, chacun avec ses comptes.
     return sorted(choisies, key=lambda c: (c[1]["partition"], ORDRE.index(c[0]))), suites
@@ -599,8 +764,10 @@ def lire(fichiers: Iterable[dict], copier: Copier, bruts: Path, travail: Path) -
                     registre.en_retard.append(d["chemin"])
                 registre.ruches.append({"chemin": d["chemin"], "sha256": sha256})
                 ruche = Ruche(copie, d["chemin"], transcription, ligne)
-                compte = RUCHE.fullmatch(d["chemin"])["compte"]
-                lecteur = LECTEURS.get(genre) or lire_compte(compte)
+                m = RUCHE.fullmatch(d["chemin"])
+                lecteur = LECTEURS.get(genre) or (
+                    lire_classe(m["classe"]) if m["classe"] else lire_compte(m["compte"])
+                )
                 commun = {k: d[k] for k in ("chemin", "partition", "entree")} | {"sha256": sha256}
                 # Un par un : une ruche abîmée garde ce qui s'y lit avant le défaut.
                 for lu, date, type_date, donnees, lignes in lecteur(

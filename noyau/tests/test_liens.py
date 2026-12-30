@@ -255,6 +255,33 @@ def test_programme_examine(client, affaire):
     }
 
 
+def test_un_document_sorti_de_l_ordinateur(client, affaire):
+    sha = {"sha256": "ab" * 32}
+    livre = {"fichier": "/Users/Public/Pictures/Koala.jpg", "contenu": "image JPEG"}
+    affaire(DISQUE, "documents", ("document", None, livre | sha))
+    affaire(PREUVE, "documents", ("document", None, livre | sha))
+    assert lister(client)["liens"] == []
+    secret = {"fichier": "/RM#1/budget.jpg", "contenu": "classeur Excel"}
+    affaire(PREUVE, "documents", ("document", None, secret | sha | {"extension_trompeuse": True}))
+    (lien,) = lister(client)["liens"]
+    assert (lien["genre"], lien["appuis"]) == ("empreinte", ["deguise", "document"])
+    # Le même contenu sous deux noms : le lien les montre, et la recherche les trouve.
+    assert sorted(lien["noms"]) == ["Koala.jpg", "budget.jpg"]
+    assert lister(client, recherche="BUDGET")["total"] == 1
+
+
+def test_courriels():
+    lu = lus("courriel", de="Awa <awa@exemple.test>", a="x@y.test; Fatou <fatou@y.test>",
+             adresse_ip=SERVEUR, liens="https://partage.test/a.zip",
+             pieces="b.zip\nphoto.jpg")  # fmt: skip
+    assert set(lu) == {
+        ("compte", "awa"), ("compte", "x"), ("compte", "fatou"), ("adresse", SERVEUR),
+        ("domaine", "partage.test"), ("programme", "a.zip"), ("programme", "b.zip"),
+    }  # fmt: skip
+    ouvert = lus("fichier_ouvert", cible=r"\\10.0.0.9\partage\a.zip", utilisateur="Awa")
+    assert set(ouvert) == {("adresse", "10.0.0.9"), ("programme", "a.zip"), ("compte", "awa")}
+
+
 def test_programmes_de_windows_identiques(client, affaire):
     """Deux ordinateurs ont le même calc.exe : ce n'est pas un lien."""
     calc = {"nature": "fichier", "chemin": "/Windows/System32/calc.exe", "sha256": "ab" * 32}

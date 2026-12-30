@@ -50,7 +50,8 @@ composants écrits pour elle :
 | Vous déposez | Outil | Vous obtenez |
 | --- | --- | --- |
 | Une capture de mémoire Windows | [Volatility 3](moteurs/volatility/README.md) | Processus, connexions, code injecté |
-| Une image de disque (brute ou E01) | [The Sleuth Kit](moteurs/sleuthkit/README.md) | Fichiers, effacés compris, registre de Windows, tâches planifiées, historique web, extraction d'un fichier |
+| Une image de disque, de clé, de CD ou de machine virtuelle (brute, E01, ISO, VMDK, VHD, VHDX, VDI, QCOW2, entière ou coupée) | [The Sleuth Kit](moteurs/sleuthkit/README.md) | Fichiers, effacés compris, anciennes versions gardées par Windows, registre, tâches planifiées, historique web, extraction d'un fichier |
+| Une boîte Outlook (`.pst`, `.ost`, `.msg`), MBOX ou EML, des documents, une archive, un export de téléphone ou de compte Google, ou ce que le moteur disque a sorti d'une image | [Moteur des documents](moteurs/documents/README.md), écrit pour la plateforme | Courriels et pièces jointes, effacés compris, textes, auteurs, photos, messages, appels, contacts, fichiers ouverts, faux noms |
 | Des journaux Windows (`.evtx`) | [Hayabusa](moteurs/hayabusa/README.md) | Alertes classées par gravité |
 | Des journaux Windows (`.evtx`) | [Plaso](moteurs/plaso/README.md) | Chaque événement daté, pour la chronologie |
 | Une capture réseau (`.pcap`, `.pcapng`) | [Zeek](moteurs/zeek/README.md) | Connexions, noms demandés, échanges web, certificats |
@@ -241,11 +242,14 @@ Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md
 
 - **Un résultat est un indice.** Une alerte ou un lien peut être faux, et une absence de résultat ne
   prouve rien. Les règles de liens ont été réglées sur un seul cas public d'attaque.
-- **Pistes** : cinq règles seulement. Trois n'ont été essayées que sur des affaires inventées.
+- **Pistes** : neuf règles seulement. Trois n'ont été essayées que sur des affaires inventées, les quatre sur les
+  documents et courriels sur quelques cas publics.
 - **Mémoire** : Windows seulement. Une capture brute coupée ne se détecte pas.
-- **Disque** : les volumes BitLocker, LUKS, LVM et APFS, et les disques virtuels VMDK et VHD, ne sont pas
-  lus.
-- **Téléphones et cloud** : aucun moteur ne les prend en charge.
+- **Disque** : les volumes BitLocker, LUKS, LVM et APFS, et les images AD1, L01, Ex01 et AFF, ne sont pas lus.
+- **Courriels** : les boîtes Outlook Express (DBX) et Lotus Notes ne sont pas lues.
+- **Téléphones et cloud** : la plateforme lit les bases et sauvegardes d'un téléphone et les exports Google
+  Takeout, mais n'extrait rien d'un appareil. Les sauvegardes chiffrées ne sont pas lues.
+- **Images et documents numérisés** : leur texte n'est pas reconnu.
 - **Une seule analyse à la fois**, pour ménager la mémoire de la machine.
 - **Journal définitif** : une affaire d'essai ne s'efface pas. Il faut repartir d'une plateforme vide
   avant de vraies affaires.

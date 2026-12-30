@@ -33,7 +33,9 @@ class Cellules:
 
 
 def _cle(c: Cellules, nom: str, contenu: dict, date: int, racine: bool) -> int:
-    """`contenu` : un dictionnaire est une clé, un couple (type, octets) une valeur."""
+    """`contenu` : un dictionnaire est une clé, un couple (type, octets) une valeur.
+
+    « nom= » est la valeur « nom », pour une clé qui a aussi une fille de ce nom."""
     filles = {n: v for n, v in contenu.items() if isinstance(v, dict)}
     valeurs = {n: v for n, v in contenu.items() if not isinstance(v, dict)}
     # libregf cherche une clé par son nom dans une liste triée.
@@ -47,7 +49,7 @@ def _cle(c: Cellules, nom: str, contenu: dict, date: int, racine: bool) -> int:
             taille, place = len(octets) | 0x80000000, int.from_bytes(octets, "little")
         else:
             taille, place = len(octets), c.ajouter(octets)
-        lettres = n.encode("latin-1")
+        lettres = n.removesuffix("=").encode("latin-1")
         entete = struct.pack("<HIIIHH", len(lettres), taille, place, genre, 1, 0)
         champs.append(c.ajouter(b"vk" + entete + lettres))
     suite = c.ajouter(struct.pack(f"<{len(champs)}I", *champs)) if champs else 0xFFFFFFFF

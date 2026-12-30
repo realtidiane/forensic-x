@@ -175,6 +175,19 @@ def test_valeurs_absentes(phrase, absentes):
      "port_origine": 5, "destination": "10.0.0.2", "port_destination": 80},
      "une règle de détection a signalé « R », de gravité élevée, de 10.0.0.1:5 vers 10.0.0.2:80."
      " C'est un indice à vérifier."),
+    ("courriel", "envoi", {"de": "a@x.test", "a": "b@x.test", "sujet": "Dossier", "recupere": True,
+     "pieces": "x.zip"},
+     "un courriel intitulé « Dossier » a été envoyé de « a@x.test » à « b@x.test », avec 1 pièce(s)"
+     " jointe(s) : x.zip. Cet élément était effacé, il a été retrouvé dans une zone libre."),
+    ("document", "modification", {"fichier": "/a.jpg", "contenu": "document Word", "efface": True,
+     "modifie_par": "Awa", "sha256": "ab", "remarque": "Le nom annonce .jpg."},
+     "le fichier effacé « /a.jpg » (document Word) a été enregistré par « Awa », d'après ses"
+     " propres données. Le nom annonce .jpg. Son empreinte SHA-256 est ab."),
+    ("fichier_ouvert", "ouverture", {"cible": "D:\\a", "support": "CD ou DVD", "volume": "V",
+     "utilisateur": "awa", "source": "document récent",
+     "cliche_du": "2015-03-25T14:57:27+00:00"},
+     "le compte awa a ouvert « D:\\a », sur CD ou DVD nommé « V » (document récent). Il vient d'une"
+     " copie gardée par Windows le 25/03/2015 à 14:57:27 UTC."),
 ])  # fmt: skip
 def test_une_phrase_ne_dit_que_le_constat(type_, type_date, donnees, attendu):
     constat = {"type": type_, "type_date": type_date, "date": None, "donnees": donnees}

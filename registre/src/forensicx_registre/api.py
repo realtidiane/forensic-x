@@ -509,7 +509,7 @@ def noyau(ctx: Ctx, x_forensicx_secret: Annotated[str, Header()] = "") -> None:
 async def deposer_extrait(
     analyse_id: UUID, nature: Texte, motif: Texte, sha256: Sha256, request: Request, ctx: Ctx,
     p: Annotated[Personne, Depends(identite)],
-    prefixe: Literal["extrait", "journaux-web", "fichier"] = "extrait",
+    prefixe: Literal["extrait", "journaux-web", "documents", "fichier"] = "extrait",
 ) -> dict:  # fmt: skip
     """Le noyau envoie ce qu'une analyse a sorti d'une preuve, à la demande d'un analyste.
 

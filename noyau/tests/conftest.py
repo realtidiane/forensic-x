@@ -122,6 +122,7 @@ def analyses(tmp_path):
         "sleuthkit",
         "web",
         "programme",
+        "documents",
         "extraction",
     ):
         for dossier in ("demandes", "resultats"):

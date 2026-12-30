@@ -435,6 +435,16 @@ def test_extrait_relie_a_sa_preuve_d_origine(client, comptes, dossier):
     assert comptes["gard"]("POST", "/controle?complet=true", 200) == []
 
 
+@pytest.mark.parametrize("prefixe", ["extrait", "journaux-web", "documents", "fichier"])
+def test_archives_que_le_noyau_depose(client, comptes, dossier, prefixe):
+    """Les noms de `noyau/src/forensicx_noyau/api.py` : un oubli ici bloque l'analyse suivante."""
+    analyse = analyser(client, comptes, deposer(comptes["gard"], dossier)["id"])
+    finir(client, analyse)
+    extraire(client, comptes["anal"], analyse, 201, prefixe=prefixe)
+    fiche = comptes["anal"]("GET", f"/affaires/{dossier}", 200)
+    assert fiche["preuves"][1]["nom"].startswith(f"{prefixe}-poste-01")
+
+
 def test_horloge_declaree(client, comptes, dossier):
     preuve = deposer(comptes["gard"], dossier)["id"]
     analyse = analyser(client, comptes, preuve)

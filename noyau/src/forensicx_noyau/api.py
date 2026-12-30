@@ -66,6 +66,9 @@ JOURNAUX = {
     "web": (
         "journaux-web.zip", "Journaux de serveurs web extraits d'un disque", "journaux-web",
     ),
+    "documents": (
+        "documents.zip", "Courriels, documents et traces extraits d'un disque", "documents",
+    ),
     "fichier": ("fichier-extrait.zip", "Fichier extrait d'un disque", "fichier"),
 }  # fmt: skip
 # Une date fausse peut toucher les limites du calendrier : la correction ne les dépasse pas.
@@ -84,8 +87,9 @@ Motif = Annotated[
 Recherche = Annotated[str, StringConstraints(max_length=200)]
 Filtre = Annotated[str, StringConstraints(max_length=2000)] | None
 Outil = Literal[
-    "volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit", "web", "programme"
-]
+    "volatility", "hayabusa", "plaso", "zeek", "suricata", "sleuthkit", "web", "programme",
+    "documents",
+]  # fmt: skip
 
 
 def _page(recherche: str, page: int) -> dict:
@@ -278,7 +282,7 @@ class AvecMotif(BaseModel):
 
 
 class Versement(AvecMotif):
-    genre: Literal["windows", "web", "fichier"] = "windows"
+    genre: Literal["windows", "web", "documents", "fichier"] = "windows"
 
 
 @api.post("/analyses/{analyse_id}/annulation", status_code=204)
@@ -578,13 +582,14 @@ def lister_liens(
     Un lien qui a reçu un avis est toujours montré."""
     fiche, journal = ctx.registre.lire_affaire(affaire, acces)
     trouves = liens.rapprocher(conn, fiche, journal)
+    liens.nommer(conn, trouves)
     texte = recherche.strip().lower()
     vus = [
         x for x in trouves
         if (tous or x["propose"] or x["avis"])
         and (genre is None or x["genre"] == genre)
         and (avis is None or (x["avis"]["decision"] if x["avis"] else "aucun") == avis)
-        and texte in x["valeur"].lower()
+        and any(texte in v.lower() for v in (x["valeur"], *x["noms"]))
     ]  # fmt: skip
     debut = max(page, 0) * PAR_PAGE
     return {

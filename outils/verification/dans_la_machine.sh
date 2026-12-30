@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Lancé par verifier.sh dans le conteneur jetable. Le code arrive par l'entrée standard.
 set -euo pipefail
-moteurs="volatility hayabusa plaso zeek sleuthkit suricata web programme"
+moteurs="volatility hayabusa plaso zeek sleuthkit suricata web programme documents"
 
 if [ "$(id -u)" = 0 ]; then
     # Sans cela, Docker ne peut pas limiter la mémoire de ses propres conteneurs.

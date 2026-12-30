@@ -28,6 +28,9 @@ export const appuis: Record<string, string> = {
   dossier_inhabituel: "Rangé dans un dossier inhabituel pour un programme",
   demarrage: "Lancé par un service, une tâche ou un démarrage automatique",
   efface: "Effacé du disque",
+  document: "Document ou image d'une personne, hors des dossiers de Windows",
+  deguise: "Son nom cache son vrai contenu",
+  transmis: "Joint à un courriel, ou rangé dans un stockage en ligne",
   identifiee: "Nommé par la machine elle-même ou par ses échanges",
 };
 
@@ -108,7 +111,7 @@ export function Liens(props: {
     <section aria-label="Liens entre les preuves">
       <Titre nom="Liens">
         Un lien rapproche des preuves différentes par un élément commun. C'est un indice, pas une
-        conclusion : confirmez-le ou rejetez-le après avoir lu ses constats. Les liens confirmés
+        conclusion&nbsp;: confirmez-le ou rejetez-le après avoir lu ses constats. Les liens confirmés
         forment la chronologie de l'incident.
       </Titre>
       <div className="filtres">
@@ -214,8 +217,9 @@ function FicheLien(props: {
   return (
     <li id={ancre(lien)} tabIndex={-1} aria-label={`${genres[lien.genre].nom} ${lien.valeur}`}>
       <h2>
-        <code>{lien.valeur}</code>
+        <code>{lien.noms.join(", ") || lien.valeur}</code>
       </h2>
+      {lien.noms.length > 0 && <code>{lien.valeur}</code>}
       <p>
         {genres[lien.genre].nom}. {genres[lien.genre].regle}
       </p>

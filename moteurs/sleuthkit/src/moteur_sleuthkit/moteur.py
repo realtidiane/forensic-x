@@ -2,6 +2,7 @@
 
 import json
 import re
+import struct
 import subprocess
 import sys
 from collections import Counter
@@ -12,8 +13,9 @@ from importlib.metadata import version
 from itertools import chain, islice
 from pathlib import Path
 
-from . import changements, empreintes, registre, traces
+from . import changements, cliches, documents, empreintes, registre, traces, udf
 from .echange import Bilan, Echec, lancer, servir
+from .image import ouvrir
 from .journaux import GENRES, Extraction, extraire
 from .morceaux import preparer
 
@@ -60,10 +62,16 @@ class Volume:
     coupe: bool
     # None si le volume n'a pas de journal des changements.
     changements_complets: bool | None = None
+    # La liste de ses fichiers, dans les sorties brutes.
+    liste: str = ""
+    # La date du cliché de Windows qui a gardé cet état du volume.
+    cliche_du: str | None = None
+    # Un disque gravé : le nombre d'états laissés par les gravures, et leurs dates.
+    gravures: dict | None = None
 
     @property
     def ntfs(self) -> bool:
-        return self.systeme.upper().startswith("NTFS")
+        return self.systeme.upper().startswith("NTFS") and not self.cliche_du
 
     @property
     def heure_locale(self) -> bool:
@@ -161,7 +169,9 @@ def _constat(volume: Volume, ligne: Ligne, nom: Ligne | None) -> dict:
         "partition": volume.partition.debut, "entree": ligne.entree, "droits": ligne.mode,
         "uid": uid, "gid": gid,
     }  # fmt: skip
-    fichier = f"bruts/{volume.partition.nom}.body"
+    if volume.cliche_du:
+        donnees["cliche_du"] = volume.cliche_du
+    fichier = f"bruts/{volume.liste}"
     # Un nom sans contenu lisible est sa propre ligne.
     lignes = sorted({x.numero for x in (nom, ligne) if x})
     return {
@@ -179,7 +189,7 @@ def lire_fichiers(bruts: Path, volume: Volume) -> Iterator[dict]:
     Les éléments virtuels (type « v »), ajoutés par The Sleuth Kit, ne sont pas sur le disque.
     """
     nom = None
-    chemin = bruts / f"{volume.partition.nom}.body"
+    chemin = bruts / volume.liste
     with chemin.open(encoding="utf-8", errors="replace", newline="\n") as f:
         for numero, texte in enumerate(f):
             ligne = decouper(numero, texte)
@@ -202,6 +212,8 @@ def lire_fichiers(bruts: Path, volume: Volume) -> Iterator[dict]:
 
 def lire_modifications(bruts: Path, volume: Volume) -> Iterator[dict]:
     """Second constat daté pour la chronologie, quand un fichier a changé après sa création."""
+    if volume.cliche_du:
+        return
     for constat in lire_fichiers(bruts, volume):
         d = constat["donnees"]
         if constat["type_date"] == "creation" and d["modifie_le"] not in (None, d["cree_le"]):
@@ -275,7 +287,37 @@ class Empreintes:
             yield constat
 
 
-def _partition(numero: int | None, p: Partition, volume: Volume | None) -> dict:
+def naissance(bruts: Path, volume: Volume | None) -> str | None:
+    """La date du formatage : celle de $MFT sous NTFS, celle du nom du volume sous FAT."""
+    if volume is None:
+        return None
+    if volume.gravures:
+        return volume.gravures["premier"]
+    for c in lire_fichiers(bruts, volume):
+        d = c["donnees"]
+        if d["chemin"] == "/$MFT" and not d["efface"]:
+            return d["cree_le"]
+        if d["chemin"].endswith("(Volume Label Entry)") and d["chemin"].count("/") == 1:
+            return d["modifie_le"]
+    return None
+
+
+def lecteur(
+    dossier: Path, copie: Path, entree: str, debut: int, secteur: int
+) -> tuple[Path, list[str]]:
+    """La commande qui sort le contenu d'une entrée, selon ce qui l'a listée."""
+    if entree.startswith(udf.PREFIXE):
+        return Path(sys.executable), ["-m", udf.__name__, str(copie), str(debut * secteur), entree]
+    if entree.startswith("cliche"):
+        return Path(sys.executable), [
+            "-m", cliches.__name__, str(copie), str(debut * secteur), entree,
+        ]  # fmt: skip
+    return dossier / "icat", ["-o", str(debut), "-b", str(secteur), str(copie), entree]
+
+
+def _partition(
+    numero: int | None, p: Partition, volume: Volume | None, forme_le: str | None
+) -> dict:
     source = (
         {"fichier": "bruts/partitions.txt", "ligne": numero}
         if numero is not None
@@ -289,6 +331,11 @@ def _partition(numero: int | None, p: Partition, volume: Volume | None) -> dict:
             "description": p.description, "systeme": volume.systeme if volume else None,
             "nom": volume.nom if volume else None,
             "lue_en_entier": volume.complet if volume else None,
+            "formate_le": forme_le,
+            "gravures": volume.gravures["nombre"] if volume and volume.gravures else None,
+            "derniere_gravure": (
+                volume.gravures["dernier"] if volume and volume.gravures else None
+            ),
         },
     }  # fmt: skip
 
@@ -320,8 +367,50 @@ class SleuthKit:
         executions.append(self._lancer(p.nom, "fls", ["-r", "-m", "/", *place, str(copie)], bruts))
         nom = VOLUME.search(texte)
         return executions, Volume(
-            p, systeme[1], nom[1] if nom else None, executions[1]["code"] == 0, volume_coupe(texte)
-        )
+            p, systeme[1], nom[1] if nom else None, executions[1]["code"] == 0,
+            volume_coupe(texte), liste=f"{p.nom}.body",
+        )  # fmt: skip
+
+    def _ouvrir_udf(self, copie: Path, bruts: Path, p: Partition) -> Volume | None:
+        """Un CD, un DVD ou un Blu-ray au format UDF, que The Sleuth Kit ne reconnaît pas."""
+        try:
+            with ouvrir(copie, p.debut * p.secteur) as f:
+                volume = udf.Volume(f)
+                histoire = udf.lister(volume, bruts / f"{p.nom}.body")
+        except (udf.PasUdf, OSError, struct.error, IndexError):
+            return None
+        etiquette = bruts / f"volume-{p.debut}.txt"
+        etiquette.write_text(json.dumps(histoire) + "\n", encoding="utf-8")
+        dates = {k: histoire[k] and _date(str(histoire[k])) for k in ("premier", "dernier")}
+        return Volume(
+            p, "UDF", histoire["nom"], True, False, liste=f"{p.nom}.body",
+            gravures={"nombre": histoire["etats"], **dates} if volume.reinscrit else None,
+        )  # fmt: skip
+
+    def _lire_cliches(self, copie: Path, bruts: Path, volume: Volume) -> list[Volume]:
+        """Les fichiers que Windows a gardés dans ses clichés, et qui ont changé ou disparu."""
+        if not volume.ntfs:
+            return []
+        actuels: dict[int, set] = {}
+        presents = set()
+        for c in lire_fichiers(bruts, volume):
+            d, entree = c["donnees"], c["donnees"]["entree"].split("-")
+            if not d["efface"]:
+                presents.add(d["chemin"].lower())
+            if not d["efface"] and entree[1:2] == ["128"]:
+                date = d["modifie_le"]
+                secondes = int(datetime.fromisoformat(date).timestamp()) if date else 0
+                actuels.setdefault(int(entree[0]), set()).add((d["octets"], secondes))
+        p = volume.partition
+        nom = f"cliche-{p.debut}"
+        return [
+            replace(
+                volume, cliche_du=c.date, liste=f"{nom}-{c.numero}.body", complet=c.entier,
+                changements_complets=None,
+            )
+            for c in cliches.lister(copie, p.debut * p.secteur, actuels, presents, bruts, nom)
+            if c.fichiers
+        ]  # fmt: skip
 
     def _lire_journal(
         self, copie: Path, bruts: Path, volume: Volume, executions: list[dict]
@@ -347,37 +436,43 @@ class SleuthKit:
 
     def _extraire(
         self, copie: Path, bruts: Path, volumes: list[Volume], executions: list[dict]
-    ) -> tuple[list[Extraction], traces.Traces, registre.Registre]:
+    ) -> tuple[list[Extraction], traces.Traces, registre.Registre, documents.Extraction]:
         """Sort les journaux de Windows, les tâches, l'historique web et le registre des volumes
         NTFS, et les journaux de serveurs web de tous les volumes."""
         travail = bruts.parent / "travail"
         secteurs = {v.partition.debut: v.partition.secteur for v in volumes}
 
         def copier(entree: str, debut: int, cible: Path) -> bool:
-            place = ["-o", str(debut), "-b", str(secteurs[debut])]
-            execution = lancer(
-                f"entree-{entree}", self.dossier / "icat", [*place, str(copie), entree], travail
-            )
+            programme, arguments = lecteur(self.dossier, copie, entree, debut, secteurs[debut])
+            execution = lancer(f"entree-{entree}", programme, arguments, travail)
             executions.append(execution)
             (travail / f"entree-{entree}.json").replace(cible)
             return execution["code"] == 0 and cible.stat().st_size > 0
 
-        def fichiers(tous: bool = False) -> Iterator[dict]:
-            return chain.from_iterable(lire_fichiers(bruts, v) for v in volumes if tous or v.ntfs)
+        def actuels(tous: bool = False) -> Iterator[dict]:
+            return chain.from_iterable(
+                lire_fichiers(bruts, v) for v in volumes if v.ntfs or tous and not v.cliche_du
+            )
 
         return (
             [
-                extraire(genre, fichiers(genre.type == "journal_web"), copier, bruts, travail)
+                extraire(genre, actuels(genre.type == "journal_web"), copier, bruts, travail)
                 for genre in GENRES
             ],
-            traces.lire(fichiers(), copier, bruts, travail),
-            registre.lire(fichiers(), copier, bruts, travail),
-        )
+            traces.lire(actuels(), copier, bruts, travail),
+            registre.lire(actuels(), copier, bruts, travail),
+            documents.extraire(
+                lambda: chain.from_iterable(lire_fichiers(bruts, v) for v in volumes),
+                copier, bruts, travail,
+            ),
+        )  # fmt: skip
 
     def _identifier(
         self, copie: Path, bruts: Path, volumes: list[Volume], executions: list[dict]
     ) -> Empreintes:
-        fichiers = chain.from_iterable(lire_fichiers(bruts, v) for v in volumes)
+        # Les autres ne se lisent pas avec icat.
+        lisibles = (v for v in volumes if not v.cliche_du and v.systeme != "UDF")
+        fichiers = chain.from_iterable(lire_fichiers(bruts, v) for v in lisibles)
         choisis = empreintes.choisir(c["donnees"] for c in fichiers)
         if not choisis:
             return Empreintes()
@@ -414,25 +509,29 @@ class SleuthKit:
         for numero, p in partitions[:PARTITIONS_MAX]:
             faites, volume = self._ouvrir(copie, bruts, p)
             executions += faites
-            constats.append(_partition(numero, p, volume))
+            volume = volume or self._ouvrir_udf(copie, bruts, p)
+            constats.append(_partition(numero, p, volume, naissance(bruts, volume)))
             if volume:
                 volumes.append(self._lire_journal(copie, bruts, volume, executions))
+                volumes += self._lire_cliches(copie, bruts, volume)
             elif not SANS_FICHIERS.search(p.description):
                 inconnues.append(p)
         if not volumes:
             raise Echec(
-                "Aucun système de fichiers reconnu. Il faut une image de disque brute ou E01."
+                "Aucun système de fichiers reconnu. Il faut une image de disque : brute, E01, ISO,"
+                " ou celle d'une machine virtuelle (VMDK, VHD, VHDX, VDI, QCOW2)."
                 " Un disque chiffré ou une image coupée ne se lit pas ici. Une image en plusieurs"
-                " morceaux (.E01, .E02…) se dépose dans une seule archive .zip."
+                " morceaux (.E01, .E02… ou .001, .002…) se dépose dans une seule archive .zip."
             )
         nombre = sum(1 for v in volumes for _ in lire_fichiers(bruts, v))
         modifies = sum(1 for v in volumes for _ in lire_modifications(bruts, v))
         effaces = sum(c["donnees"]["efface"] for v in volumes for c in lire_fichiers(bruts, v))
-        (journaux, web), lues, ruches = self._extraire(copie, bruts, volumes, executions)
+        (journaux, web), lues, ruches, sortis = self._extraire(copie, bruts, volumes, executions)
         identifies = self._identifier(copie, bruts, volumes, executions)
         par_nom = Counter(nom for nom, _ in _changements(bruts, volumes))
         changes = par_nom.total()
         constats += [*journaux.constats, *web.constats, *lues.constats, *ruches.constats]
+        constats += sortis.constats
         fixes = len(constats) + nombre
         reste = max(CONSTATS_MAX - fixes, 0)
         parts = partager(par_nom, max(reste - modifies, reste // 2))
@@ -448,6 +547,7 @@ class SleuthKit:
         entier = (
             not (inconnues or coupee or journaux.manquants or web.manquants or lues.illisibles)
             and not (ruches.illisibles or ruches.en_retard or identifies.restants)
+            and not sortis.sans_place
             and all(v.complet and v.changements_complets is not False for v in volumes)
             and len(partitions) <= PARTITIONS_MAX
             and total <= CONSTATS_MAX
@@ -456,7 +556,7 @@ class SleuthKit:
             "terminee" if entier else "partielle",
             _message(
                 nombre, effaces, changes, gardes, total, volumes, inconnues, len(partitions),
-                coupee, journaux, web, lues, ruches, identifies,
+                coupee, journaux, web, lues, ruches, identifies, sortis,
             ),
             islice(suite, CONSTATS_MAX),
             {
@@ -471,6 +571,10 @@ class SleuthKit:
                 "ruches": ruches.ruches[:100],
                 "ruches_illisibles": ruches.illisibles[:100],
                 "ruches_en_retard": ruches.en_retard[:100],
+                "documents_extraits": len(sortis.constats),
+                "archive_des_documents": (
+                    f"bruts/{documents.ARCHIVE}" if sortis.constats else None
+                ),
                 "archive_des_traces": f"bruts/{traces.ARCHIVE}" if lues.constats else None,
                 "journaux_web_extraits": len(web.constats),
                 "archive_des_journaux": (
@@ -485,9 +589,33 @@ def _message(
     nombre: int, effaces: int, changes: int, gardes: int, total: int, volumes: list[Volume],
     inconnues: list[Partition], partitions: int,
     coupee: bool, journaux: Extraction, web: Extraction, lues: traces.Traces,
-    ruches: registre.Registre, identifies: Empreintes,
+    ruches: registre.Registre, identifies: Empreintes, sortis: documents.Extraction,
 ) -> str:  # fmt: skip
+    gardes_par_windows = [v for v in volumes if v.cliche_du]
+    volumes = [v for v in volumes if not v.cliche_du]
     phrases = [f"Volumes lus : {len(volumes)}. Éléments : {nombre}, dont {effaces} effacés."]
+    for v in volumes:
+        if v.gravures and v.gravures["nombre"] > 1:
+            phrases.append(
+                f"Ce disque gravé garde {v.gravures['nombre']} états successifs : les fichiers"
+                " retirés d'un état à l'autre sont rendus comme effacés, avec leur contenu."
+            )
+    if gardes_par_windows:
+        phrases.append(
+            f"Clichés de Windows lus : {len(gardes_par_windows)}. Ils gardent d'anciennes versions"
+            " ou des fichiers disparus depuis."
+        )
+    if sortis.constats:
+        phrases.append(
+            f"Courriels, documents et traces sortis de l'image : {len(sortis.constats)}."
+        )
+    if sortis.restants:
+        phrases.append(f"Laissés de côté, trop gros ou trop nombreux : {sortis.restants}.")
+    if sortis.sans_place:
+        phrases.append(
+            f"Courriels et documents laissés de côté, faute de place sur le serveur :"
+            f" {sortis.sans_place}. Libérez de la place, puis relancez l'analyse."
+        )
     if changes:
         phrases.append(f"Créations, renommages et effacements notés par Windows : {changes}.")
     if gardes < changes:

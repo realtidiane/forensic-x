@@ -74,7 +74,7 @@ que cette machine a demandés au domaine). Une `adresse_externe` porte `adresse`
 `octets_envoyes` se lit toujours depuis la machine du réseau surveillé. Leurs `sources` donnent au
 plus 50 lignes.
 
-Le moteur The Sleuth Kit rend seize types. Une `partition` porte `debut` (en secteurs), `octets`,
+Le moteur The Sleuth Kit rend dix-neuf types. Une `partition` porte `debut` (en secteurs), `octets`,
 `description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`
 porte `chemin`, `nature`, `efface`, `entree_reutilisee`, `octets`, `cree_le`, `modifie_le`, `lu_le`,
 `change_le`, `partition` et `entree`, et sous NTFS les dates du nom, `nom_cree_le` et
@@ -86,6 +86,14 @@ la plateforme peut déposer comme preuve extraite. Un `changement_fichier` vient
 changements de NTFS (`$UsnJrnl`) : `nom`, `ancien_nom`, `dossier`, `ancien_dossier`, `nature` et
 `entree`. Son `type_date` vaut `creation`, `renommage` ou `effacement`. `dossier` est le chemin
 actuel du dossier, ou `null` s'il a disparu.
+
+`entree` désigne un fichier dans son volume : `NUMÉRO-128-M` dans la table de The Sleuth Kit,
+`udf-SECTEUR` sur un disque UDF, `clicheK-NUMÉRO` dans le cliché de Windows n° K. Dans ce dernier
+cas, `cliche_du` porte la date du cliché. Un `document_extrait` porte `chemin`, `nom` (sa place dans
+`bruts/documents.zip`), `octets`, `sha256`, `partition`, `entree`, `efface` et `cliche_du`. Le nom
+d'un membre est `volume-PARTITION/entree-ENTREE/chemin`, et son commentaire garde, en JSON,
+`cree_le`, `modifie_le`, `efface`, `cliche_du` et `lu` : cet historique de navigateur est déjà rendu
+par le moteur disque.
 
 Le moteur d'extraction est le même programme, lancé autrement. Il rend un seul `fichier_extrait` :
 `chemin`, `nom`, `octets`, `octets_attendus`, `sha256`, `partition`, `entree` et `efface`. Le fichier
@@ -100,7 +108,7 @@ lignes. Une `visite_web` porte `adresse`, `titre`, `visites`, `utilisateur`, `na
 `profil`. Un `telechargement_web` porte `adresse`, `cible`, `octets`, `complet`, `page` et les mêmes
 trois derniers champs.
 
-Sept types viennent du registre de Windows. Leurs `sources` donnent des lignes de
+Neuf types viennent du registre de Windows. Leurs `sources` donnent des lignes de
 `bruts/registre.txt`, où chaque clé lue est transcrite : `ruche`, `cle`, `ecrite_le` et `valeurs`, en
 hexadécimal si ce n'est ni un texte ni un nombre. Les ruches elles-mêmes ne sont pas gardées, et les
 empreintes de mots de passe ne sont pas recopiées. Ils portent `chemin`, `partition`, `entree` et
@@ -119,6 +127,9 @@ empreintes de mots de passe ne sont pas recopiées. Ils portent `chemin`, `parti
   `derniere_connexion`, `dernier_retrait`.
 - `saisie_windows` : `genre`, `valeur`, `utilisateur`. Seule la dernière saisie d'une liste a une date.
 - `reglage_windows` : `nom` et `valeur`.
+- `programme_installe` : `nom`, `version`, `editeur`, `dossier`, `installe_le`, `commande`,
+  `utilisateur`.
+- `fichier_ouvert` : les champs du même type rendu par le moteur des documents.
 
 Pour un démarrage ou un service, la date est celle de la clé, commune à toutes ses valeurs.
 
@@ -142,3 +153,23 @@ Un `programme_examine` porte aussi `sha1`, `md5`, `octets`, `genre`, `entropie`,
 Une analyse rend au plus un million de constats, 1 Mo par ligne.
 
 Le contenu d'une preuve est hostile : ces valeurs s'affichent toujours comme du texte.
+
+Le moteur des documents rend ces types. Tous portent `fichier`, le chemin d'origine, `partition` et
+`entree` s'il vient d'un disque, `efface` et `cliche_du`. `recupere` vaut vrai pour ce qui a été
+retrouvé dans une zone libre d'une boîte ou d'une base.
+
+- `courriel` : `boite`, `dossier`, `genre` (courriel, rendez-vous, contact, note…), `de`, `a`, `cc`,
+  `cci`, `sujet`, `envoye_le`, `recu_le`, `identifiant`, `adresse_ip`, `logiciel`, `pieces`, `liens`,
+  `texte`, `texte_coupe`. `type_date` vaut `envoi`, `reception` ou `rendez_vous`.
+- `document` : `origine` (l'archive ou le courriel qui le contenait), `contenu` (son vrai genre),
+  `extension_trompeuse`, `remarque`, `octets`, `sha256`, `texte`, `liens`, `courriel_sujet`,
+  `courriel_de`, `courriel_date`, `chemin_origine` (avant la corbeille), et ce que le document dit
+  de lui-même : auteurs, titre, dates, appareil, lieu.
+- `message` : `application`, `sens`, `correspondant`, `texte`. `appel` : `application`, `sens`,
+  `correspondant`, `nom`, `duree_s`, `repondu`. `contact` : `application`, `nom`, `coordonnees`.
+- `fichier_ouvert` : `cible`, `source`, `support`, `volume`, `serie_du_volume`, `octets`,
+  `cible_creee_le`, `cible_modifiee_le`, `programme`, `ordinateur`, `ouvertures`, `utilisateur`.
+- `corbeille` : `chemin_origine`, `octets`, `contenu`. Sa date est celle de la mise à la corbeille.
+- `fichier_en_ligne` : `service`, `action`, `nom`, `octets`, `md5`, `modifie_le`, `partage`, `compte`.
+- `fichier_indexe` : un fichier vu par l'index de recherche de Windows.
+- `execution_programme`, `visite_web` et `telechargement_web` : les champs du moteur disque.

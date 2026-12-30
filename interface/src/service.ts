@@ -111,6 +111,17 @@ export type TypeConstat =
   | "capacite"
   | "texte_programme"
   | "fichier_extrait"
+  | "document_extrait"
+  | "programme_installe"
+  | "fichier_ouvert"
+  | "courriel"
+  | "document"
+  | "message"
+  | "appel"
+  | "contact"
+  | "fichier_en_ligne"
+  | "corbeille"
+  | "fichier_indexe"
   | TypeReseau;
 
 export interface Analyse {
@@ -220,6 +231,8 @@ export type Decision = "confirme" | "rejete";
 export interface Lien {
   genre: GenreLien;
   valeur: string;
+  /** Pour une empreinte, les noms sous lesquels ce contenu a été vu. */
+  noms: string[];
   propose: boolean;
   /** Empreinte de ce sur quoi le lien repose : un avis la cite. */
   sha256: string;

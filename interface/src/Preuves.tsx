@@ -42,7 +42,7 @@ const analysesPossibles = {
     bouton: "Lister les fichiers",
     question: "Lister les fichiers du disque ?",
     consequence:
-      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il sort aussi les journaux de Windows et des serveurs web. Une image en plusieurs morceaux (.E01, .E02…) se dépose dans une seule archive .zip.",
+      "The Sleuth Kit relève les partitions et les fichiers, effacés compris, avec leurs dates. Il lit aussi les CD, les disques de machines virtuelles et les anciennes copies gardées par Windows, puis sort les courriels, les documents et les journaux. Une image en plusieurs morceaux (.E01, .E02…) se dépose dans une seule archive .zip.",
   },
   web: {
     bouton: "Lire le journal web",
@@ -56,6 +56,12 @@ const analysesPossibles = {
     consequence:
       "YARA le compare à des programmes malveillants connus, capa décrit ce que son code sait faire et FLOSS cherche ses textes cachés. Jusqu'à 20 fichiers par archive .zip, au besoin avec le mot de passe « infected ».",
   },
+  documents: {
+    bouton: "Lire les courriels et documents",
+    question: "Lire les courriels et les documents ?",
+    consequence:
+      "Les messageries (Outlook, Thunderbird, téléphones), les documents, les photos et les archives sont lus sans être ouverts par leur programme. Ce qui est effacé est récupéré quand il en reste des traces, et un nom trompeur est signalé.",
+  },
   zeek: {
     bouton: "Décrire les échanges",
     question: "Décrire tous les échanges de la capture réseau ?",
@@ -66,34 +72,38 @@ const analysesPossibles = {
 type Outil = keyof typeof analysesPossibles;
 
 
+const DISQUE = /\.(dd|img|iso|e01|001|vmdk|vhdx?|vdi|qcow2?|dmg)$/i;
+const MESSAGERIE = /\.(pst|ost|eml|emlx|msg|mbox|mbx|vcf|db|sqlite3?|snt|pf|edb|odt|ods|odp|epub|one|jpe?g|png|gif|heic|tiff?|csv|json|xml|html?)$/i;
+const SUSPECT = /\.(exe|dll|sys|scr|com|msi|elf|so|ps1|bat|cmd|sh|py|pl|php\d?|phtml|aspx?|jspx?|vbs|jse?|hta|jar|apk)$/i;
+/** Un document se lit, et peut aussi cacher un programme. */
+const BUREAUTIQUE = /\.(do[ct][xm]?|xls[xmb]?|pp[ts][xm]?|rtf|pdf|lnk)$/i;
+
 /** Les analyses qui savent lire une preuve, d'après son nom. */
 function analysesAdaptees(p: Preuve): Outil[] {
   const nom = p.nom;
-  const extraite = !!p.origine_id;
-  return /^journaux-web-.*\.zip$/i.test(nom) && extraite
-    ? ["web"]
-    : /^fichier-.*\.zip$/i.test(nom) && extraite
-    ? ["programme"]
-    : /\.(evtx|zip)$/i.test(nom)
-    ? /zip$/i.test(nom) && !extraite
-      ? ["hayabusa", "plaso", "web", "sleuthkit", "programme"]
-      : ["hayabusa", "plaso"]
-    : /\.(exe|dll|sys|scr|com|msi|elf|so|ps1|bat|cmd|sh|py|pl|php\d?|phtml|aspx?|jspx?|vbs|jse?|hta|do[ct][xm]?|xls[xmb]?|pp[ts][xm]?|rtf|pdf|lnk|jar|apk)$/i.test(nom)
-      ? ["programme"]
-    : // « access.log », « access_log », « access.log.2.gz »…
-      /([._]log([._-][\w.-]+)?|\.(txt|gz|tgz|tar))$/i.test(nom)
-      ? ["web"]
-    : /\.(pcap|pcapng|cap)$/i.test(nom)
-      ? ["suricata", "zeek"]
-      : /\.(dd|img|e01)$/i.test(nom)
-        ? ["sleuthkit"]
-        : /\.(dmp|mem|vmem|lime)$/i.test(nom)
-          ? ["volatility"]
-          : // Un nom sans extension, .raw ou .bin peut désigner un disque comme une mémoire :
-            // l'analyste choisit.
-            /(^[^.]+|\.(raw|bin))$/i.test(nom)
-            ? ["volatility", "sleuthkit", "programme"]
-            : [];
+  if (p.origine_id) {
+    if (/^journaux-web-.*\.zip$/i.test(nom)) return ["web"];
+    if (/^documents-.*\.zip$/i.test(nom)) return ["documents"];
+    if (/^fichier-.*\.zip$/i.test(nom)) return ["programme", "documents"];
+    if (/\.zip$/i.test(nom)) return ["hayabusa", "plaso"];
+  }
+  if (/\.zip$/i.test(nom)) return ["documents", "sleuthkit", "hayabusa", "plaso", "web", "programme"];
+  if (/\.evtx$/i.test(nom)) return ["hayabusa", "plaso"];
+  if (BUREAUTIQUE.test(nom)) return ["documents", "programme"];
+  if (MESSAGERIE.test(nom)) return ["documents"];
+  if (SUSPECT.test(nom)) return ["programme"];
+  // « access.log », « access_log », « access.log.2.gz »…
+  if (/[._]log([._-][\w.-]+)?$/i.test(nom)) return ["web"];
+  if (/\.(7z|rar)$/i.test(nom)) return ["documents", "sleuthkit"];
+  if (/\.(gz|tgz|tar|bz2|xz)$/i.test(nom)) return ["web", "documents", "sleuthkit"];
+  if (/\.txt$/i.test(nom)) return ["documents", "web"];
+  if (/\.(pcap|pcapng|cap)$/i.test(nom)) return ["suricata", "zeek"];
+  if (DISQUE.test(nom)) return ["sleuthkit"];
+  if (/\.(dmp|mem|vmem|lime)$/i.test(nom)) return ["volatility"];
+  // Un nom sans extension, .raw ou .bin peut désigner un disque, une mémoire ou une boîte MBOX :
+  // l'analyste choisit.
+  if (/(^[^.]+|\.(raw|bin))$/i.test(nom)) return ["volatility", "sleuthkit", "documents", "programme"];
+  return ["documents"];
 }
 
 /** Celles à lancer d'abord. Quand le nom ne suffit pas, la nature écrite au dépôt décide ; sinon, l'analyste. */
@@ -108,7 +118,9 @@ function analysesConseillees(p: Preuve): Outil[] {
         ? /web/i.test(p.nature) ? ["web"] : ["hayabusa", "plaso"]
         : /programme/i.test(p.nature)
           ? ["programme"]
-          : [];
+          : /courriel|messag|document|téléphone|photo/i.test(p.nature)
+            ? ["documents"]
+            : [];
   return adaptees.filter((outil) => lues.includes(outil));
 }
 

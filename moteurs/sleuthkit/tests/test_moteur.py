@@ -251,7 +251,7 @@ def test_image_en_plusieurs_morceaux(analyser, d, monkeypatch):
         (archive("a.E01", "a.E03"), "manque des morceaux de l'image : .E02"),
         (archive("a.E01", "b.E02"), "plusieurs images"),
         (archive("x/a.E01", "y/a.E01"), "plusieurs images"),
-        (archive("Security.evtx"), "aucune image .E01"),
+        (archive("Security.evtx"), "aucune image de disque"),
         (archive("a.E01")[:-30], "abîmée"),
     ],
 )
@@ -347,7 +347,11 @@ def test_programmes_identifies(analyser, d):
     }  # fmt: skip
     etat, constats = analyser(sorties)
     assert etat["etat"] == "terminee" and "par leur empreinte : 2." in etat["message"]
-    lus = {c["donnees"]["chemin"]: c for c in constats if c["donnees"].get("sha256")}
+    lus = {
+        c["donnees"]["chemin"]: c
+        for c in constats
+        if c["type"] == "fichier_disque" and c["donnees"].get("sha256")
+    }
     assert list(lus) == ["/Windows/System32/a.EXE", "/Users/b.dll", "/Users/lien.dll"]
     # Deux chemins mènent au même fichier. Hors de Windows d'abord, d'où la ligne 1 et non 0.
     a = lus["/Windows/System32/a.EXE"]

@@ -14,7 +14,14 @@ const libelles: Record<string, string> = {
   adresse_locale: "Adresse locale", octets_envoyes: "Octets envoyés", octets_recus: "Octets reçus",
   octets_manquants: "Octets manquants", recupere: "Récupéré", desactive: "Désactivé", cachee: "Cachée",
   heure_locale: "Heure locale", nom_affiche: "Nom affiché", entree_reutilisee: "Entrée réutilisée",
-  date_declaree: "Date déclarée", sha256: "SHA-256", sha1: "SHA-1", md5: "MD5", reponse: "Réponse",
+  date_declaree: "Date déclarée", a: "À", cc: "Copie à", cci: "Copie cachée à", piece: "Pièce", pieces: "Pièces jointes",
+  envoye_le: "Envoyé le", recu_le: "Reçu le", boite: "Boîte", duree_s: "Durée (secondes)", numero: "Numéro",
+  extension_trompeuse: "Nom trompeur", modifie_par: "Modifié par", societe: "Société", imprime_le: "Imprimé le",
+  revisions: "Révisions", texte_coupe: "Texte coupé", chemin_origine: "Chemin d'origine", cliche_du: "Copie de Windows du",
+  serie_du_volume: "Série du volume", cible_creee_le: "Cible créée le", cible_modifiee_le: "Cible modifiée le",
+  premiere_ouverture: "Première ouverture", entree: "Entrée", adresse_ip: "Adresse IP", coordonnees: "Coordonnées",
+  repondu: "Répondu", partage: "Partagé", vu_le: "Vu le", installe_le: "Installé le", sid: "SID", appareil: "Appareil",
+  courriel_sujet: "Joint au courriel", courriel_de: "Courriel de", courriel_date: "Courriel du", sha256: "SHA-256", sha1: "SHA-1", md5: "MD5", reponse: "Réponse",
 };
 const libeller = (cle: string) =>
   libelles[cle] ?? cle.charAt(0).toUpperCase() + cle.slice(1).replaceAll("_", " ");

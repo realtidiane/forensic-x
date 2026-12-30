@@ -1,4 +1,4 @@
-import { Bug, Database, FileText, type LucideIcon, MemoryStick, Network, ScrollText } from "lucide-react";
+import { Bug, Database, FileText, type LucideIcon, Mail, MemoryStick, Network, ScrollText } from "lucide-react";
 import { useMemo } from "react";
 import { Empreinte, Icone, rang } from "./composants";
 import { dessiner } from "./empreinte";
@@ -27,6 +27,7 @@ const genres: [RegExp, string, LucideIcon][] = [
   [/disque/i, "disque", Database],
   [/réseau/i, "reseau", Network],
   [/journ/i, "journaux", ScrollText],
+  [/courriel|messag|document|téléphone/i, "documents", Mail],
   [/programme/i, "programme", Bug],
 ];
 export const genreDe = (nature: string) => genres.find(([r]) => r.test(nature)) ?? ([/./, "autre", FileText] as const);

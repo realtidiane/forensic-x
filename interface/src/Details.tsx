@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { adresse, instant, nommerOutil, texte } from "./Analyses";
 import { decrire } from "./Chronologie";
 import { Attente, Erreur, Gravite, Icone } from "./composants";
-import { formaterDate } from "./format";
+import { formaterDate, insecables } from "./format";
 import { lexique } from "./lexique";
 import { appuis, contraires, genres } from "./Liens";
 import { Citer } from "./Rapport";
@@ -225,14 +225,14 @@ export function DetailPiste({ piste, affaire }: { piste: Piste; affaire: Affaire
           <Icone de={ListChecks} />
           Piste
         </span>
-        <h2>{piste.verifier}</h2>
+        <h2>{insecables(piste.verifier)}</h2>
       </header>
       <div className="explique">
         <h3>
           <Icone de={CircleHelp} />
           Pourquoi cette piste
         </h3>
-        <p>{piste.raison}</p>
+        <p>{insecables(piste.raison)}</p>
         <p>
           C'est une question à vérifier, pas une conclusion. Elle n'entre pas dans le rapport ; les constats que vous
           citez, si.
@@ -275,9 +275,10 @@ export function DetailLien(props: {
           <Icone de={Waypoints} />
           {genres[genre].nom}
         </span>
-        <h2 className="mono valeur-lien">{valeur}</h2>
+        <h2 className="mono valeur-lien">{lien.noms.join(", ") || valeur}</h2>
+        {lien.noms.length > 0 && <p className="aide mono valeur-lien">{valeur}</p>}
         <p className="aide">
-          {genres[genre].regle} Ici : {[...noms].join(", ")}.
+          {genres[genre].regle} {`Ici\u00a0: ${[...noms].join(", ")}.`}
         </p>
       </header>
       {avis && (

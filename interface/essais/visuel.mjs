@@ -41,6 +41,7 @@ const ECRANS = {
   "affaire-chronologie": ["fatou", "/chronologie"],
   "affaire-memoire": ["fatou", "/memoire"],
   "affaire-disque": ["fatou", "/disque"],
+  "affaire-documents": ["fatou", "/documents"],
   "affaire-journal": ["fatou", "/journal"],
   "affaire-acces": ["fatou", "/acces"],
   nouvelle: ["awa", "nouvelle"],

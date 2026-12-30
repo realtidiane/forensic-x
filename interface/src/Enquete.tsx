@@ -4,6 +4,7 @@ import { dernieres, instant, Pages, texte } from "./Analyses";
 import { CarteDesLiens } from "./CarteDesLiens";
 import { Attente, Erreur, Gravite, Icone } from "./composants";
 import { corriger, DetailLien, DetailPiste, DetailRegle, nommerRegle, type Regle } from "./Details";
+import { insecables } from "./format";
 import { Frise, type Moment, type Periode } from "./Frise";
 import { lexique } from "./lexique";
 import { genres } from "./Liens";
@@ -435,8 +436,8 @@ function AVerifier(props: {
                         <Icone de={ListChecks} />
                         Piste
                       </span>,
-                      e.piste.verifier,
-                      e.piste.raison,
+                      insecables(e.piste.verifier),
+                      insecables(e.piste.raison),
                       <b>{e.piste.constats.length}</b>,
                     ),
                   )}
@@ -454,7 +455,7 @@ function AVerifier(props: {
                         <Icone de={Waypoints} />
                         Lien
                       </span>,
-                      <span className="mono">{couper(e.lien.valeur)}</span>,
+                      <span className="mono">{couper(e.lien.noms[0] ?? e.lien.valeur)}</span>,
                       `${genres[e.lien.genre].nom}, dans ${compter(new Set(e.lien.sources.map((s) => s.preuve_id)).size, "preuve")}`,
                     ),
                   )}
@@ -539,7 +540,7 @@ function VueLiens(props: { affaire: Affaire; version: unknown; donner?: (lien: L
               <button className="rang" aria-current={l === lien || undefined} onClick={() => choisir(l)}>
                 <span className="genre-rang">{genres[l.genre].nom}</span>
                 <span className="r-texte">
-                  <strong className="mono">{couper(l.valeur)}</strong>
+                  <strong className="mono">{couper(l.noms[0] ?? l.valeur)}</strong>
                 </span>
                 <span className="r-fin">
                   <small>

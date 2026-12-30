@@ -865,6 +865,7 @@ button.rang:focus-visible { outline-offset: -2px; }
 .d-tete { display: grid; gap: 0.35rem; justify-items: start; }
 .d-tete h2 { font-size: 1.22rem; line-height: 1.3; letter-spacing: -0.018em; text-wrap: balance; overflow-wrap: anywhere; }
 .d-tete h2.valeur-lien { font-size: 1.05rem; letter-spacing: 0; }
+.d-tete p.valeur-lien { overflow-wrap: anywhere; font-size: var(--t-1); }
 .explique { display: grid; gap: 0.5rem; padding: 0.9rem 1rem; border-radius: 10px; background: var(--creux); border: 1px solid var(--trait); line-height: 1.55; }
 .explique h3 { display: flex; align-items: center; gap: 0.4rem; color: var(--action); }
 .explique p { color: var(--encre-douce); } .explique strong { color: var(--encre); }
@@ -1378,8 +1379,8 @@ dialog h2 + .aide { margin: 0.4rem 0 1rem; }
 .regie-bord .tuile:first-child { padding-left: 0; }
 .tuile strong { font-weight: 560; font-stretch: 112%; letter-spacing: -0.045em; }
 .regie-bord .atelier { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); padding-top: 0; border: 0; gap: 1.75rem 3rem; }
-.matrice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--trait); border: 1px solid var(--trait); border-radius: 4px 14px 14px 4px; overflow: hidden; }
-.matrice li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.75rem; align-content: start; padding: 0.85rem 1rem; background: var(--papier); box-shadow: inset 0 2px 0 transparent; }
+.matrice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--papier); border: 1px solid var(--trait); border-radius: 4px 14px 14px 4px; overflow: hidden; }
+.matrice li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.75rem; align-content: start; padding: 0.85rem 1rem; outline: 1px solid var(--trait); background: var(--papier); box-shadow: inset 0 2px 0 transparent; }
 .matrice li small { grid-column: 1 / -1; }
 .matrice li strong { overflow-wrap: anywhere; }
 .matrice .occupe { box-shadow: inset 0 2px 0 var(--action); } .matrice .muet { box-shadow: inset 0 2px 0 var(--critique); background: var(--incident-fond); }

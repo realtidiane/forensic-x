@@ -33,7 +33,7 @@ jobs:
           fetch-depth: 0
       - run: python3 outils/controle_depot.py HEAD
       - run: |
-          for m in hayabusa plaso programme sleuthkit suricata web zeek; do
+          for m in documents hayabusa plaso programme sleuthkit suricata web zeek; do
             cmp volatility/src/moteur_volatility/echange.py $m/src/moteur_$m/echange.py
           done
           cmp suricata/src/moteur_suricata/captures.py zeek/src/moteur_zeek/captures.py

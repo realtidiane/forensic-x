@@ -6,6 +6,7 @@ n'existe que dans le journal du registre.
 
 import hashlib
 import json
+import re
 from datetime import datetime, timedelta
 from ipaddress import ip_address
 from itertools import combinations
@@ -18,6 +19,8 @@ from psycopg_pool import ConnectionPool
 from .elements import (
     ALERTE,
     ATTAQUE_WEB,
+    DEGUISE,
+    DOCUMENT,
     DOSSIER,
     EFFACE,
     EXAMINE,
@@ -29,12 +32,13 @@ from .elements import (
     SANS_ELEMENT,
     TELECHARGEMENT,
     TEXTE_CACHE,
+    TRANSMIS,
     VERSION,
     relever,
 )
 
 # À augmenter quand une règle change : l'avis d'un analyste dit sur quelle version il porte.
-VERSION_REGLES = 4
+VERSION_REGLES = 5
 # La même connexion, ports compris, est dans deux preuves.
 CONNEXION = "meme_connexion"
 # Ce qui suffit à proposer un lien entre deux preuves d'origines différentes. Même une empreinte
@@ -43,10 +47,12 @@ SUFFISANTS = {
     "adresse": {INTERNET, ALERTE, CONNEXION, TELECHARGEMENT, ATTAQUE_WEB, EXAMINE},
     "domaine": {ALERTE, TELECHARGEMENT, TEXTE_CACHE},
     "programme": {ALERTE, INTERNET, TELECHARGEMENT, INJECTION, DOSSIER},
-    "empreinte": {ALERTE, TELECHARGEMENT, INJECTION, DOSSIER, EFFACE, EXAMINE},
+    "empreinte": {
+        ALERTE, TELECHARGEMENT, INJECTION, DOSSIER, EFFACE, EXAMINE, DOCUMENT, DEGUISE, TRANSMIS,
+    },
     "compte": {ALERTE},
     "machine": {IDENTIFIEE},
-}
+}  # fmt: skip
 GENRES = ("adresse", "domaine", "programme", "empreinte", "compte", "machine")
 ELOIGNEES = timedelta(days=1)
 COMPTES_COURANTS = {
@@ -260,6 +266,29 @@ def rapprocher(conn: psycopg.Connection, affaire: dict, journal: list[dict]) -> 
         GENRES.index(x["genre"]), x["valeur"],
     ))  # fmt: skip
     return liens
+
+
+def nommer(conn: psycopg.Connection, liens: list[dict]) -> None:
+    """Donne à chaque empreinte les noms sous lesquels ce contenu a été vu : `noms`, trois au plus.
+
+    Une empreinte ne se lit pas ; deux noms pour un même contenu sont un indice de plus."""
+    fichiers = [x for x in liens if x["genre"] == "empreinte"]
+    paires = {
+        (str(s["analyse_id"]), n) for x in fichiers for s in x["sources"] for n in s["numeros"][:3]
+    }
+    lus = conn.execute(
+        "SELECT analyse_id::text, numero,"
+        " coalesce(donnees->>'fichier', donnees->>'chemin', donnees->>'nom')"
+        " FROM noyau.constat JOIN unnest(%s::uuid[], %s::int[]) p(a, n)"
+        " ON analyse_id = p.a AND numero = p.n",
+        ([a for a, _ in paires], [n for _, n in paires]),
+    )
+    noms = {(a, n): re.split(r"[/\\]", nom)[-1] for a, n, nom in lus if nom}
+    for x in liens:
+        x["noms"] = []
+    for x in fichiers:
+        trouves = [noms.get((str(s["analyse_id"]), n)) for s in x["sources"] for n in s["numeros"]]
+        x["noms"] = list(dict.fromkeys(filter(None, trouves)))[:3]
 
 
 def a_relever(conn: psycopg.Connection, affaire_id: UUID) -> int:
