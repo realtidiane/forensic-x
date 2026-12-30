@@ -22,8 +22,8 @@ WEB = re.compile(
     r")",
     re.IGNORECASE,
 )
-# Le contenu d'un fichier NTFS, ou l'entrée d'un autre système de fichiers.
-CONTENU = re.compile(r"\d+(?:-128-\d+)?")
+# Le contenu d'un fichier NTFS, l'entrée d'un autre système, d'un disque UDF ou d'un cliché.
+CONTENU = re.compile(r"\d+(?:-128-\d+)?|udf-\d+|cliche\d+-\d+")
 JOURNAUX_MAX = 2000
 RESERVE = 2 * 1024**3
 BLOC = 1024 * 1024

@@ -3,8 +3,16 @@ name = "moteur-sleuthkit"
 version = "0.1.0"
 description = "Moteur disque de FORENSIC-X : lance The Sleuth Kit et convertit ses listes"
 requires-python = ">=3.12"
-# Mêmes bibliothèques que Plaso : historique de l'Explorateur et registre de Windows.
-dependencies = ["libesedb-python==20260704", "libregf-python==20260526"]
+# Mêmes bibliothèques que Plaso : historique de l'Explorateur, registre de Windows et dossiers
+# ouverts, images E01, clichés instantanés et NTFS qu'ils contiennent.
+dependencies = [
+    "libesedb-python==20260704",
+    "libewf-python==20260924",
+    "libfsntfs-python==20260827",
+    "libfwsi-python==20260522",
+    "libregf-python==20260526",
+    "libvshadow-python==20260714",
+]
 
 [project.scripts]
 moteur-sleuthkit = "moteur_sleuthkit.moteur:principal"

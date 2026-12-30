@@ -1,0 +1,35 @@
+[project]
+name = "moteur-documents"
+version = "0.1.0"
+description = "Moteur des courriels, des documents et des téléphones de FORENSIC-X"
+requires-python = ">=3.12"
+dependencies = [
+    "libesedb-python==20260704",
+    "libfwsi-python==20260522",
+    "liblnk-python==20260525",
+    "libpff-python==20261030",
+    "libscca-python==20260527",
+    "olefile==0.47",
+    "pillow==13.0.0",
+    "pypdf==7.4.2",
+    "xlrd==2.0.1",
+]
+
+[project.scripts]
+moteur-documents = "moteur_documents.moteur:principal"
+
+[dependency-groups]
+dev = ["pytest>=9", "ruff>=0.14"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

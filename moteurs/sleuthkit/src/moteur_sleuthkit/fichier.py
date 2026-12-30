@@ -16,7 +16,7 @@ from pathlib import Path
 from .echange import Bilan, Echec, lancer, servir
 from .journaux import BLOC, CONTENU, RESERVE
 from .morceaux import preparer
-from .moteur import SECTEUR
+from .moteur import SECTEUR, lecteur
 
 ARCHIVE = "fichier-extrait.zip"
 FICHIER = "bruts/fichier.json"
@@ -66,10 +66,10 @@ class Extracteur:
         table_lue = (travail / "partitions.json").read_text("utf-8", errors="replace")
         secteur = m[1] if (m := SECTEUR.search(table_lue)) else "512"
         # Un octet de plus que prévu suffit à voir que l'entrée ne correspond plus.
-        limite = [f"--fsize={d.octets + 1}", str(self.dossier / "icat")]
+        programme, arguments = lecteur(self.dossier, copie, d.entree, d.partition, int(secteur))
         lecture = lancer(
             "contenu", Path("/usr/bin/prlimit"),
-            [*limite, "-o", str(d.partition), "-b", secteur, str(copie), d.entree], travail,
+            [f"--fsize={d.octets + 1}", str(programme), *arguments], travail,
         )  # fmt: skip
         contenu = travail / "contenu.json"
         octets = contenu.stat().st_size
