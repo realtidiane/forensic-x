@@ -111,7 +111,7 @@ export function Liens(props: {
     <section aria-label="Liens entre les preuves">
       <Titre nom="Liens">
         Un lien rapproche des preuves différentes par un élément commun. C'est un indice, pas une
-        conclusion : confirmez-le ou rejetez-le après avoir lu ses constats. Les liens confirmés
+        conclusion&nbsp;: confirmez-le ou rejetez-le après avoir lu ses constats. Les liens confirmés
         forment la chronologie de l'incident.
       </Titre>
       <div className="filtres">
