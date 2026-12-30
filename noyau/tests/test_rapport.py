@@ -177,8 +177,8 @@ def test_valeurs_absentes(phrase, absentes):
      " C'est un indice à vérifier."),
     ("partition", "formatage", {"nom": "CLE", "systeme": "FAT32", "octets": 512,
      "heure_locale": True, "effaces_avant_formatage": 16},
-     "la partition « CLE », FAT32, 512 octets, porte cette date, à l'heure de l'ordinateur, au fuseau"
-     " inconnu, comme date de formatage. Les 16 fichiers créés avant sont tous effacés."),
+     "la partition « CLE », FAT32, 512 octets, porte cette date, à l'heure de l'ordinateur, au"
+     " fuseau inconnu, comme date de formatage. Les 16 fichiers créés avant sont tous effacés."),
     ("courriel", "envoi", {"de": "a@x.test", "a": "b@x.test", "sujet": "Dossier", "recupere": True,
      "pieces": "x.zip"},
      "un courriel intitulé « Dossier » a été envoyé de « a@x.test » à « b@x.test », avec 1 pièce(s)"
