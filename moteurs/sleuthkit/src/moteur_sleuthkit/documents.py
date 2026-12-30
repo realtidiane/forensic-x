@@ -58,6 +58,12 @@ SYSTEME = re.compile(
     r"|app|dalvik-cache|misc|Applications|Library|System|private|cores|data/(?!media/)|vendor|product|apex)/",
     I,
 )
+JAMAIS = re.compile(
+    r"/(?:Boot|EFI|System Volume Information|\$WINDOWS\.~BT)/|/(?:bootmgr|BOOTNXT|BOOTSECT\.BAK"
+    r"|pagefile\.sys|hiberfil\.sys|swapfile\.sys)|.*/ntuser\.dat[^/]*|.*/desktop\.ini"
+    r"|.*/Thumbs\.db",
+    I,
+)
 PROFILS = re.compile(
     r"/(?:Users|Documents and Settings|home)/[^/]+/(?:AppData|Application Data|Local Settings"
     r"|Library|snap|\.[^/]+)/|/root/\.[^/]+/|.*/(?:node_modules|\.git|__pycache__)/",
@@ -98,7 +104,7 @@ def interet(chemin: str, avec_systeme: bool) -> int | None:
         return 3
     if chemin.startswith("/$") and not chemin.lower().startswith(("/$recycle.bin/", "/$orphan")):
         return None
-    if avec_systeme and (SYSTEME.match(chemin) or PROFILS.match(chemin)):
+    if JAMAIS.match(chemin) or avec_systeme and (SYSTEME.match(chemin) or PROFILS.match(chemin)):
         return None
     # Sur une clé ou un CD, un document peut porter un nom de film : tout est à regarder.
     return 4 if LISIBLE.fullmatch(chemin) else 5
@@ -122,7 +128,12 @@ def _choisir(fichiers: Callable[[], Iterable[dict]]) -> list[tuple[int, dict]]:
             vus.add(cle)
             choisis.append((rang, constat))
     # À rang égal : les fichiers présents, puis les plus petits. Le budget en couvre ainsi le plus.
-    choisis.sort(key=lambda c: (c[0], c[1]["donnees"]["efface"], c[1]["donnees"]["octets"]))
+    choisis.sort(
+        key=lambda c: (
+            c[0], bool(c[1]["donnees"].get("cliche_du")), c[1]["donnees"]["efface"],
+            c[1]["donnees"]["octets"],
+        )
+    )  # fmt: skip
     return choisis
 
 

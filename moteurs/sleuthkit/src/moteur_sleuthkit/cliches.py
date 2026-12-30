@@ -76,8 +76,11 @@ def _differents(ntfs: pyfsntfs.volume, actuels: dict) -> Iterator[tuple[int, str
             yield numero, chemin, e
 
 
-def lister(copie: Path, octet: int, actuels: dict, sorties: Path, nom: str) -> list[Cliche]:
-    """Écrit une liste par cliché. « actuels » : taille et date des fichiers d'aujourd'hui.
+def lister(
+    copie: Path, octet: int, actuels: dict, presents: set, sorties: Path, nom: str
+) -> list[Cliche]:  # fmt: skip
+    """Écrit une liste par cliché. « actuels » : taille et date des fichiers d'aujourd'hui ;
+    « presents » : leurs chemins. Un fichier disparu depuis est noté comme effacé.
 
     Sans cliché, ou s'ils sont illisibles, ne rend rien."""
     try:
@@ -105,9 +108,11 @@ def lister(copie: Path, octet: int, actuels: dict, sorties: Path, nom: str) -> l
                         e.get_entry_modification_time_as_integer(),
                         e.get_creation_time_as_integer(),
                     )  # fmt: skip
+                    parti = "" if chemin.lower() in presents else " (deleted)"
                     chemin = re.sub(r"[\r\n\x85\u2028\u2029]", " ", chemin)
                     s.write(
-                        f"0|{chemin}|cliche{rang + 1}-{numero}|r/rrwxrwxrwx|0|0|{e.get_size()}|"
+                        f"0|{chemin}{parti}|cliche{rang + 1}-{numero}|r/rrwxrwxrwx|0|0|"
+                        f"{e.get_size()}|"
                         + "|".join(str(_secondes(d)) for d in dates) + "\n"
                     )  # fmt: skip
                     fichiers += 1

@@ -24,7 +24,7 @@ def _disque(commentaire: bytes) -> dict | None:
         return None
     if not isinstance(lu, dict):
         return None
-    return {k: lu.get(k) for k in ("cree_le", "modifie_le", "efface")}
+    return {k: lu.get(k) for k in ("cree_le", "modifie_le", "efface", "cliche_du")}
 
 
 def _nom(nom: str) -> str:

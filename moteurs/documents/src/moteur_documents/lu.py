@@ -11,7 +11,7 @@ from pathlib import Path
 # Un fichier trouvé dans un autre : pièce jointe, membre d'une archive.
 CONTENU_MAX = 8 * 1024**3
 # Rangé par le moteur disque : volume-PARTITION/entree-ENTREE/chemin d'origine.
-RANGE = re.compile(r"volume-([\w.-]+)/entree-([\w.-]+)/(.+)", re.S)
+RANGE = re.compile(r"volume-(\d+)/entree-([\w.-]+)/(.+)", re.S)
 
 
 class Illisible(Exception):
@@ -37,10 +37,14 @@ class Element:
         m = RANGE.fullmatch(nom)
         if not m:
             return {"fichier": nom, "partition": None, "entree": None}
-        return {"fichier": "/" + m[3], "partition": m[1], "entree": m[2]}
+        return {"fichier": "/" + m[3], "partition": int(m[1]), "entree": m[2]}
 
     def place(self) -> dict:
-        return self.situer(self.nom)
+        """Où est le fichier, et s'il était effacé ou gardé dans un cliché de Windows."""
+        disque = self.disque or {}
+        return self.situer(self.nom) | {
+            "efface": disque.get("efface"), "cliche_du": disque.get("cliche_du"),
+        }  # fmt: skip
 
     def cree(self) -> datetime | None:
         return _iso_lu((self.disque or {}).get("cree_le"))
@@ -67,9 +71,20 @@ class Sortie:
     place: int
     notes: list[str] = field(default_factory=list)
     nombre: int = 0
+    # Champs ajoutés à chaque constat, et constats déjà rendus : une ligne retrouvée dans une zone
+    # libre ne doit pas répéter une ligne présente.
+    commun: dict = field(default_factory=dict)
+    vus: set[int] | None = None
 
     def constat(self, type_: str, date: datetime | None, type_date: str | None,
                 donnees: dict) -> None:  # fmt: skip
+        donnees = self.element.place() | donnees
+        if self.vus is not None:
+            cle = hash((type_, iso(date), json.dumps(donnees, sort_keys=True)))
+            if cle in self.vus:
+                return
+            self.vus.add(cle)
+        donnees |= self.commun
         self.ecrire(
             "constat",
             {

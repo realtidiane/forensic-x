@@ -5,12 +5,14 @@ import json
 import plistlib
 import re
 import sqlite3
+import struct
 import time
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
 from .lu import Illisible, Sortie, seconde
+from .sqlite_libre import recuperer
 from .texte import decoder, propre
 
 LIGNES_MAX = 300_000
@@ -403,11 +405,35 @@ def lire_base(chemin: Path, sortie: Sortie) -> bool:
             # Un schéma hostile ne peut pas appeler de fonction dangereuse.
             c.execute("PRAGMA trusted_schema = OFF")
             b = Base(c)
+            sortie.vus = set()
             for lecteur in LECTEURS:
                 connue |= lecteur(b, sortie)
+            if connue:
+                _effacees(chemin, sortie)
     except sqlite3.Error as e:
         raise Illisible("base SQLite abîmée ou chiffrée") from e
     return connue
+
+
+def _effacees(chemin: Path, sortie: Sortie) -> None:
+    """Relit la base avec les seules lignes retrouvées dans ses zones libres."""
+    retrouvees = sortie.travail / "lignes-effacees.db"
+    retrouvees.unlink(missing_ok=True)
+    try:
+        if not recuperer(chemin, retrouvees):
+            return
+        with contextlib.closing(sqlite3.connect(retrouvees)) as c:
+            c.row_factory = sqlite3.Row
+            sortie.commun = {"recupere": True}
+            for lecteur in LECTEURS:
+                # Une ligne retrouvée peut manquer d'un champ que le lecteur attend.
+                with contextlib.suppress(Illisible, TypeError, ValueError):
+                    lecteur(Base(c), sortie)
+    except (sqlite3.Error, IndexError, ValueError, struct.error, RecursionError):
+        sortie.note(f"{sortie.element.nom[-100:]} : lignes effacées illisibles.")
+    finally:
+        sortie.commun = {}
+        retrouvees.unlink(missing_ok=True)
 
 
 # --- Fichiers texte connus ---

@@ -2,6 +2,7 @@
 prefetch et index de recherche."""
 
 import contextlib
+import itertools
 import re
 import struct
 from collections.abc import Iterator
@@ -129,7 +130,8 @@ def lire_lnk(chemin: Path, sortie: Sortie) -> None:
         raise Illisible("raccourci trop gros")
     lu = _raccourci(chemin.read_bytes())
     if not lu:
-        raise Illisible("raccourci sans cible lisible")
+        # Un raccourci vers une recherche ou un dossier de Windows : il n'est pas abîmé.
+        return
     nom = sortie.element.nom.lower()
     recent = "/recent/" in nom
     # Windows réécrit le raccourci d'un document récent à chaque ouverture.
@@ -191,7 +193,7 @@ def liste_epinglee(chemin: Path, sortie: Sortie) -> None:
     """`customDestinations-ms` : des raccourcis à la suite, sans date d'ouverture."""
     d = chemin.open("rb").read(16 * 1024**2)
     debuts = [m.start() for m in re.finditer(re.escape(LNK), d)][:2000]
-    for debut, fin in zip(debuts, [*debuts[1:], len(d)], strict=True):
+    for debut, fin in itertools.pairwise([*debuts, len(d)]):
         if lu := _raccourci(d[debut:fin]):
             _rendre(sortie, lu, "liste de raccourcis du programme",
                     _programme(sortie.element.nom), None)  # fmt: skip

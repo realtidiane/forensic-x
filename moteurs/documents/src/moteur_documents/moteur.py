@@ -30,6 +30,12 @@ MEMOIRE_MAX = 3 * 1024**3
 DELAI = 30 * 60
 BRUTS = {"courriel": "courriels.txt", "document": "documents.txt"}
 AUTRES = "traces.txt"
+# Le moteur disque les rend déjà, avec leurs dates ou leur empreinte.
+DEJA_CONNUS = {"inconnu", "vide", "exe", "regf", "evtx"}
+# Deux copies du même fichier, dont celle d'un cliché de Windows, répètent les mêmes traces.
+REPETES = {"fichier_ouvert", "corbeille", "fichier_en_ligne", "execution_programme",
+           "visite_web", "telechargement_web", "message", "appel", "contact"}  # fmt: skip
+LIEU = ("fichier", "partition", "entree", "efface", "cliche_du")
 ARCHIVES = {"zip", "tar", "7z", "rar", "cab", "iso", "gz", "bz2", "xz", "apk", "jar", "epub"}
 TRACES = {"lnk", "prefetch", "edb", "liste_auto", "liste_fixe"}
 BOITES = {"pst", "mbox", "eml", "msg"}
@@ -48,6 +54,16 @@ class Compte:
     trompeurs: int = 0
     recuperes: int = 0
     elements: int = 0
+    # Traces déjà rendues, avec le fichier qui les portait.
+    faits: dict[int, str] = field(default_factory=dict)
+    # Le chemin d'origine de chaque élément de la corbeille.
+    corbeille: dict[str, str] = field(default_factory=dict)
+
+    def origine(self, chemin: str) -> str | None:
+        """D'où vient un fichier de la corbeille, que Windows a renommé « $R… »."""
+        m = re.match(r"(/\$Recycle\.Bin/[^/]+/\$R[^/]+)(/.*)?$", chemin, re.I)
+        avant = m and self.corbeille.get(m[1].lower())
+        return avant and avant + (m[2] or "").replace("/", "\\")
 
 
 def _document(sortie: Sortie, chemin: Path, nature: str) -> None:
@@ -58,7 +74,7 @@ def _document(sortie: Sortie, chemin: Path, nature: str) -> None:
     base = {
         **e.place(), "origine": e.origine, "contenu": NOMS[nature],
         "extension_trompeuse": faux or None, "octets": chemin.stat().st_size, "sha256": empreinte,
-        "efface": (e.disque or {}).get("efface"), "courriel_sujet": (e.courriel or {}).get("sujet"),
+        "courriel_sujet": (e.courriel or {}).get("sujet"),
         "courriel_de": (e.courriel or {}).get("de"),
         "courriel_date": (e.courriel or {}).get("date"),
     }  # fmt: skip
@@ -79,6 +95,9 @@ def _document(sortie: Sortie, chemin: Path, nature: str) -> None:
             sortie.ecrire("illisible", {"nom": e.nom, "raison": f"{type(x).__name__}"})
     if corps:
         lu["liens"] = "\n".join(liens(corps, (lu.get("liens") or "").split()))[:EXTRAIT_MAX] or None
+    if nature in DEJA_CONNUS and e.disque and not faux:
+        # La liste du disque l'a déjà ; ici, il n'apprendrait rien.
+        return
     lu |= {"texte": corps[:EXTRAIT_MAX] or None, "texte_coupe": len(corps) > EXTRAIT_MAX or None}
     sortie.constat("document", date, type_date, base | lu)
 
@@ -263,6 +282,12 @@ def parcourir(copie: Path, bruts: Path, travail: Path, compte: Compte) -> Iterat
             f.close()
 
 
+def _lieu(e: Element) -> str:
+    """Le chemin d'origine, sans le numéro d'entrée, qui diffère d'un fichier à son voisin."""
+    lieu = e.place()
+    return f"{lieu['partition']}|{lieu['cliche_du']}|{lieu['fichier']}"
+
+
 def _depouiller(e: Element, travail: Path, attente: deque, compte: Compte, sorties: dict,
                 lignes: Counter, garde: zipfile.ZipFile, vus: set) -> Iterator[dict]:  # fmt: skip
     """Ce que l'ouvrier a écrit : constats, notes et fichiers trouvés."""
@@ -280,20 +305,30 @@ def _depouiller(e: Element, travail: Path, attente: deque, compte: Compte, sorti
             compte.trompeurs += 1
         elif quoi == "constat" and compte.types.total() < CONSTATS_MAX:
             type_, donnees = x["type"], x["donnees"]
+            if type_ in REPETES:
+                reste = {k: v for k, v in donnees.items() if k not in LIEU}
+                cle = hash((type_, x["date"], json.dumps(reste, sort_keys=True)))
+                # Deux fois dans le même fichier, ce sont deux faits ; dans deux fichiers, un seul.
+                if compte.faits.setdefault(cle, e.chemin) != e.chemin:
+                    continue
+            if type_ == "corbeille" and donnees.get("contenu"):
+                compte.corbeille[donnees["contenu"].lower()] = donnees["chemin_origine"]
+            elif avant := compte.origine(donnees.get("fichier") or ""):
+                donnees["chemin_origine"] = avant
             fichier = BRUTS.get(type_, AUTRES)
             sorties[fichier].write(json.dumps(donnees, ensure_ascii=True) + "\n")
             x["sources"] = [{"fichier": f"bruts/{fichier}", "ligne": lignes[fichier]}]
             lignes[fichier] += 1
             compte.types[type_] += 1
-            compte.recuperes += type_ == "courriel" and bool(donnees.get("recupere"))
+            compte.recuperes += bool(donnees.get("recupere"))
             if type_ == "document" and e.courriel:
                 _ranger(garde, vus, e, donnees["sha256"], compte)
             yield x
     (travail / "journal").unlink(missing_ok=True)
     # Un journal d'écriture SQLite est posé à côté de sa base, sous le nom que SQLite attend.
-    bases = {c.nom: c for c in enfants}
+    lieux = {_lieu(c): c for c in enfants}
     for c in enfants:
-        base = bases.get(c.nom.removesuffix("-wal")) if c.nom.endswith("-wal") else None
+        base = lieux.get(_lieu(c).removesuffix("-wal")) if c.nom.endswith("-wal") else None
         if base:
             Path(c.chemin).rename(f"{base.chemin}-wal")
         elif compte.elements + len(attente) < ELEMENTS_MAX:
@@ -352,7 +387,7 @@ def _message(c: Compte) -> str:
     phrases = [f"Fichiers lus : {c.elements}. Trouvé : "
                + ", ".join(f"{c.types[t]} {n}" for t, n in noms if c.types[t]) + "."]  # fmt: skip
     if c.recuperes:
-        phrases.append(f"Courriels effacés retrouvés : {c.recuperes}.")
+        phrases.append(f"Éléments effacés retrouvés dans les boîtes et les bases : {c.recuperes}.")
     if c.trompeurs:
         phrases.append(f"Fichiers dont le nom cache le vrai contenu : {c.trompeurs}.")
     if c.types.total() >= CONSTATS_MAX:

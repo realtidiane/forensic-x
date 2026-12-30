@@ -392,8 +392,11 @@ class SleuthKit:
         if not volume.ntfs:
             return []
         actuels: dict[int, set] = {}
+        presents = set()
         for c in lire_fichiers(bruts, volume):
             d, entree = c["donnees"], c["donnees"]["entree"].split("-")
+            if not d["efface"]:
+                presents.add(d["chemin"].lower())
             if not d["efface"] and entree[1:2] == ["128"]:
                 date = d["modifie_le"]
                 secondes = int(datetime.fromisoformat(date).timestamp()) if date else 0
@@ -405,7 +408,7 @@ class SleuthKit:
                 volume, cliche_du=c.date, liste=f"{nom}-{c.numero}.body", complet=c.entier,
                 changements_complets=None,
             )
-            for c in cliches.lister(copie, p.debut * p.secteur, actuels, bruts, nom)
+            for c in cliches.lister(copie, p.debut * p.secteur, actuels, presents, bruts, nom)
             if c.fichiers
         ]  # fmt: skip
 
@@ -515,8 +518,8 @@ class SleuthKit:
                 inconnues.append(p)
         if not volumes:
             raise Echec(
-                "Aucun système de fichiers reconnu. Il faut une image de disque : brute, E01, ISO, ou"
-                " celle d'une machine virtuelle (VMDK, VHD, VHDX, VDI, QCOW2)."
+                "Aucun système de fichiers reconnu. Il faut une image de disque : brute, E01, ISO,"
+                " ou celle d'une machine virtuelle (VMDK, VHD, VHDX, VDI, QCOW2)."
                 " Un disque chiffré ou une image coupée ne se lit pas ici. Une image en plusieurs"
                 " morceaux (.E01, .E02… ou .001, .002…) se dépose dans une seule archive .zip."
             )
