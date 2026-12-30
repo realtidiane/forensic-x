@@ -125,8 +125,8 @@ grep -q journal_recul /tmp/retour
 
 machine_neuve
 ./sauvegarde.py restaurer "$support"
-./gerer.py lister-comptes | grep -q '^fatou : Fatou Sarr, analyste$'
-./gerer.py lister-comptes | grep -q '^ibra (désactivé) : Ibrahima Diallo, auditeur$'
+./gerer.py lister-comptes | grep '^fatou : Fatou Sarr, analyste$' >/dev/null
+./gerer.py lister-comptes | grep '^ibra (désactivé) : Ibrahima Diallo, auditeur$' >/dev/null
 # L'analyse arrêtée pendant le parcours n'a pas de manifeste.
 diff <($docker compose exec -T base-noyau psql -U noyau -Atc 'SELECT sha256_manifeste FROM noyau.analyse WHERE sha256_manifeste IS NOT NULL' | sort) \
     <(sha256sum "$donnees"/analyses/*/resultats/*/manifeste.json | cut -d' ' -f1 | sort)
@@ -138,8 +138,8 @@ migration=$(mktemp -d)
 machine_neuve
 ./sauvegarde.py restaurer "$migration" | tee /tmp/migration
 grep -q "Rien n'a été perdu" /tmp/migration
-./gerer.py lister-comptes | grep -q '^fatou : Fatou Sarr, analyste$'
-./gerer.py lister-comptes | grep -q '^ibra (désactivé) : Ibrahima Diallo, auditeur$'
+./gerer.py lister-comptes | grep '^fatou : Fatou Sarr, analyste$' >/dev/null
+./gerer.py lister-comptes | grep '^ibra (désactivé) : Ibrahima Diallo, auditeur$' >/dev/null
 machine_neuve
 python3 -I - "$migration" <<'FIN'
 import json, pathlib, sys
