@@ -31,8 +31,8 @@ export function Pistes(props: { affaire: string; preuves: Preuve[]; version: unk
       {!pistes && !erreur && <Attente />}
       {pistes && (
         <p className="aide">
-          Neuf règles seulement : script déposé sur un site puis appelé, journal vidé, archive
-          effacée, support USB branché après une archive, autres machines à regarder, document au
+          Dix règles seulement : script déposé sur un site puis appelé, journal vidé, archive
+          effacée, support USB branché après une archive, support formaté, autres machines à regarder, document au
           faux nom, courriels effacés, adresse de courriel trompeuse, compte de stockage en ligne.
           Au plus dix pistes par règle. L'absence de piste ne dit pas qu'il n'y a rien. Heures en UTC.
         </p>

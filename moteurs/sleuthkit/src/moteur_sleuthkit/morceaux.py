@@ -42,6 +42,8 @@ REFUSEES = (
     (b"ADCRYPT", "une image chiffrée par FTK"),
 )  # fmt: skip
 CONSEIL = "Refaites-la en E01 ou en image brute, avec FTK Imager par exemple."
+# « -rw-r--r--  0 0  0  1024 Mar  3  2015 dossier/image.E01 », comme « ls -l ».
+LISTE = re.compile(r"-\S+\s+\d+\s+\S+\s+\S+\s+(\d+)\s+\S+\s+\S+\s+\S+ (.+)$")
 PARENT = re.compile(rb"^\s*parentCID\s*=\s*([0-9a-f]+)", re.IGNORECASE | re.MULTILINE)
 ETENDUE = re.compile(
     rb'^\s*(?:RW|RDONLY|NOACCESS)\s+\d+\s+(FLAT|SPARSE|ZERO|\w+)(?:\s+"([^"\r\n]*)")?',
@@ -61,7 +63,8 @@ def preparer(copie: Path, travail: Path) -> Path:
     if tete.startswith(b"PK\x03\x04"):
         try:
             with zipfile.ZipFile(copie) as z:
-                copie = _sortir([m.filename for m in z.infolist()], _du_zip(z), travail)
+                tailles = {m.filename: m.file_size for m in z.infolist()}
+                copie = _sortir(tailles, _du_zip(z), travail)
         except (zipfile.BadZipFile, NotImplementedError, EOFError, ValueError) as e:
             raise Echec("L'archive est abîmée ou son format n'est pas pris en charge.") from e
         except RuntimeError as e:
@@ -86,11 +89,11 @@ def _du_zip(z: zipfile.ZipFile) -> Callable:
     return lambda nom: z.open(membres[nom])
 
 
-def _de_bsdtar(copie: Path) -> tuple[list[str], Callable]:
+def _de_bsdtar(copie: Path) -> tuple[dict[str, int], Callable]:
     """7z et RAR."""
     try:
         lu = subprocess.run(  # noqa: S603
-            [BSDTAR, "-tf", copie], capture_output=True, timeout=600, stdin=subprocess.DEVNULL
+            [BSDTAR, "-tvf", copie], capture_output=True, timeout=600, stdin=subprocess.DEVNULL
         )
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Echec("Cette archive ne s'ouvre pas.") from e
@@ -110,17 +113,18 @@ def _de_bsdtar(copie: Path) -> tuple[list[str], Callable]:
             finally:
                 p.kill()
 
-    return lu.stdout.decode("utf-8", "surrogateescape").splitlines()[:MEMBRES_MAX], ouvrir
+    lignes = lu.stdout.decode("utf-8", "surrogateescape").splitlines()[:MEMBRES_MAX]
+    return {m[2]: int(m[1]) for x in lignes if (m := LISTE.match(x))}, ouvrir
 
 
 def _du_flux(copie: Path, module: ModuleType, travail: Path) -> Path:
     """Un fichier .gz, .bz2 ou .xz : une archive .tar, ou l'image elle-même."""
     with module.open(copie) as f:
         if f.read(512)[257:262] != b"ustar":
-            return _sortir(["image.dd"], lambda _: module.open(copie), travail)
+            return _sortir({"image.dd": 0}, lambda _: module.open(copie), travail)
     with tarfile.open(copie) as t:
-        noms = [m.name for m in t if m.isfile()]
-        return _sortir(noms, t.extractfile, travail)
+        tailles = {m.name: m.size for m in t if m.isfile()}
+        return _sortir(tailles, t.extractfile, travail)
 
 
 def _rang(m: re.Match) -> int:
@@ -175,11 +179,30 @@ def _choisir(noms: Iterable[str]) -> tuple[str, list[str]]:
     return genre, _suite(rangs, lambda n: f".{n:03}")
 
 
-def _sortir(noms: list[str], ouvrir: Callable, travail: Path) -> Path:
-    genre, morceaux = _choisir(noms)
+def _faute_de_place(besoin: int, libre: int) -> Echec:
+    """« besoin » vaut zéro quand l'archive ne dit pas sa taille une fois ouverte."""
+    precision = ""
+    if besoin:
+        nombres = (
+            f" : il faut {(besoin + RESERVE) / 1e9:.1f} Go libres, il en reste {libre / 1e9:.1f}"
+        )
+        precision = nombres.replace(".", ",")
+    return Echec(
+        f"Il n'y a pas assez de place sur le serveur pour ouvrir l'image{precision}. Libérez de la"
+        " place, puis relancez l'analyse."
+    )
+
+
+def _sortir(tailles: dict[str, int], ouvrir: Callable, travail: Path) -> Path:
+    genre, morceaux = _choisir(tailles)
     travail.mkdir(exist_ok=True)
+    libre = shutil.disk_usage(travail).free
+    besoin = sum(tailles[nom] for nom in morceaux)
+    if besoin > libre - RESERVE:
+        # Le dire tout de suite, plutôt qu'après avoir rempli le disque.
+        raise _faute_de_place(besoin, libre)
     # La taille annoncée peut mentir : seuls les octets écrits comptent.
-    reste = shutil.disk_usage(travail).free - RESERVE
+    reste = libre - RESERVE
 
     def ecrire(nom: str, cible: Path, mode: str = "xb") -> None:
         nonlocal reste
@@ -187,7 +210,7 @@ def _sortir(noms: list[str], ouvrir: Callable, travail: Path) -> Path:
             while bloc := source.read(BLOC):
                 reste -= len(bloc)
                 if reste < 0:
-                    raise Echec("Il n'y a pas assez de place sur le serveur pour ouvrir l'image.")
+                    raise _faute_de_place(besoin, libre)
                 f.write(bloc)
 
     if genre == "e01":

@@ -560,7 +560,7 @@ try {
 
       // Ce texte ne vient qu'avec une réponse du noyau, même sans piste.
       await ecran(fatou, "Pistes");
-      await fatou.getByText("Neuf règles seulement").waitFor();
+      await fatou.getByText("Dix règles seulement").waitFor();
       await ecran(fatou, "Liens");
 
       // Une phrase cite deux constats du lien ; Awa, responsable, valide le rapport.

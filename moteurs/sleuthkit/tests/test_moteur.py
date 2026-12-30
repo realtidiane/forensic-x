@@ -124,6 +124,37 @@ def test_un_secteur_de_moins_est_normal(analyser):
     assert etat["etat"] == "terminee"
 
 
+def _cle(*fichiers):
+    """Une clé dont le nom a été écrit à la seconde 1000, comme le fait un formatage."""
+    nom = ligne("/CLE   (Volume Label Entry)", "3", dates="0|1000|0|0")
+    return {"fsstat-0": FAT, "fls-0": nom + "".join(fichiers)}
+
+
+def test_cle_formatee(analyser):
+    etat, constats = analyser(_cle(
+        ligne("/$OrphanFiles/plan (deleted)", "5", "d/drwxrwxrwx", "0|0|0|500"),
+        ligne("/$OrphanFiles/plan/a.doc (deleted)", "6", dates="0|9|0|500"),
+        ligne("/nouveau.txt", "7", dates="0|9|0|2000"),
+        ligne("/apres.txt (deleted)", "8", dates="0|9|0|2000"),
+    ))  # fmt: skip
+    (p,) = [c for c in constats if c["type"] == "partition"]
+    assert p["date"].endswith("16:40+00:00") and p["type_date"] == "formatage"
+    assert p["donnees"]["effaces_avant_formatage"] == 1 and p["donnees"]["heure_locale"]
+    assert "semble avoir été formaté le 01/01/1970 à 00:16" in etat["message"]
+
+
+@pytest.mark.parametrize("nom", ["/garde.txt", "/vieux.txt (deleted)"])
+def test_cle_seulement_renommee(analyser, nom):
+    """Changer le nom d'une clé écrit la même date, mais laisse les vieux noms dans leur dossier."""
+    etat, constats = analyser(_cle(
+        ligne(nom, "5", dates="0|9|0|500"),
+        ligne("/$OrphanFiles/a.doc (deleted)", "6", dates="0|9|0|500"),
+    ))  # fmt: skip
+    (p,) = [c for c in constats if c["type"] == "partition"]
+    assert p["donnees"]["effaces_avant_formatage"] == 0 and "formaté" not in etat["message"]
+    assert p["date"] is None and p["donnees"]["formate_le"]
+
+
 def test_dates(analyser):
     _, (f,) = fichiers(analyser, ligne("/a", dates="40|30|20|10"))
     assert f["date"] == "1970-01-01T00:00:10+00:00" and f["type_date"] == "creation"

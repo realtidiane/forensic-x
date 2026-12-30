@@ -69,6 +69,8 @@ export function Empreinte({ sha256 }: { sha256: string }) {
 export interface DemandeMotif {
   question: string;
   consequence: string;
+  /** Ce qui risque de faire échouer l'action, à lire avant de la confirmer. */
+  alerte?: string;
   bouton: string;
   /** « Annuler » par défaut, à remplacer quand l'action est elle-même une annulation. */
   refus?: string;
@@ -138,6 +140,7 @@ export function DialogueMotif({ demande, fermer }: { demande: DemandeMotif; ferm
       >
         <h2 id="motif-question">{demande.question}</h2>
         <p className="aide">{demande.consequence}</p>
+        <Erreur message={demande.alerte} />
         {demande.champs}
         <Champ
           nom="motif"

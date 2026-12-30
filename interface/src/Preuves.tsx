@@ -12,6 +12,8 @@ import {
 export type Agir = (action: () => Promise<unknown>, succes: string) => Promise<boolean>;
 
 const GESTES_MAX = 12;
+/** Ce que les moteurs laissent toujours libre sur le disque. */
+const RESERVE = 2 * 1024 ** 3;
 
 const analysesPossibles = {
   volatility: {
@@ -76,6 +78,7 @@ const DISQUE = /\.(dd|img|iso|e01|001|vmdk|vhdx?|vdi|qcow2?|dmg)$/i;
 const MESSAGERIE = /\.(pst|ost|eml|emlx|msg|mbox|mbx|vcf|db|sqlite3?|snt|pf|edb|odt|ods|odp|epub|one|jpe?g|png|gif|heic|tiff?|csv|json|xml|html?)$/i;
 const SUSPECT = /\.(exe|dll|sys|scr|com|msi|elf|so|ps1|bat|cmd|sh|py|pl|php\d?|phtml|aspx?|jspx?|vbs|jse?|hta|jar|apk)$/i;
 /** Un document se lit, et peut aussi cacher un programme. */
+const ARCHIVE = /\.(zip|7z|rar|gz|tgz|tar|bz2|xz)$/i;
 const BUREAUTIQUE = /\.(do[ct][xm]?|xls[xmb]?|pp[ts][xm]?|rtf|pdf|lnk)$/i;
 
 /** Les analyses qui savent lire une preuve, d'après son nom. */
@@ -287,6 +290,23 @@ function ParcoursDeLaPreuve(props: {
   const occupee = (c: Copie, outil?: Outil) =>
     analyses.some((a) => a.copie_id === c.id && !a.finie_le && (!outil || a.outil === outil));
 
+  // Les moteurs ouvrent l'image d'une archive à côté de la copie : il faut la place des deux.
+  const [libre, setLibre] = useState<number>();
+  useEffect(() => {
+    if (!props.copiable) return;
+    let actif = true;
+    appeler<{ libre: number }>("GET", "/analyses/place").then((r) => actif && setLibre(r.libre), () => {});
+    return () => {
+      actif = false;
+    };
+  }, [props.copiable, copies.length, analyses.length]);
+  const manque = (deCopie: boolean, ouvrir: boolean) => {
+    const besoin = (deCopie ? p.taille : 0) + (ouvrir && ARCHIVE.test(p.nom) ? p.taille : 0) + RESERVE;
+    if (libre === undefined || libre >= besoin) return undefined;
+    return `Place insuffisante\u00a0: il faut au moins ${formaterTaille(besoin)} libres, il en reste ${formaterTaille(libre)}. Libérez de la place avant de commencer, sinon ${deCopie ? "la copie ou l'analyse échouera" : "l'analyse échouera"}.`;
+  };
+  const place = manque(!copie, conseillees.includes("sleuthkit"));
+
   async function lancer(etat: string, action: () => Promise<unknown>, succes: string) {
     setEnCours(etat);
     await agir(action, succes);
@@ -302,6 +322,7 @@ function ParcoursDeLaPreuve(props: {
     props.demander({
       question: "Créer une copie de travail ?",
       consequence: `La copie de ${p.nom} est comparée à l'original avant usage.`,
+      alerte: manque(true, false),
       bouton: "Créer la copie",
       suite: (motif) =>
         void lancer(
@@ -328,6 +349,7 @@ function ParcoursDeLaPreuve(props: {
   const analyser = (c: Copie, outil: Outil) =>
     props.demander({
       ...analysesPossibles[outil],
+      alerte: manque(false, outil === "sleuthkit"),
       bouton: "Lancer l'analyse",
       suite: (motif) =>
         void lancer(
@@ -340,6 +362,7 @@ function ParcoursDeLaPreuve(props: {
     props.demander({
       question: "Copier et analyser cette preuve ?",
       consequence: `La copie de ${p.nom} est d'abord comparée à l'original, puis chaque analyse cochée la lit. Chaque acte est inscrit au journal, un par un, à votre nom.`,
+      alerte: place,
       bouton: "Copier et lancer",
       champs: (
         <fieldset className="actes">
@@ -482,6 +505,7 @@ function ParcoursDeLaPreuve(props: {
               {!props.copiable && " Un analyste membre de l'affaire s'en charge."}
             </p>
           )}
+          {props.copiable && place && !analyses.some((a) => !a.finie_le) && <p className="erreur">{place}</p>}
           {props.copiable && (
             <div className="boutons">
               {!copie && adaptees.length > 0 && (

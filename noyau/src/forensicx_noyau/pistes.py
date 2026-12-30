@@ -7,6 +7,7 @@ import contextlib
 import re
 from collections.abc import Iterator
 from datetime import timedelta
+from itertools import zip_longest
 
 import psycopg
 from psycopg.rows import dict_row
@@ -73,6 +74,13 @@ FROM noyau.constat c JOIN derniere d ON d.id = c.analyse_id
 WHERE type = 'changement_fichier' AND type_date = 'effacement'
     AND donnees->>'entree' = ANY(%(entrees)s)
 ORDER BY c.date, c.numero
+"""  # noqa: S608
+FORMATAGES = f"""
+WITH derniere AS ({DERNIERES})
+SELECT c.analyse_id, d.preuve_id, d.outil, c.numero, c.type, c.date, c.type_date, c.donnees
+FROM noyau.constat c JOIN derniere d ON d.id = c.analyse_id
+WHERE type = 'partition' AND (donnees->>'effaces_avant_formatage')::int > 0
+ORDER BY c.analyse_id, c.numero
 """  # noqa: S608
 EXTERNES = f"""
 WITH derniere AS ({DERNIERES})
@@ -213,12 +221,56 @@ def _scripts(constats: list[dict]) -> Iterator[dict]:
                 break
 
 
+def _formatages(partitions: list[dict], noms: dict[str, str]) -> Iterator[dict]:
+    for c in partitions:
+        d = c["donnees"]
+        volume = f"le volume « {d['nom']} »" if d.get("nom") else "ce support"
+        # La date reste celle de l'ordinateur : rien ne donne son fuseau.
+        yield _piste(
+            "support_formate",
+            f"Cherchez qui a formaté {volume}, et ce qu'il contenait avant : ses fichiers effacés"
+            " peuvent encore se lire et s'extraire.",
+            f"« {noms.get(str(c['preuve_id']), 'Ce support')} » semble avoir été formaté"
+            f" {quand(c['date']).removesuffix(' UTC')}, à l'heure de l'ordinateur : tous les"
+            f" fichiers plus vieux ({d['effaces_avant_formatage']}) sont effacés. Un support vidé,"
+            " puis renommé, laisserait la même trace.",
+            c,
+        )  # fmt: skip
+
+
+def _deguises(constats: list[dict], noms: dict[str, str]) -> Iterator[dict]:
+    """Une seule piste pour l'affaire : le même document passe souvent d'un support à l'autre."""
+    # Le même document, sorti deux fois du même disque, ne compte qu'une fois.
+    par_preuve: dict[str, dict[str, dict]] = {}
+    for c in constats:
+        par_preuve.setdefault(c["origine"], {}).setdefault(c["donnees"]["sha256"], c)
+    if not par_preuve:
+        return
+    distincts = {sha: c for lus in par_preuve.values() for sha, c in lus.items()}
+    n, d = len(distincts), next(iter(next(iter(par_preuve.values())).values()))["donnees"]
+    ou = ", ".join(
+        f"{len(lus)} dans « {noms.get(origine, 'une preuve')} »"
+        for origine, lus in par_preuve.items()
+    )
+    yield _piste(
+        "documents_deguises",
+        "Lisez ces documents et cherchez qui les a renommés, et pourquoi.",
+        ("Un document porte" if n == 1 else f"{n} documents différents portent")
+        + f" un nom qui cache le vrai contenu : {ou}. Le premier, « {d['fichier']} », contient :"
+        f" {d['contenu']}.",
+        # À tour de rôle, pour que chaque preuve soit citée.
+        *(c for rang in zip_longest(*(lus.values() for lus in par_preuve.values()))
+          for c in rang if c),
+    )  # fmt: skip
+
+
 def _documents(constats: list[dict]) -> Iterator[dict]:
     """Une piste par sorte et par preuve : elle en cite quelques-uns et dit combien ils sont."""
     groupes: dict[tuple, list[dict]] = {}
     for c in constats:
-        # Le même document, sorti deux fois du même disque, ne compte qu'une fois.
         d = c["donnees"]
+        if c["type"] == "document":
+            continue
         if c["type"] == "courriel":
             if d.get("recupere"):
                 groupes.setdefault(("courriel", c["origine"], None), []).append(c)
@@ -227,20 +279,9 @@ def _documents(constats: list[dict]) -> Iterator[dict]:
                     cle = ("trompeur", c["origine"], (m[1].lower(), m[2].lower()))
                     groupes.setdefault(cle, []).append(c)
             continue
-        compte = d.get("compte") if c["type"] == "fichier_en_ligne" else None
-        groupes.setdefault((c["type"], c["origine"], compte), []).append(c)
+        groupes.setdefault((c["type"], c["origine"], d.get("compte")), []).append(c)
     for (type_, _, compte), g in groupes.items():
-        if type_ == "document":
-            distincts = list({c["donnees"]["sha256"]: c for c in g}.values())
-            d, n = distincts[0]["donnees"], len(distincts)
-            yield _piste(
-                "documents_deguises",
-                "Lisez ces documents et cherchez qui les a renommés, et pourquoi.",
-                f"{n} document(s) portent un nom qui cache leur vrai contenu. Le premier,"
-                f" « {d['fichier']} », contient : {d['contenu']}.",
-                *distincts,
-            )  # fmt: skip
-        elif type_ == "trompeur":
+        if type_ == "trompeur":
             affichee, vraie = compte
             yield _piste(
                 "adresse_trompeuse",
@@ -300,7 +341,7 @@ def proposer(conn: psycopg.Connection, fiche: dict, liens: list[dict]) -> list[d
     avances = {p["id"]: timedelta(seconds=p["avance_s"]) for p in preuves if p.get("avance_s")}
     origines = {p["id"]: p["origine_id"] for p in preuves if p.get("origine_id")}
 
-    def lire(requete: str, **valeurs) -> list[dict]:
+    def lire(requete: str, heure_locale: bool = False, **valeurs) -> list[dict]:
         lus = conn.cursor(row_factory=dict_row).execute(
             requete, {"affaire": fiche["id"]} | valeurs
         ).fetchall()  # fmt: skip
@@ -311,15 +352,19 @@ def proposer(conn: psycopg.Connection, fiche: dict, liens: list[dict]) -> list[d
                 with contextlib.suppress(OverflowError):
                     c["date"] -= avances[preuve]
         # L'heure de l'ordinateur, sans fuseau connu, ne se compare à aucune autre.
-        return [c for c in lus if not c["donnees"].get("heure_locale")]
+        return [c for c in lus if heure_locale or not c["donnees"].get("heure_locale")]
 
     constats = lire(CANDIDATS)
     entrees = [c["donnees"].get("entree") for c in _creations(constats)]
     effacements = lire(EFFACEMENTS, entrees=entrees) if entrees else []
     adresses = [x["valeur"] for x in liens if x["genre"] == "adresse" and x["propose"]]
     externes = lire(EXTERNES, adresses=adresses) if adresses else []
+    noms = {p["id"]: p["nom"] for p in preuves}
+    documents = lire(DOCUMENTS)
+    deguises = [c for c in documents if c["type"] == "document"]
     regles = (
         _scripts(constats), _journaux(constats), _archives(constats, effacements),
-        _supports(constats), _documents(lire(DOCUMENTS)), _machines(liens, externes),
+        _supports(constats), _formatages(lire(FORMATAGES, heure_locale=True), noms),
+        _deguises(deguises, noms), _documents(documents), _machines(liens, externes),
     )  # fmt: skip
     return [p for regle in regles for p in list(regle)[:PAR_REGLE]]
