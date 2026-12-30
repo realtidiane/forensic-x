@@ -696,7 +696,7 @@ ProxyEnable ProxyServer http://203.0.113.77/outil.exe`;
   await chef.reload();
   const etatMoteurs = chef.getByRole("region", { name: "État des moteurs" });
   await etatMoteurs.waitFor();
-  assert.equal(await etatMoteurs.getByText(/^(Prêt|Au travail)$/).count(), 9);
+  assert.equal(await etatMoteurs.getByText(/^(Prêt|Au travail)$/).count(), 10);
   assert.equal(await chef.getByText(reference).count(), 0);
   await photo(chef, "administration");
   const refus = await chef.request.get(`${URL_SITE}/api/affaires`, { headers: { Authorization: jetons[0] } });

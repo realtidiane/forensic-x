@@ -278,7 +278,7 @@ export function DetailLien(props: {
         <h2 className="mono valeur-lien">{lien.noms.join(", ") || valeur}</h2>
         {lien.noms.length > 0 && <p className="aide mono valeur-lien">{valeur}</p>}
         <p className="aide">
-          {genres[genre].regle} Ici : {[...noms].join(", ")}.
+          {genres[genre].regle} {`Ici\u00a0: ${[...noms].join(", ")}.`}
         </p>
       </header>
       {avis && (
