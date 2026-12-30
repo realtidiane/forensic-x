@@ -88,8 +88,10 @@ class Extraction:
     constats: list[dict] = field(default_factory=list)
     octets: int = 0
     illisibles: int = 0
-    # Laissés de côté : trop nombreux, trop gros, ou plus assez de place.
+    # Laissés de côté : trop nombreux ou trop gros.
     restants: int = 0
+    # Le serveur n'a plus de place : une autre analyse, plus tard, les lira.
+    sans_place: int = 0
 
 
 def interet(chemin: str, avec_systeme: bool) -> int | None:
@@ -181,9 +183,11 @@ def extraire(
                 or d["octets"] > (BOITE_MAX if rang == 1 else FICHIER_MAX)
                 or e.octets + d["octets"] > OCTETS_MAX
                 and rang > 1
-                or shutil.disk_usage(travail).free - RESERVE < 2 * d["octets"]
             ):
                 e.restants += 1
+                continue
+            if shutil.disk_usage(travail).free - RESERVE < 2 * d["octets"]:
+                e.sans_place += 1
                 continue
             entier = copier(d["entree"], d["partition"], provisoire)
             # Un fichier effacé peut n'être lisible qu'en partie : le début sert encore.

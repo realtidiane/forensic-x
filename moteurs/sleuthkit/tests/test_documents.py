@@ -80,3 +80,23 @@ def test_fichier_trop_gros_annonce(tmp_path, monkeypatch):
         lambda: [fiche("/a.docx", "30-128-1", 7)], None, tmp_path / "bruts", tmp_path / "travail"
     )
     assert lu.restants == 1 and not lu.constats
+
+
+def test_place_manquante_annoncee(tmp_path, monkeypatch):
+    """Rien ne disparaît en silence : l'analyse est dite partielle et se relance."""
+    monkeypatch.setattr(documents.shutil, "disk_usage", lambda _: Place(documents.RESERVE + 10))
+    copies = []
+
+    def copier(entree, debut, cible):
+        copies.append(entree)
+        cible.write_bytes(b"court")
+        return True
+
+    fichiers = [fiche("/court.docx", "30-128-1", 5), fiche("/long.docx", "31-128-1", 6)]
+    lu = documents.extraire(lambda: fichiers, copier, tmp_path, tmp_path / "travail")
+    assert (copies, lu.sans_place, lu.restants) == (["30-128-1"], 1, 0)
+
+
+class Place:
+    def __init__(self, libre):
+        self.free = libre

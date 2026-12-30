@@ -547,6 +547,7 @@ class SleuthKit:
         entier = (
             not (inconnues or coupee or journaux.manquants or web.manquants or lues.illisibles)
             and not (ruches.illisibles or ruches.en_retard or identifies.restants)
+            and not sortis.sans_place
             and all(v.complet and v.changements_complets is not False for v in volumes)
             and len(partitions) <= PARTITIONS_MAX
             and total <= CONSTATS_MAX
@@ -610,6 +611,11 @@ def _message(
         )
     if sortis.restants:
         phrases.append(f"Laissés de côté, trop gros ou trop nombreux : {sortis.restants}.")
+    if sortis.sans_place:
+        phrases.append(
+            f"Courriels et documents laissés de côté, faute de place sur le serveur :"
+            f" {sortis.sans_place}. Libérez de la place, puis relancez l'analyse."
+        )
     if changes:
         phrases.append(f"Créations, renommages et effacements notés par Windows : {changes}.")
     if gardes < changes:
