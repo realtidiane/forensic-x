@@ -145,3 +145,4 @@
 | 2026-12-30 | Les disques virtuels sont convertis en image brute, et ceux qui dépendent d'un autre fichier sont refusés | Un VMDK peut désigner n'importe quel fichier du serveur, donc la copie d'une autre affaire. Le format est imposé à qemu-img, et un descripteur est réécrit avec nos propres noms |
 | 2026-12-30 | Une date de Google écrite avec un fuseau inconnu n'est pas gardée | Une date absente se voit ; une date fausse de quelques heures peut accuser quelqu'un |
 | 2026-12-30 | Trois pistes de plus : document au faux nom, courriels effacés, compte de stockage en ligne | Elles posent une question à l'analyste. Réglées sur un seul cas public, à éprouver sur d'autres |
+| 2026-12-30 | Une piste signale un courriel dont l'adresse affichée n'est pas la vraie | Cette ruse est la clé du cas public M57 Jean. Sur onze autres jeux publics lus le même jour, la règle ne se trompe jamais : elle n'y trouve rien |

@@ -24,6 +24,7 @@ PERSONNEL = re.compile(r"^/(?:users|documents and settings)/", re.IGNORECASE)
 # Un téléchargement porte un nom provisoire avant le sien : ce n'est pas une archive faite ici.
 PROVISOIRE = re.compile(r"\.(?:crdownload|part|partial|download|opdownload)$", re.IGNORECASE)
 VIDE = {104, 1102}
+AFFICHAGE = re.compile(r"([\w.+-]+@[\w.-]+)[^<,]*<([^<>]+@[^<>]+)>")
 INDICES_DE_SCRIPT = re.compile(
     r"commande du système|code PHP injecté|script appelé dans un dossier de dépôt"
     r"|porte dérobée connue"
@@ -46,6 +47,13 @@ WHERE date IS NOT NULL AND (
 )
 ORDER BY c.date, c.analyse_id, c.numero
 """  # noqa: E501, S608
+# « chef@societe.fr <inconnu@ailleurs.com> » : le nom affiché est une autre adresse que la vraie.
+AFFICHEE, VRAIE = r"([[:alnum:]_.+-]+@[[:alnum:].-]+)[^<,]*<", r"<([^<>]+@[^<>]+)>"
+TROMPEUR = " OR ".join(
+    f"lower(substring(donnees->>'{k}' FROM '{AFFICHEE}'))"
+    f" <> lower(substring(donnees->>'{k}' FROM '{VRAIE}'))"
+    for k in ("de", "a")
+)
 # Ce que le moteur des courriels et documents a mis en lumière, daté ou non.
 DOCUMENTS = f"""
 WITH derniere AS ({DERNIERES})
@@ -53,7 +61,7 @@ SELECT c.analyse_id, d.preuve_id, d.outil, c.numero, c.type, c.date, c.type_date
 FROM noyau.constat c JOIN derniere d ON d.id = c.analyse_id
 WHERE type = 'document' AND donnees->>'extension_trompeuse' = 'true'
         AND donnees->>'contenu' ~ '^(document|classeur|présentation|PDF|archive|texte [RO])'
-    OR type = 'courriel' AND donnees->>'recupere' = 'true'
+    OR type = 'courriel' AND (donnees->>'recupere' = 'true' OR {TROMPEUR})
     OR type = 'fichier_en_ligne' AND donnees->>'compte' IS NOT NULL
 ORDER BY c.analyse_id, c.numero
 LIMIT 20000
@@ -211,6 +219,14 @@ def _documents(constats: list[dict]) -> Iterator[dict]:
     for c in constats:
         # Le même document, sorti deux fois du même disque, ne compte qu'une fois.
         d = c["donnees"]
+        if c["type"] == "courriel":
+            if d.get("recupere"):
+                groupes.setdefault(("courriel", c["origine"], None), []).append(c)
+            for champ in (str(d.get("de") or ""), str(d.get("a") or "")):
+                if (m := AFFICHAGE.search(champ)) and m[1].lower() != m[2].lower():
+                    cle = ("trompeur", c["origine"], (m[1].lower(), m[2].lower()))
+                    groupes.setdefault(cle, []).append(c)
+            continue
         compte = d.get("compte") if c["type"] == "fichier_en_ligne" else None
         groupes.setdefault((c["type"], c["origine"], compte), []).append(c)
     for (type_, _, compte), g in groupes.items():
@@ -223,6 +239,16 @@ def _documents(constats: list[dict]) -> Iterator[dict]:
                 f"{n} document(s) portent un nom qui cache leur vrai contenu. Le premier,"
                 f" « {d['fichier']} », contient : {d['contenu']}.",
                 *distincts,
+            )  # fmt: skip
+        elif type_ == "trompeur":
+            affichee, vraie = compte
+            yield _piste(
+                "adresse_trompeuse",
+                f"Demandez au titulaire de « {affichee} » s'il a écrit ces messages, et cherchez"
+                " ce qui a été envoyé en réponse.",
+                f"{len(g)} courriel(s) affichent l'adresse « {affichee} », mais la vraie adresse"
+                f" est « {vraie} ».",
+                *g,
             )  # fmt: skip
         elif type_ == "courriel":
             yield _piste(

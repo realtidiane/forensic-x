@@ -166,3 +166,22 @@ def test_documents_deguises_courriels_effaces_et_stockage_en_ligne(pistes):
     assert "1 document(s)" in lues["documents_deguises"]["raison"]
     assert "awa@exemple.test" in lues["compte_en_ligne"]["verifier"]
     assert pistes((PREUVE, "documents", document("/c.doc", "document Word", "2", None)))
+
+
+def test_adresse_trompeuse(pistes):
+    def courriel(de, a):
+        return "courriel", JOUR + "10:00Z", "envoi", {"sujet": "x", "de": de, "a": a}
+
+    vraie, fausse = "Chef <chef@m.test>", "chef@m.test <autre@ailleurs.test>"
+    lues = pistes(
+        (
+            DISQUE,
+            "documents",
+            courriel(fausse, "awa@m.test"),
+            courriel("awa@m.test", fausse),
+            courriel(vraie, "awa@m.test <AWA@m.test>"),
+        )
+    )
+    assert set(lues) == {"adresse_trompeuse"}
+    assert lues["adresse_trompeuse"]["raison"].startswith("2 courriel(s) affichent")
+    assert "autre@ailleurs.test" in lues["adresse_trompeuse"]["raison"]
