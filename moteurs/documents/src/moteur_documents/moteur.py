@@ -51,6 +51,7 @@ class Compte:
     types: Counter = field(default_factory=Counter)
     notes: list[str] = field(default_factory=list)
     illisibles: list[str] = field(default_factory=list)
+    effaces_abimes: list[str] = field(default_factory=list)
     trompeurs: int = 0
     recuperes: int = 0
     elements: int = 0
@@ -87,12 +88,14 @@ def _document(sortie: Sortie, chemin: Path, nature: str) -> None:
         try:
             lu, date, type_date, corps = fiche(LECTEURS[nature](chemin))
         except Illisible as x:
-            sortie.note(f"{e.nom[-100:]} : {x}.")
+            sortie.ecrire("illisible", {"nom": e.nom, "raison": str(x)})
         except MemoryError:
             raise
         except Exception as x:
             # Un document hostile ou abîmé fait lever n'importe quelle erreur aux bibliothèques.
-            sortie.ecrire("illisible", {"nom": e.nom, "raison": f"{type(x).__name__}"})
+            sortie.ecrire(
+                "illisible", {"nom": e.nom, "raison": f"contenu abîmé, {type(x).__name__}"}
+            )
     if corps:
         lu["liens"] = "\n".join(liens(corps, (lu.get("liens") or "").split()))[:EXTRAIT_MAX] or None
     if nature in DEJA_CONNUS and e.disque and not faux:
@@ -190,7 +193,7 @@ def _ouvrier(demandes: object, travail: str, place_libre: object) -> None:
             except Illisible as x:
                 ecrire("illisible", {"nom": e.nom, "raison": str(x)})
             except Exception as x:
-                ecrire("illisible", {"nom": e.nom, "raison": type(x).__name__})
+                ecrire("illisible", {"nom": e.nom, "raison": f"contenu abîmé, {type(x).__name__}"})
             place_libre.value = sortie.place
         demandes.send(nature)
 
@@ -319,7 +322,10 @@ def _depouiller(e: Element, travail: Path, attente: deque, compte: Compte, sorti
             if x["texte"] not in compte.notes and len(compte.notes) < 50:
                 compte.notes.append(x["texte"])
         elif quoi == "illisible":
-            compte.illisibles.append(f"{x['nom']} ({x['raison']})")
+            # Après un effacement, le disque réutilise la place : un contenu abîmé y est normal.
+            efface = (e.disque or {}).get("efface")
+            liste = compte.effaces_abimes if efface else compte.illisibles
+            liste.append(f"{x['nom']} ({x['raison']})")
         elif quoi == "trompeur":
             compte.trompeurs += 1
         elif quoi == "constat" and compte.types.total() < CONSTATS_MAX:
@@ -372,7 +378,8 @@ def analyser(copie: Path, bruts: Path) -> Bilan:
         for constat in parcourir(copie, bruts, travail, compte):
             f.write(json.dumps(constat) + "\n")
     if not compte.types:
-        raison = f" {compte.illisibles[0]}." if compte.illisibles else ""
+        abimes = compte.illisibles + compte.effaces_abimes
+        raison = f" {abimes[0]}." if abimes else ""
         raison += f" {compte.notes[0]}" if compte.notes else ""
         raise Echec(f"Rien n'a pu être lu dans ce fichier.{raison}"[:2000])
 
@@ -391,7 +398,8 @@ def analyser(copie: Path, bruts: Path) -> Bilan:
                 x: version(x) for x in BIBLIOTHEQUES
             },
             "natures": dict(compte.natures), "constats": dict(compte.types),
-            "illisibles": compte.illisibles[:1000], "notes": compte.notes,
+            "illisibles": compte.illisibles[:1000],
+            "effaces_abimes": compte.effaces_abimes[:1000], "notes": compte.notes,
         },
     )  # fmt: skip
 
@@ -416,6 +424,11 @@ def _message(c: Compte) -> str:
     if c.illisibles:
         cites = ", ".join(x[-120:] for x in c.illisibles[:3])
         phrases.append(f"Fichiers abîmés ou lus en partie : {len(c.illisibles)} ({cites}).")
+    if c.effaces_abimes:
+        phrases.append(
+            f"Fichiers effacés dont le contenu est abîmé : {len(c.effaces_abimes)}. C'est courant :"
+            " leur place sur le disque a pu resservir."
+        )
     return " ".join(phrases + c.notes)[:2000]
 
 

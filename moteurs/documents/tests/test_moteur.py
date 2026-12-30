@@ -239,3 +239,19 @@ def test_pdf_qui_interdit_seulement_l_impression(lire, chiffre):
     pdf.write(f)
     ((c,),) = lire("a.pdf", f.getvalue()).values()
     assert c["donnees"]["auteur"] == "Awa"
+
+
+@pytest.mark.parametrize(("efface", "etat"), [(True, "terminee"), (False, "partielle")])
+def test_un_fichier_efface_abime_est_normal(tmp_path, efface, etat):
+    """La place d'un fichier effacé ressert : seul un fichier encore présent et abîmé alerte."""
+    copie = tmp_path / "documents.zip"
+    dossier = "volume-2048/entree-"
+    copie.write_bytes(archive({
+        f"{dossier}5-128-1/a.docx": (docx(), {"efface": False}),
+        f"{dossier}7-128-1/c.dll": (b"\x17\0\0\0SCCA" + bytes(200), {"efface": efface}),
+    }))  # fmt: skip
+    (tmp_path / "bruts").mkdir()
+    bilan = analyser(copie, tmp_path / "bruts")
+    liste = bilan.manifeste["effaces_abimes" if efface else "illisibles"]
+    assert bilan.etat == etat and any("c.dll" in x for x in liste), bilan.message
+    assert ("Fichiers effacés dont le contenu est abîmé" in bilan.message) is efface
