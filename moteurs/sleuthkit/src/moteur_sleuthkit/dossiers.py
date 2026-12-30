@@ -40,7 +40,10 @@ def elements(octets: bytes) -> list[dict]:
         elif genre == "file_entry":
             for bloc in x.extension_blocks:
                 nom = getattr(bloc, "long_name", None) or nom
-            date = x.modification_time
+            try:
+                date = x.modification_time
+            except OSError:
+                pass  # Windows laisse parfois cette date vide : le nom reste bon.
             # Bit 5 : un fichier ; sinon la taille n'a pas de sens.
             taille = x.file_size if not (x.file_attribute_flags or 0) & 16 else None
         elif genre == "network_location":
