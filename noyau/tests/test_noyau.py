@@ -348,6 +348,12 @@ def test_activite(client, contexte, suivi, analyses, analyse, repondre):
     assert refus.status_code == 404
 
 
+def test_place_libre(client):
+    assert client.get("/api/analyses/place").json()["libre"] > 0
+    refus = client.get("/api/analyses/place", headers={"Authorization": "Bearer inconnu"})
+    assert refus.status_code == 404
+
+
 def test_operations(client, suivi, analyses, analyse, repondre):
     chemin = "/api/analyses/operations"
     (o,) = client.get(chemin).json()["operations"]

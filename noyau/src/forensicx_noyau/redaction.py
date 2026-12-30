@@ -319,11 +319,17 @@ def _adresse(d: dict, _: str) -> str:
     )
 
 
-def _partition(d: dict, _: str) -> str:
+def _partition(d: dict, type_date: str | None) -> str:
+    nom = _cite(d.get("nom") or d.get("description"))
+    fait = f"{d.get('systeme') or 'de système inconnu'}, {_octets(d.get('octets'))}"
+    if type_date != "formatage":
+        return f"le disque contient la partition {nom}, {fait}"
+    local = ", à l'heure de l'ordinateur, au fuseau inconnu," if d.get("heure_locale") else ""
+    avant = d.get("effaces_avant_formatage")
     return (
-        f"le disque contient la partition {_cite(d.get('nom') or d.get('description'))},"
-        f" {d.get('systeme') or 'de système inconnu'}, {_octets(d.get('octets'))}"
-    )
+        f"la partition {nom}, {fait}, porte cette date{local} comme date de formatage"
+        + (f". Les {avant} fichiers créés avant sont tous effacés" if avant else "")
+    )  # fmt: skip
 
 
 def _journal(d: dict, _: str) -> str:

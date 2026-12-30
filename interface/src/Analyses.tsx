@@ -629,6 +629,15 @@ const colonnes: Record<TypeConstat, [string, (c: Constat) => ReactNode][]> = {
           "Non reconnu"
         ),
     ],
+    [
+      "Formatage",
+      (c) => (
+        <>
+          {instant(c.donnees.formate_le) || "Date inconnue"}
+          <Formatage donnees={c.donnees} />
+        </>
+      ),
+    ],
   ],
   fichier_disque: [
     ["Fichier", (c) => <FichierDisque donnees={c.donnees} />],
@@ -1077,6 +1086,22 @@ export function Echange({ type, donnees: d }: { type: TypeReseau; donnees: Const
 }
 
 const natures: Record<string, string> = { dossier: "Dossier", lien: "Lien", autre: "Élément spécial" };
+
+/** La date d'un volume, et ce qu'elle prouve : un volume FAT la change aussi quand on le renomme. */
+export function Formatage({ donnees: d }: { donnees: Constat["donnees"] }) {
+  const avant = Number(d.effaces_avant_formatage);
+  return (
+    <>
+      {avant > 0 && (
+        <small className="signal">
+          Support formaté : les fichiers plus vieux ({nombre(avant)}) sont tous effacés
+        </small>
+      )}
+      {d.formate_le && d.effaces_avant_formatage === 0 ? <small>Formatage, ou simple changement de nom</small> : null}
+      {d.formate_le && d.heure_locale === true ? <small>Heure de l'ordinateur, pas en UTC</small> : null}
+    </>
+  );
+}
 
 export const FichierDisque = ({ donnees: d }: { donnees: Constat["donnees"] }) => (
   <>

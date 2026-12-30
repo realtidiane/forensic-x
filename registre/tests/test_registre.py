@@ -6,6 +6,7 @@ import subprocess
 import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 import psycopg
@@ -111,6 +112,14 @@ def test_cycle_d_une_copie(registre, conn, tmp_path, affaire, deposer):
     with pytest.raises(ErreurRegistre, match="déjà détruite"):
         registre.detruire_copie(copie, acteur="analyste", motif="encore")
     registre.cloturer_affaire(affaire, acteur="gardien", motif="fin")
+
+
+def test_copie_refusee_faute_de_place(registre, tmp_path, deposer, monkeypatch):
+    preuve = deposer(b"abc")
+    monkeypatch.setattr("shutil.disk_usage", lambda _: SimpleNamespace(free=2))
+    with pytest.raises(ErreurRegistre, match="pas assez de place pour cette copie"):
+        registre.creer_copie(preuve, tmp_path / "copies", acteur="analyste", motif="analyse")
+    assert not list((tmp_path / "copies").iterdir())
 
 
 def test_destruction_limitee_aux_copies(registre, admin, racine, tmp_path, deposer):

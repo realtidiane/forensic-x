@@ -1331,6 +1331,7 @@ dialog[open]::backdrop { opacity: 1; transition-duration: 280ms; }
 @starting-style { dialog[open] { opacity: 0; transform: translateY(22px) scale(0.97); } dialog[open]::backdrop { opacity: 0; } }
 :root[data-theme="jour"] dialog::backdrop { background: rgb(40 56 68 / 0.36); }
 dialog h2 { font-size: 1.35rem; font-weight: 640; font-stretch: 110%; line-height: 1.2; text-wrap: balance; }
+dialog h2, dialog .aide, dialog .actes { overflow-wrap: anywhere; }
 dialog h2 + .aide { margin: 0.4rem 0 1rem; }
 .palette { padding: 0; border-radius: 14px; box-shadow: var(--ombre); }
 .annonce { border: 0; border-radius: 4px 12px 12px 4px; box-shadow: var(--ombre), inset 3px 0 0 var(--succes); transition: opacity 200ms, translate 200ms var(--elan); }

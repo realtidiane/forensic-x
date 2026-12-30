@@ -3,6 +3,7 @@
 import hashlib
 import os
 import re
+import shutil
 from dataclasses import dataclass, fields
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -355,6 +356,15 @@ class Registre:
         repertoire.mkdir(mode=0o750, parents=True)
         chemin = repertoire / fiche["nom"]
         try:
+            libre = shutil.disk_usage(repertoire).free
+            if libre < fiche["taille"]:
+                besoin, reste = (
+                    f"{n / 1e9:.1f}".replace(".", ",") for n in (fiche["taille"], libre)
+                )
+                raise ErreurRegistre(
+                    f"Il n'y a pas assez de place pour cette copie : il faut {besoin} Go libres, il"
+                    f" en reste {reste}. Libérez de la place, puis recommencez."
+                )
             with chemin.open("xb") as sortie:
                 self._relire(fiche, sortie)
                 sortie.flush()

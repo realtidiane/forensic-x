@@ -217,9 +217,8 @@ export function DossierAffaire({ id, moi, apres, analyse: suite, suivie, menu, .
 
   const donnerAvis = (lien: Lien, decision: Decision) =>
     setDemande({
-      question: `${decision === "confirme" ? "Confirmer" : "Rejeter"} le lien « ${lien.valeur} » ?`,
-      consequence:
-        "Votre avis et son motif sont inscrits au journal. Vous pourrez en donner un autre : le dernier compte, et tous restent lisibles.",
+      question: `${decision === "confirme" ? "Confirmer" : "Rejeter"} le lien «\u00a0${lien.noms.join(", ") || lien.valeur}\u00a0»\u00a0?`,
+      consequence: `${lien.noms.length ? `Empreinte\u00a0: ${lien.valeur}. ` : ""}Votre avis et son motif sont inscrits au journal. Vous pourrez en donner un autre\u00a0: le dernier compte, et tous restent lisibles.`,
       bouton: decision === "confirme" ? "Confirmer le lien" : "Rejeter le lien",
       suite: (motif) =>
         void agir(

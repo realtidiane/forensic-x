@@ -163,9 +163,35 @@ def test_documents_deguises_courriels_effaces_et_stockage_en_ligne(pistes):
          ("fichier_en_ligne", JOUR + "10:00Z", "activite", en_ligne)),
     )  # fmt: skip
     assert set(lues) == {"documents_deguises", "courriels_effaces", "compte_en_ligne"}
-    assert "1 document(s)" in lues["documents_deguises"]["raison"]
+    assert lues["documents_deguises"]["raison"].startswith("Un document porte")
     assert "awa@exemple.test" in lues["compte_en_ligne"]["verifier"]
     assert pistes((PREUVE, "documents", document("/c.doc", "document Word", "2", None)))
+
+
+def test_une_seule_piste_pour_les_faux_noms_de_plusieurs_supports(pistes):
+    def document(nom, sha):
+        d = {"fichier": nom, "contenu": "document Word", "sha256": sha, "extension_trompeuse": True}
+        return "document", None, None, d
+
+    piste = pistes(
+        (DISQUE, "documents", *(document(f"/{n}.jpg", str(n)) for n in range(8))),
+        (WEB, "documents", document("/copie.png", "1"), document("/autre.png", "9")),
+    )["documents_deguises"]
+    assert piste["raison"].startswith("9 documents différents portent")
+    assert "8 dans « disque.dd »" in piste["raison"] and "2 dans « acces.log »" in piste["raison"]
+    # Les six constats cités viennent des deux preuves.
+    assert len(piste["constats"]) == 6 and len({c["analyse_id"] for c in piste["constats"]}) == 2
+
+
+@pytest.mark.parametrize("avant", [16, 0, None])
+def test_support_formate(pistes, avant):
+    d = {"nom": "CLE", "systeme": "FAT32", "heure_locale": True, "effaces_avant_formatage": avant}
+    lues = pistes((DISQUE, "sleuthkit", ("partition", JOUR + "17:02:36Z", "formatage", d)))
+    assert set(lues) == ({"support_formate"} if avant else set())
+    if avant:
+        raison = lues["support_formate"]["raison"]
+        assert "« disque.dd »" in raison and "(16)" in raison
+        assert "17:02:36, à l'heure de l'ordinateur" in raison
 
 
 def test_adresse_trompeuse(pistes):

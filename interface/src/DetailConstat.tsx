@@ -14,6 +14,7 @@ const libelles: Record<string, string> = {
   adresse_locale: "Adresse locale", octets_envoyes: "Octets envoyés", octets_recus: "Octets reçus",
   octets_manquants: "Octets manquants", recupere: "Récupéré", desactive: "Désactivé", cachee: "Cachée",
   heure_locale: "Heure locale", nom_affiche: "Nom affiché", entree_reutilisee: "Entrée réutilisée",
+  formate_le: "Formaté le", effaces_avant_formatage: "Fichiers effacés plus vieux", derniere_gravure: "Dernière gravure", debut: "Début",
   date_declaree: "Date déclarée", a: "À", cc: "Copie à", cci: "Copie cachée à", piece: "Pièce", pieces: "Pièces jointes",
   envoye_le: "Envoyé le", recu_le: "Reçu le", boite: "Boîte", duree_s: "Durée (secondes)", numero: "Numéro",
   extension_trompeuse: "Nom trompeur", modifie_par: "Modifié par", societe: "Société", imprime_le: "Imprimé le",

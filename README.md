@@ -274,8 +274,8 @@ Les raisons de ces choix sont dans le [journal des décisions](docs/decisions.md
 
 - **Un résultat est un indice.** Une alerte ou un lien peut être faux, et une absence de résultat ne
   prouve rien. Les règles de liens ont été réglées sur un seul cas public d'attaque.
-- **Pistes** : neuf règles seulement. Trois n'ont été essayées que sur des affaires inventées, les quatre sur les
-  documents et courriels sur quelques cas publics.
+- **Pistes** : dix règles seulement. Trois n'ont été essayées que sur des affaires inventées, les quatre sur les
+  documents et courriels sur quelques cas publics, celle du support formaté sur une seule vraie clé.
 - **Mémoire** : Windows seulement. Une capture brute coupée ne se détecte pas.
 - **Disque** : les volumes BitLocker, LUKS, LVM et APFS, et les images AD1, L01, Ex01 et AFF, ne sont pas lus.
 - **Courriels** : les boîtes Outlook Express (DBX) et Lotus Notes ne sont pas lues.

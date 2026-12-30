@@ -2,6 +2,7 @@ import bz2
 import gzip
 import io
 import struct
+import subprocess
 import tarfile
 import zipfile
 
@@ -87,10 +88,34 @@ def test_image_refusee(preparer, contenu, message):
         preparer(contenu)
 
 
-def test_place_insuffisante(preparer, monkeypatch):
+def en_7z(contenu: bytes) -> bytes:
+    """bsdtar écrit un vrai 7z depuis une archive .tar."""
+    return subprocess.run(
+        ["bsdtar", "--format", "7zip", "-cf", "-", "@-"],
+        input=en_tar("a b/d 1.dd", contenu), capture_output=True, check=True,
+    ).stdout  # fmt: skip
+
+
+@pytest.mark.parametrize("archive", [
+    lambda c: en_zip({"d.dd": c}), lambda c: en_tar("d.dd", c),
+    pytest.param(en_7z, marks=pytest.mark.skipif(
+        not morceaux.BSDTAR.exists(), reason="bsdtar est absent de cette machine")),
+])  # fmt: skip
+def test_place_insuffisante(preparer, monkeypatch, tmp_path, archive):
+    """Le refus vient avant la première écriture, avec les nombres."""
     monkeypatch.setattr(morceaux, "RESERVE", 1 << 60)
-    with pytest.raises(Echec, match="pas assez de place"):
-        preparer(en_zip({"d.dd": DISQUE}))
+    with pytest.raises(
+        Echec, match=r"pas assez de place.* : il faut \d+,\d Go libres, il en reste"
+    ):
+        preparer(archive(DISQUE))
+    assert not list((tmp_path / "travail").iterdir())
+
+
+def test_place_insuffisante_malgre_la_taille_annoncee(preparer, monkeypatch):
+    """Un fichier .gz ne dit pas sa taille : seuls les octets écrits comptent."""
+    monkeypatch.setattr(morceaux, "RESERVE", 1 << 60)
+    with pytest.raises(Echec, match=r"pour ouvrir l'image\. Libérez"):
+        preparer(gzip.compress(DISQUE))
 
 
 def test_disque_virtuel_converti(preparer, tmp_path, monkeypatch):

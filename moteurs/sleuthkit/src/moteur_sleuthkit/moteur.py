@@ -302,6 +302,25 @@ def naissance(bruts: Path, volume: Volume | None) -> str | None:
     return None
 
 
+def effaces_avant(bruts: Path, volume: Volume | None, forme_le: str | None) -> int | None:
+    """Sur une clé ou une carte FAT, les fichiers effacés qui sont plus vieux que son formatage.
+
+    Windows date le nom du volume quand il formate, mais aussi quand quelqu'un change ce nom. Un
+    formatage vide la racine : les vieux fichiers n'ont plus de dossier (`$OrphanFiles`). Si un seul
+    fichier plus vieux est encore là, ou effacé à sa place, le volume n'a pas été formaté."""
+    if volume is None or not volume.heure_locale or volume.cliche_du or not forme_le:
+        return None
+    effaces = 0
+    for c in lire_fichiers(bruts, volume):
+        d = c["donnees"]
+        # Toutes ces dates sont écrites par ce moteur, au même format et au même fuseau.
+        if d["cree_le"] and d["cree_le"] < forme_le and not d["entree_reutilisee"]:
+            if not d["efface"] or not d["chemin"].startswith("/$OrphanFiles/"):
+                return 0
+            effaces += d["nature"] == "fichier"
+    return effaces
+
+
 def lecteur(
     dossier: Path, copie: Path, entree: str, debut: int, secteur: int
 ) -> tuple[Path, list[str]]:
@@ -316,22 +335,30 @@ def lecteur(
 
 
 def _partition(
-    numero: int | None, p: Partition, volume: Volume | None, forme_le: str | None
+    numero: int | None,
+    p: Partition,
+    volume: Volume | None,
+    forme_le: str | None,
+    avant: int | None,
 ) -> dict:
     source = (
         {"fichier": "bruts/partitions.txt", "ligne": numero}
         if numero is not None
         else {"fichier": f"bruts/volume-{p.debut}.txt", "ligne": 0}
     )
+    # Sur un volume FAT, cette date peut n'être que celle d'un changement de nom.
+    date = None if avant == 0 else forme_le
     return {
-        "type": "partition", "date": None, "type_date": None, "sources": [source],
+        "type": "partition", "date": date, "type_date": "formatage" if date else None,
+        "sources": [source],
         "donnees": {
             "debut": p.debut, "secteurs": p.secteurs, 
             "octets": None if p.secteurs is None else p.secteurs * p.secteur,
             "description": p.description, "systeme": volume.systeme if volume else None,
             "nom": volume.nom if volume else None,
             "lue_en_entier": volume.complet if volume else None,
-            "formate_le": forme_le,
+            "formate_le": forme_le, "effaces_avant_formatage": avant,
+            "heure_locale": volume.heure_locale if volume else None,
             "gravures": volume.gravures["nombre"] if volume and volume.gravures else None,
             "derniere_gravure": (
                 volume.gravures["dernier"] if volume and volume.gravures else None
@@ -505,12 +532,16 @@ class SleuthKit:
         taille = taille_du_disque(copie)
         partitions = lire_partitions(sortie, taille)
         volumes: list[Volume] = []
-        inconnues, constats = [], []
+        inconnues, constats, formates = [], [], []
         for numero, p in partitions[:PARTITIONS_MAX]:
             faites, volume = self._ouvrir(copie, bruts, p)
             executions += faites
             volume = volume or self._ouvrir_udf(copie, bruts, p)
-            constats.append(_partition(numero, p, volume, naissance(bruts, volume)))
+            forme_le = naissance(bruts, volume)
+            avant = effaces_avant(bruts, volume, forme_le)
+            constats.append(_partition(numero, p, volume, forme_le, avant))
+            if avant:
+                formates.append((forme_le, avant))
             if volume:
                 volumes.append(self._lire_journal(copie, bruts, volume, executions))
                 volumes += self._lire_cliches(copie, bruts, volume)
@@ -556,7 +587,7 @@ class SleuthKit:
             "terminee" if entier else "partielle",
             _message(
                 nombre, effaces, changes, gardes, total, volumes, inconnues, len(partitions),
-                coupee, journaux, web, lues, ruches, identifies, sortis,
+                coupee, journaux, web, lues, ruches, identifies, sortis, formates,
             ),
             islice(suite, CONSTATS_MAX),
             {
@@ -590,6 +621,7 @@ def _message(
     inconnues: list[Partition], partitions: int,
     coupee: bool, journaux: Extraction, web: Extraction, lues: traces.Traces,
     ruches: registre.Registre, identifies: Empreintes, sortis: documents.Extraction,
+    formates: list[tuple[str, int]],
 ) -> str:  # fmt: skip
     gardes_par_windows = [v for v in volumes if v.cliche_du]
     volumes = [v for v in volumes if not v.cliche_du]
@@ -600,6 +632,12 @@ def _message(
                 f"Ce disque gravé garde {v.gravures['nombre']} états successifs : les fichiers"
                 " retirés d'un état à l'autre sont rendus comme effacés, avec leur contenu."
             )
+    for forme_le, avant in formates:
+        quand = f"{datetime.fromisoformat(forme_le):%d/%m/%Y à %H:%M}"
+        phrases.append(
+            f"Le support semble avoir été formaté le {quand}, à l'heure de l'ordinateur : les"
+            f" fichiers plus vieux ({avant}) sont tous effacés."
+        )
     if gardes_par_windows:
         phrases.append(
             f"Clichés de Windows lus : {len(gardes_par_windows)}. Ils gardent d'anciennes versions"

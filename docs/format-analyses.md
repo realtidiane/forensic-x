@@ -75,7 +75,10 @@ que cette machine a demandés au domaine). Une `adresse_externe` porte `adresse`
 plus 50 lignes.
 
 Le moteur The Sleuth Kit rend dix-neuf types. Une `partition` porte `debut` (en secteurs), `octets`,
-`description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Un `fichier_disque`
+`description`, `systeme` et `nom` ; `systeme` vaut `null` si elle n'est pas lue. Sa date est celle
+de son formatage, `formate_le`. Sur un volume FAT, cette date change aussi quand on renomme le volume :
+`effaces_avant_formatage` compte les fichiers plus vieux, tous effacés et sans dossier, et la partition
+n'a pas de date s'il vaut 0. Un `fichier_disque`
 porte `chemin`, `nature`, `efface`, `entree_reutilisee`, `octets`, `cree_le`, `modifie_le`, `lu_le`,
 `change_le`, `partition` et `entree`, et sous NTFS les dates du nom, `nom_cree_le` et
 `nom_modifie_le`. Un programme porte aussi `sha256`, l'empreinte de son contenu. Sa date principale est sa création, à défaut sa dernière modification. Si les deux

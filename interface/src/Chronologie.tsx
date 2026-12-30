@@ -1,6 +1,6 @@
 import { CalendarRange } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, choisirLigne, instant, Navigateur, nommerOutil, nommerType, outils, Pages, Programme, RequeteWeb, Resume, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
+import { adresse, ChangementFichier, ClefUsb, CompteWindows, Demarrage, Echange, Evenement, FichierDisque, Formatage, choisirLigne, instant, Navigateur, nommerOutil, nommerType, outils, Pages, Programme, RequeteWeb, Resume, Saisie, Service, TachePlanifiee, TelechargementWeb, texte, Trace, VisiteWeb } from "./Analyses";
 import { Bande } from "./Bande";
 import { Attente, Erreur, Gravite, Icone, Titre } from "./composants";
 import { DetailConstat } from "./DetailConstat";
@@ -329,6 +329,13 @@ export function decrire(c: ConstatDate, sansGravite = false): ReactNode {
         <>
           {datee && (type_date === "creation" ? "Fichier créé" : "Fichier modifié")}
           <FichierDisque donnees={d} />
+        </>
+      );
+    case "partition":
+      return (
+        <>
+          {datee ? "Volume formaté" : "Partition"} : {texte(d.nom) || texte(d.description)}
+          <Formatage donnees={d} />
         </>
       );
     case "changement_fichier":
