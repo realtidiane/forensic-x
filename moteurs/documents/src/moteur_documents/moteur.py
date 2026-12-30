@@ -397,9 +397,9 @@ def analyser(copie: Path, bruts: Path) -> Bilan:
 
 
 def _message(c: Compte) -> str:
-    noms = (("courriel", "courriels"), ("document", "documents et autres fichiers"), ("message", "messages"),
-            ("appel", "appels"), ("contact", "contacts"), ("visite_web", "pages visitées"),
-            ("telechargement_web", "téléchargements"),
+    noms = (("courriel", "courriels"), ("document", "documents et autres fichiers"),
+            ("message", "messages"), ("appel", "appels"), ("contact", "contacts"),
+            ("visite_web", "pages visitées"), ("telechargement_web", "téléchargements"),
             ("fichier_en_ligne", "traces de stockage en ligne"),
             ("fichier_ouvert", "fichiers ouverts ou raccourcis"),
             ("execution_programme", "exécutions de programmes"),
