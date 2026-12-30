@@ -1,7 +1,7 @@
 # Application de bureau
 
-Pour [Windows](#installer-sur-un-pc) et pour [Ubuntu ou Debian](#sous-linux). Pour toute machine qui a Docker, Mac compris, la
-plateforme [s'installe en une commande](../deploiement/README.md) et s'ouvre dans le navigateur, sans application.
+Pour Windows. Sur toute machine qui a Docker, Mac et Linux compris, la plateforme
+[s'installe en une commande](../deploiement/README.md) et s'ouvre dans le navigateur, sans application.
 
 FORENSIC-X comme une application Windows complète : un installeur, une icône, une fenêtre. Rien d'autre à installer. Le
 moteur qui fait tourner la plateforme est livré avec, dans un petit Linux que Windows garde à part (WSL 2). L'interface,
@@ -93,38 +93,12 @@ Les comptes de l'ancien PC remplacent alors celui de l'installation. La commande
 clés, et un registre qui contient déjà quelque chose. Les copies de travail ne sont pas dans la sauvegarde : avant de
 relancer une analyse, détruisez celle qui s'affiche encore, puis « Copier et analyser ». L'ancien PC ne doit plus servir : deux registres divergeraient.
 
-## Sous Linux
-
-Pour Ubuntu 24.04 ou plus récent, sur un PC à processeur Intel ou AMD, avec
-Docker Engine. Le moteur n'est pas livré avec : `apt` installe celui d'Ubuntu en même temps, s'il manque. Mêmes besoins,
-même installation et mêmes règles que sous Windows avec Docker Desktop, sauf ceci :
-
-```bash
-sudo apt install ./FORENSIC-X-…-linux-amd64.deb      # l'icône FORENSIC-X arrive dans le menu
-sudo usermod -aG docker $USER                        # si la fenêtre le demande ; puis redémarrez
-```
-
-- Le groupe `docker` donne à votre compte tous les droits sur le PC. C'est le prix d'une fenêtre qui installe la
-  plateforme sans mot de passe à chaque fois.
-- Le paquet n'est pas signé. Comparez son empreinte (`sha256sum`) à celle de la page de téléchargement.
-- Les commandes sont les mêmes, sans changer de dossier : `forensicx sauvegarde creer /media/cle/sauvegarde`,
-  `forensicx gerer lister-comptes`, `forensicx symboles`. Sans argument, `forensicx` ouvre la fenêtre.
-- L'appareil de confiance et la place de la fenêtre sont dans `~/.config/FORENSIC-X`.
-- `sudo apt remove forensicx` retire la fenêtre ; la plateforme et ses preuves restent dans Docker.
-- Docker « rootless » n'est pas pris en charge. Docker Desktop pour Linux n'a pas été essayé.
-
-La fenêtre est faite avec Electron, car Linux n'a pas l'équivalent de WebView2 : le même moteur d'affichage que sous
-Windows, livré dans le paquet. Il ne montre que la plateforme de ce PC, mais ses correctifs de sécurité n'arrivent
-qu'avec une nouvelle version du paquet. Ce qui démarre et installe la plateforme est le même code que sous Windows
-(`src/`), dans un petit programme que la fenêtre lance (`linux/Coeur.csproj`).
-
 ## Construire l'installeur
 
 À la racine du dépôt, avec Docker :
 
 ```bash
-docker build -f bureau/Dockerfile -o bureau/sortie .          # Windows
-docker build -f bureau/linux/Dockerfile -o bureau/sortie .    # Ubuntu et Debian
+docker build -f bureau/Dockerfile -o bureau/sortie .
 ```
 
 `Dockerfile.dockerignore` et `paquet/plateforme.sh` écartent les clés, les réglages et les données de ce PC. Construisez
@@ -154,14 +128,3 @@ dotnet run -- /tmp/essai/contenu/plateforme
 La version d'essai (`/tmp/essai/contenu/FORENSIC-X.exe`) s'installe sous Windows à côté de la vraie plateforme sans y
 toucher : autre projet, autre port, autre dossier. À essayer aussi sous Windows : ouverture à froid et à chaud, connexion,
 téléchargement d'un export, fermeture pendant un dépôt, second double-clic, Docker fermé pendant l'utilisation.
-
-Pour Linux, avec le SDK .NET 10, Node.js et Playwright, sur un PC de test :
-
-```bash
-cd bureau
-linux/assembler.sh /tmp/essai essais/plateforme
-sudo apt install /tmp/essai/FORENSIC-X-essai-*.deb
-xvfb-run node essais/linux.mjs /tmp                    # la vraie fenêtre, de l'installation à l'arrêt
-```
-
-L'essai suppose qu'aucune version d'essai n'est déjà installée dans Docker.

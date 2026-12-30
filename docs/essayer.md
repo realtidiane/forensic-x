@@ -89,7 +89,7 @@ docker volume rm forensicx-installation
 docker rmi forensicx-installateur forensicx-installation-outil
 ```
 
-## Autre choix : l'application Windows ou Ubuntu
+## Autre choix : l'application Windows
 
 Elle installe la même plateforme sans terminal et l'ouvre dans sa propre fenêtre : voyez son
 [mode d'emploi](../bureau/README.md). Son premier compte est celui de l'administrateur, qui ne voit aucune affaire :
